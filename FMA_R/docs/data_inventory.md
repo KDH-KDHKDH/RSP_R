@@ -2,7 +2,8 @@
 
 ## Canonical Source
 
-- Primary data root: [`../Networks`](/F:/project/RSPPaperReplication/FMA_R/Networks)
+- Primary reproduction runtime source for public `SiouxFalls`: [`../../data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv)
+- Project-local data root: [`../Networks`](/F:/project/RSPPaperReplication/FMA_R/Networks)
 - Baseline comparison code root: [`../../FMA`](/F:/project/RSPPaperReplication/FMA)
 
 ## Active Scenario Inputs
@@ -13,7 +14,8 @@ Current formal single-run config uses:
 - `origin: 1`
 - `destination: 6`
 
-These settings are resolved against `Networks/<map_name>/`.
+Current `SiouxFalls` public compare scenarios resolve the migrated RFMA reproduction graph through `network_csv_path = data/datasets/siouxfalls/edges.csv`.
+Other scenarios continue to resolve against `Networks/<map_name>/`.
 
 ## Format
 
@@ -22,6 +24,7 @@ These settings are resolved against `Networks/<map_name>/`.
 
 ## Notes
 
-- `Networks/` is the canonical dataset location for both `src/fma_r/` and the preserved legacy compare wrapper in `legacy/`.
+- Root `data/datasets/siouxfalls/edges.csv` is the canonical public runtime source for the migrated `SiouxFalls` RFMA reproduction path.
+- `Networks/` remains the project-local source for non-migrated scenarios and helper assets.
 - `legacy/` keeps the old RFMA prototype code; it is not a separate dataset root.
 - `outputs/` stores historical text reports only.

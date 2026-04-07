@@ -55,8 +55,8 @@ Current formal entrypoints:
 
 ## Data and Legacy
 
-- Formal data directory: [`Networks/`](/F:/project/RSPPaperReplication/FMA_R/Networks)
-- Shared benchmark adaptation: `FMA_R` currently adapts repository benchmark `siouxfalls_shared_v1` through project-local RFMA network CSV assets on the same `SiouxFalls` map family.
+- Formal reproduction data defaults to [`Networks/`](/F:/project/RSPPaperReplication/FMA_R/Networks), but the public `SiouxFalls` compare scenario now points its migrated RFMA path to root [`../data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv).
+- Shared benchmark adaptation: `FMA_R` now adapts repository benchmark `siouxfalls_shared_v1` with root canonical Sioux edges for the migrated RFMA reproduction path while keeping the upstream `FMA/Networks` baseline reference chain for audit.
 - Baseline reference code comes from [`../FMA`](/F:/project/RSPPaperReplication/FMA)
 - `outputs/` keeps historical text reports only
 - [`legacy/`](/F:/project/RSPPaperReplication/FMA_R/legacy) keeps only the pre-template compare-wrapper prototype

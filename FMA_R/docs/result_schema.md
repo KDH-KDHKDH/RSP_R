@@ -106,7 +106,7 @@ Each `matrix.rows[*]` keeps:
 
 Current repository-level `FMA` track interprets `FMA_R` as:
 
-- `dataset_mode = fma_network_csv`
+- `dataset_mode = root_siouxfalls_canonical_edges` for the public `SiouxFalls` compare scenario
 - `variance_mode = variance_npy` when the checked-in variance file exists
 - `evaluation_contract = baseline_reference_plus_reproduction_recompute`
 - `time_contract = offline_is_reproduction_total_includes_reference`

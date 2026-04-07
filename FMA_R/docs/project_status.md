@@ -47,6 +47,7 @@ Current source-boundary facts:
 - the original public repo [`../FMA`](/F:/project/RSPPaperReplication/FMA) contains the main FMA chain plus baseline-oriented modules
 - public source files include `fma.py`, `prakash.py`, `cao.py`, `evaluation.py`, and `main.py`
 - network assets remain under [`Networks/`](/F:/project/RSPPaperReplication/FMA_R/Networks)
+- public `SiouxFalls` RFMA reproduction now accepts root canonical `network_csv_path` while the baseline reference chain remains upstream-bound
 
 Current migrated boundary:
 

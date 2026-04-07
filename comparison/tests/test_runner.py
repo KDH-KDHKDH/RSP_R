@@ -39,7 +39,7 @@ def test_project_result_mappers_normalize_rows() -> None:
             "kappa": 0.3,
             "tf": 1.05,
             "K": 20,
-            "dataset_mode": "fma_network_csv",
+            "dataset_mode": "root_siouxfalls_canonical_edges",
             "variance_mode": "variance_npy",
             "evaluation_contract": "baseline_reference_plus_reproduction_recompute",
             "time_contract": "offline_is_reproduction_total_includes_reference",
@@ -63,6 +63,7 @@ def test_project_result_mappers_normalize_rows() -> None:
     assert fma_rows[0]["reference_time_s"] == 0.4
     assert fma_rows[0]["variance_mode"] == "variance_npy"
     assert fma_rows[0]["tf"] == 1.05
+    assert fma_rows[0]["dataset_mode"] == "root_siouxfalls_canonical_edges"
 
     ddp_rows = map_project_result(
         track="routing",
@@ -552,7 +553,7 @@ def test_run_fma_track_config_writes_summary(monkeypatch) -> None:
             "kappa": 0.3,
             "tf": 1.05,
             "K": 20,
-            "dataset_mode": "fma_network_csv",
+            "dataset_mode": "root_siouxfalls_canonical_edges",
             "variance_mode": "variance_npy",
             "evaluation_contract": "baseline_reference_plus_reproduction_recompute",
             "time_contract": "offline_is_reproduction_total_includes_reference",

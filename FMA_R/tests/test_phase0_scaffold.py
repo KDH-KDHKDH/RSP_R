@@ -86,3 +86,9 @@ def test_paper_inventory_freezes_current_boundary() -> None:
     assert PAPER_INVENTORY["replication_repo"] == "FMA_R"
     assert PAPER_INVENTORY["current_rating"] == "Partial Reproduction"
     assert "legacy/main.py" in PAPER_INVENTORY["legacy_files"]
+
+
+def test_sioux_compare_public_uses_root_canonical_edges_contract() -> None:
+    config = load_run_config("FMA_R/configs/runs/sioux_compare_public.yaml")
+    assert config["map_name"] == "SiouxFalls"
+    assert config["network_csv_path"] == "data/datasets/siouxfalls/edges.csv"

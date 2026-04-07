@@ -17,3 +17,4 @@ Current minimum examples:
 - `runs/sioux_compare_public.yaml`
 - `runs/sioux_compare_public_batch.yaml`
 - `runs/sioux_compare_public_matrix.yaml`
+- `scenarios/sioux_compare_public.yaml` now pins `network_csv_path = data/datasets/siouxfalls/edges.csv` for the migrated RFMA reproduction graph.

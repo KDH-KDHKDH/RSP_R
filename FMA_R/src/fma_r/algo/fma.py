@@ -47,10 +47,17 @@ def _load_baseline_fma_module(repo_root: Path):
     return module
 
 
-def build_rfma_graph(project_root: Path, map_name: str, kappa: float, variance=None, rng=None):
+def build_rfma_graph(
+    project_root: Path,
+    map_name: str,
+    kappa: float,
+    variance=None,
+    rng=None,
+    network_csv_path: Optional[Path] = None,
+):
     variance_path = _variance_path(project_root, map_name)
     return build_network(
-        csv_path=_network_csv_path(project_root, map_name),
+        csv_path=network_csv_path or _network_csv_path(project_root, map_name),
         kappa=kappa,
         variance_path=variance_path,
         variance=variance,
@@ -109,8 +116,16 @@ def run_rfma_reproduction(
     variance=None,
     rng=None,
     logger=None,
+    network_csv_path: Optional[Path] = None,
 ):
-    graph = build_rfma_graph(project_root, map_name, kappa, variance=variance, rng=rng)
+    graph = build_rfma_graph(
+        project_root,
+        map_name,
+        kappa,
+        variance=variance,
+        rng=rng,
+        network_csv_path=network_csv_path,
+    )
     policy, metrics, time_s, node_path = run_policy_iteration_paper_like(
         graph,
         origin,
@@ -139,6 +154,7 @@ def run_fma(
     baseline_module=None,
     rng=None,
     logger=None,
+    network_csv_path: Optional[Path] = None,
 ):
     baseline = run_baseline_fma(
         project_root=project_root,
@@ -163,6 +179,7 @@ def run_fma(
         variance=variance,
         rng=rng,
         logger=logger,
+        network_csv_path=network_csv_path,
     )
     return baseline, reproduction
 

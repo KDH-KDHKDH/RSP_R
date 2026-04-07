@@ -185,3 +185,7 @@
 - 将 `SEGAC_R` 的公共 `SiouxFalls` scenario 配置切换为 `dataset.csv_path = data/datasets/siouxfalls/edges.csv`，同时保留 `dataset.csv_name = sioux_network`，使现有日志与 checkpoint 命名合同保持稳定但 runtime 数据入口改为根级 canonical 数据。
 - 在 `SEGAC_R/utils/map_info.py` 增加 canonical 边表列适配，在 `SEGAC_R/src/segac_r/app/runner.py` 与 `SEGAC_R/src/segac_r/app/experiment.py` 增加 `csv_path` 解析和 `dataset_mode / evaluation_contract / time_contract` 输出，使 comparison 层能明确识别 `SEGAC_R` 已接入根级 `siouxfalls` 数据合同。
 - 同步更新 `SEGAC_R` 文档、comparison benchmark 口径和回归测试，保持 `learning track` 下 `CTD_R / SEGAC_R` 两个项目的 `SiouxFalls` 公共基线都已切换到仓库根数据。 
+## 2026-04-07 - FMA_R 切换到根级 SiouxFalls canonical 边数据
+- 将 `FMA_R/configs/scenarios/sioux_compare_public.yaml` 的 migrated RFMA `SiouxFalls` reproduction 图入口切换到根级 `data/datasets/siouxfalls/edges.csv`，使 `FMA` track 的公共运行不再依赖项目内 `Networks/SiouxFalls_network.csv` 作为默认拓扑来源。
+- 在 `FMA_R/src/fma_r/eval/io.py` 增加 canonical 边表列适配，并在 `FMA_R/src/fma_r/algo/fma.py` 与 `FMA_R/src/fma_r/app/runner.py` 增加可选 `network_csv_path` 解析，使 migrated RFMA reproduction 能读取根级 canonical 边数据，同时保留 upstream `FMA/Networks` baseline 参考链。
+- 同步更新 `FMA_R` 文档、comparison benchmark 口径与回归测试，将公共 `SiouxFalls` compare 场景的 `dataset_mode` 明确为 `root_siouxfalls_canonical_edges`。

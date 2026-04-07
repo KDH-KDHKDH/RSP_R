@@ -334,6 +334,7 @@ def _run_single_case(
 ) -> dict[str, object]:
     np.random.seed(int(config["seed"]))
     scenario_name = config.get("scenario_name", config.get("map_name"))
+    network_csv_path = _resolve_network_csv_path(config)
     variance_mode = _infer_variance_mode(str(config["map_name"]))
     if logger is not None:
         logger.log("baseline_start", map_name=config["map_name"])
@@ -374,6 +375,8 @@ def _run_single_case(
         "variance": variance,
         "rng": rng,
     }
+    if network_csv_path is not None and _accepts_parameter(run_rfma_reproduction, "network_csv_path"):
+        reproduction_kwargs["network_csv_path"] = network_csv_path
     if _accepts_parameter(run_rfma_reproduction, "logger"):
         reproduction_kwargs["logger"] = logger
     reproduction = run_rfma_reproduction(**reproduction_kwargs)
@@ -408,7 +411,7 @@ def _run_single_case(
         "config_path": config["config_path"],
         "scenario_path": config["scenario_path"],
         "preset_path": config["preset_path"],
-        **_comparison_contract_payload(config),
+        **_comparison_contract_payload(config, network_csv_path=network_csv_path),
         "variance_mode": variance_mode,
         "metric_name": "prob_true",
         "metric_value": float(reproduction["metrics"]["on_time_true"]),
@@ -445,12 +448,32 @@ def _run_single_case(
     return result
 
 
-def _comparison_contract_payload(config: Mapping[str, object]) -> dict[str, object]:
+def _comparison_contract_payload(
+    config: Mapping[str, object],
+    *,
+    network_csv_path: Path | None = None,
+) -> dict[str, object]:
+    dataset_mode = "fma_network_csv"
+    if network_csv_path is not None and network_csv_path == (PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
+        dataset_mode = "root_siouxfalls_canonical_edges"
     return {
-        "dataset_mode": "fma_network_csv",
+        "dataset_mode": dataset_mode,
         "evaluation_contract": "baseline_reference_plus_reproduction_recompute",
         "time_contract": "offline_is_reproduction_total_includes_reference",
     }
+
+
+def _resolve_network_csv_path(config: Mapping[str, object]) -> Path | None:
+    raw_path = config.get("network_csv_path")
+    if raw_path in (None, ""):
+        return None
+    candidate = Path(str(raw_path))
+    if candidate.is_absolute():
+        return candidate
+    repo_relative = (PROJECT_ROOT.parent / candidate).resolve()
+    if repo_relative.exists():
+        return repo_relative
+    return (PROJECT_ROOT / candidate).resolve()
 
 
 def _infer_variance_mode(map_name: str) -> str:

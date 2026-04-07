@@ -53,6 +53,10 @@ def test_load_network_assets() -> None:
     assert list(df.columns) == ["From", "To", "Cost"]
     assert df.shape[0] == 9
 
+    canonical_df = load_network_table(PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv")
+    assert list(canonical_df.columns) == ["From", "To", "Cost"]
+    assert canonical_df.shape[0] == 76
+
     variance = load_variance_vector(PROJECT_ROOT / "Networks" / "SiouxFalls" / "variance.npy")
     assert variance.ndim == 1
     assert variance.shape[0] > 0
