@@ -111,6 +111,9 @@ conda activate wangdao
 python comparison/scripts/run_all_tracks.py
 ```
 
+The current default comparison batch is the root-data-migrated `SiouxFalls` set (`learning`, `fma`, `gp4`, `ge_ddrl`).
+Run `python comparison/scripts/run_all_tracks.py comparison/configs/routing_track.yaml` explicitly when you want the deferred Chengdu routing track.
+
 ## Next Priorities
 
 - Migrate project loaders to prefer the canonical `data/datasets/siouxfalls/` layer rather than project-local or upstream source paths.

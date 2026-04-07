@@ -193,3 +193,9 @@
 - 将 `GE_DDRL_R` 默认 `SiouxFalls` smoke/runtime 场景从上游 `GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx` 切换为仓库根 `data/datasets/siouxfalls/edges.csv`，并在 `eval/io.py` 中新增 canonical CSV loader，同时保留 upstream xlsx 作为审计兼容路径。
 - 同步更新 `GE_DDRL_R` 的 README、project status、result audit、result schema、upstream mapping、configs 文档，以及仓库级 `README.md`、`data/README.md`、`docs/R_DATASET_INDEX.md`、`comparison/README.md` 和 `comparison/configs/benchmarks/siouxfalls_shared_v1.yaml`，明确 `GE_DDRL_R` 已加入根级 `siouxfalls` 数据迁移批次。
 - 补充 `GE_DDRL_R/tests/test_phase0_scaffold.py` 和 `comparison/tests/test_runner.py` 回归测试，覆盖 canonical CSV loader、cwd 无关路径解析、deterministic sigma surrogate 以及 comparison `dataset_mode` 更新。
+
+## 2026-04-07 - comparison 默认全轨道入口补充 index 一致性校验
+- 为 `comparison/scripts/run_all_tracks.py` 增加生成后校验，要求 `comparison_index.json` 中的轨道列表必须与本次请求的默认或显式 track payload 顺序完全一致，避免出现部分轨道重跑后 index 与实际入口列表脱节。
+- 将 `run_all_tracks.py` 的默认列表收敛为当前已完成根级 `siouxfalls` 数据迁移的四条轨道：`learning / fma / gp4 / ge_ddrl`；`routing_track.yaml` 继续保留为显式可运行入口，但暂不纳入当前默认批次。
+- 新增 `comparison/tests/test_run_all_tracks.py` 集成回归测试，覆盖默认全轨道入口、index 轨道顺序与条目数一致性。
+- 同步更新 `comparison/README.md` 与根 `README.md`，明确默认 comparison 入口现在会校验 index 与请求轨道列表的一致性，并说明默认批次与显式 `routing` 批次的边界。

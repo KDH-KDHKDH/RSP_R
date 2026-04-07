@@ -64,6 +64,10 @@ conda activate wangdao
 python comparison/scripts/run_all_tracks.py
 ```
 
+The default entrypoint now validates that the generated `comparison_index.json` contains the same ordered track list as the requested default or explicit track configs.
+The current default list is the root-data-migrated shared `SiouxFalls` set: `learning`, `fma`, `gp4`, and `ge_ddrl`.
+The Chengdu `routing_track.yaml` remains available as an explicit run target, but it is currently outside the default full-run set while repository-level `chengdu` migration is deferred.
+
 Outputs are written under [`comparison/outputs/`](./outputs/README.md):
 
 - `routing_track.json`
