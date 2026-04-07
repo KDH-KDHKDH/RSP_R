@@ -16,6 +16,9 @@ from utils.reporting import curve_tail, format_od, format_ods, mean_score, pair_
 from utils.runtime import checkpoint_paths, parse_early_stop_config, parse_ods_config, resolve_device
 from utils.torch_utils import set_seed
 
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = PROJECT_ROOT.parent
+
 
 def _as_list(value):
     if value is None:
@@ -39,11 +42,29 @@ def _get_t_let(env: Env, origin: int) -> float:
 
 def _resolve_dataset_csv(config: dict) -> str:
     dataset_cfg = config["dataset"]
+    explicit_path = dataset_cfg.get("csv_path")
+    if explicit_path:
+        candidate = Path(str(explicit_path))
+        if candidate.is_absolute():
+            csv_path = candidate
+        else:
+            repo_relative = (REPO_ROOT / candidate).resolve()
+            project_relative = (PROJECT_ROOT / candidate).resolve()
+            csv_path = repo_relative if repo_relative.exists() else project_relative
+        if not csv_path.exists():
+            raise FileNotFoundError(f"csv not found: {csv_path}")
+        return csv_path.as_posix()
     csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
-    csv_path = Path(__file__).resolve().parents[3] / "maps" / f"{csv_name}.csv"
+    csv_path = PROJECT_ROOT / "maps" / f"{csv_name}.csv"
     if not csv_path.exists():
         raise FileNotFoundError(f"csv not found: {csv_path}")
     return csv_path.as_posix()
+
+
+def _resolve_dataset_mode(*, csv_path: str) -> str:
+    if Path(csv_path).resolve() == (REPO_ROOT / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
+        return "root_siouxfalls_canonical_edges"
+    return "segac_sioux_csv"
 
 
 def _eval_over_alphas(
@@ -151,6 +172,7 @@ def execute_run_config(config: dict) -> dict:
     max_steps = int(dataset_cfg.get("max_steps", 0))
     csv_path = _resolve_dataset_csv(config)
     csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
+    dataset_mode = _resolve_dataset_mode(csv_path=csv_path)
 
     output_cfg = config["output"]
     log_dir = output_cfg["log_dir"]
@@ -388,6 +410,9 @@ def execute_run_config(config: dict) -> dict:
             "scenario_path": config["scenario_path"],
             "preset_path": config["preset_path"],
             "network": csv_path,
+            "dataset_mode": dataset_mode,
+            "evaluation_contract": "loaded_policy_mean_score_eval",
+            "time_contract": "offline_warm_start_plus_train_online_eval",
             "origin": origin,
             "destination": destination,
             "budget": time_budget,

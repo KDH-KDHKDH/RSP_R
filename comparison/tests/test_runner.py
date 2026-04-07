@@ -170,6 +170,9 @@ def test_project_result_mappers_normalize_rows() -> None:
             "origin": 1,
             "destination": 24,
             "seed": 0,
+            "dataset_mode": "root_siouxfalls_canonical_edges",
+            "evaluation_contract": "loaded_policy_mean_score_eval",
+            "time_contract": "offline_warm_start_plus_train_online_eval",
             "mean_score": 0.73,
             "best_metric": 0.65,
             "episodes_ran": 40,
@@ -182,6 +185,7 @@ def test_project_result_mappers_normalize_rows() -> None:
     assert segac_rows[0]["metric_name"] == "mean_score"
     assert segac_rows[0]["best_metric"] == 0.65
     assert segac_rows[0]["budget_alpha"] == 1.05
+    assert segac_rows[0]["dataset_mode"] == "root_siouxfalls_canonical_edges"
 
     gp4_rows = map_project_result(
         track="gp4",
@@ -460,6 +464,9 @@ def test_run_learning_track_config_writes_multi_seed_summary(monkeypatch) -> Non
             "origin": 1,
             "destination": 24,
             "seed": seed,
+            "dataset_mode": "root_siouxfalls_canonical_edges",
+            "evaluation_contract": "loaded_policy_mean_score_eval",
+            "time_contract": "offline_warm_start_plus_train_online_eval",
             "mean_score": 0.6 + seed / 100.0,
             "best_metric": 0.5 + seed / 100.0,
             "episodes_ran": 40,

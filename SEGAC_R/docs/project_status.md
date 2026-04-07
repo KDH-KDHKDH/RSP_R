@@ -73,6 +73,7 @@ Current non-goals:
 - Comparison status: included in the repository-level `learning track`
 - Fair timing baseline: CPU-only compare run
 - Best-effort hardware path: `auto` device compare run kept for inspection only
+- Sioux runtime data status: public entrypoints now consume root canonical `siouxfalls` edges through the `MapInfo` compatibility loader
 
 ## Reading Path
 

@@ -181,3 +181,7 @@
 - 将 `CTD_R/configs/scenarios/sioux_falls_smoke.json` 和 `CTD_R/configs/scenarios/sioux_falls_compare_1_24.json` 的公共 `SiouxFalls` 数据入口切换到根级 `data/datasets/siouxfalls/edges.csv` 与 `data/datasets/siouxfalls/demand.csv`，保留 `kind=sioux_tntp` 作为兼容场景语义，但默认 runtime 已不再依赖项目内 TNTP 数据。
 - 在 `CTD_R/src/ctd_r/eval/io.py` 扩展 `load_tntp_network` 与 `load_tntp_trips`，支持自动识别 canonical CSV 数据；在 `CTD_R/src/ctd_r/app/runner.py` 显式输出 `dataset_mode / evaluation_contract / time_contract`，并把 `data_audit.source_repo` 区分为根级 canonical 数据或 legacy TNTP 审计源。
 - 同步更新 `CTD_R` 文档、comparison benchmark 口径与 comparison mapper/test，使仓库级 `learning track` 能明确识别 `CTD_R` 已迁移到根级 `siouxfalls` 数据合同。
+## 2026-04-07 - SEGAC_R 切换到根级 SiouxFalls canonical 边数据
+- 将 `SEGAC_R` 的公共 `SiouxFalls` scenario 配置切换为 `dataset.csv_path = data/datasets/siouxfalls/edges.csv`，同时保留 `dataset.csv_name = sioux_network`，使现有日志与 checkpoint 命名合同保持稳定但 runtime 数据入口改为根级 canonical 数据。
+- 在 `SEGAC_R/utils/map_info.py` 增加 canonical 边表列适配，在 `SEGAC_R/src/segac_r/app/runner.py` 与 `SEGAC_R/src/segac_r/app/experiment.py` 增加 `csv_path` 解析和 `dataset_mode / evaluation_contract / time_contract` 输出，使 comparison 层能明确识别 `SEGAC_R` 已接入根级 `siouxfalls` 数据合同。
+- 同步更新 `SEGAC_R` 文档、comparison benchmark 口径和回归测试，保持 `learning track` 下 `CTD_R / SEGAC_R` 两个项目的 `SiouxFalls` 公共基线都已切换到仓库根数据。 

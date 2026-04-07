@@ -215,6 +215,11 @@ def _map_segac_result(*, track: str, project: str, config_path: Path, result: Ma
         best_metric=_float_or_none(result.get("best_metric")),
         episodes_ran=_int_or_none(result.get("episodes_ran")),
         budget_alpha=_float_or_none(result.get("budget_alpha")),
+        extra_fields={
+            "dataset_mode": result.get("dataset_mode"),
+            "evaluation_contract": result.get("evaluation_contract"),
+            "time_contract": result.get("time_contract"),
+        },
     )
 
 

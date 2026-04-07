@@ -1,6 +1,7 @@
 scenario_name: sioux_single_compare
 dataset:
   csv_name: sioux_network
+  csv_path: data/datasets/siouxfalls/edges.csv
   origin: 1
   destination: 24
   max_steps: 0

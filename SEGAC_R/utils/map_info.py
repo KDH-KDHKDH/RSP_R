@@ -16,12 +16,22 @@ import pandas as pd
 
 
 REQUIRED_COLUMNS = ("From", "To", "Cost", "Var")
+CANONICAL_COLUMN_MAPPING = {
+    "from": "From",
+    "to": "To",
+    "cost_mean": "Cost",
+    "cost_var": "Var",
+}
 
 
 def _read_network_csv(file_path: str) -> pd.DataFrame:
     """Read and validate the network CSV."""
 
     frame = pd.read_csv(file_path).copy()
+    if not set(REQUIRED_COLUMNS).issubset(frame.columns):
+        canonical_columns = set(CANONICAL_COLUMN_MAPPING.keys())
+        if canonical_columns.issubset(frame.columns):
+            frame = frame.rename(columns=CANONICAL_COLUMN_MAPPING)
     missing_columns = sorted(set(REQUIRED_COLUMNS).difference(frame.columns))
     if missing_columns:
         raise ValueError(f"Missing columns in {file_path}: {missing_columns}")

@@ -42,8 +42,8 @@ Comparison-ready entrypoints:
 
 ## Data and Legacy
 
-- Formal configs load CSV data from [`maps/`](/F:/project/RSPPaperReplication/SEGAC_R/maps) through `dataset.csv_name`
-- Shared benchmark adaptation: `SEGAC_R` currently adapts repository benchmark `siouxfalls_shared_v1` through project-local Sioux CSV exports aligned to repository OD and seed definitions.
+- Formal configs keep `dataset.csv_name` for stable naming, but current public `SiouxFalls` runs resolve `dataset.csv_path` to repository-root canonical `data/datasets/siouxfalls/edges.csv`.
+- Shared benchmark adaptation: `SEGAC_R` now adapts repository benchmark `siouxfalls_shared_v1` from the tracked root canonical Sioux edges contract through the existing `MapInfo` CSV loader.
 - [`origin_maps/`](/F:/project/RSPPaperReplication/SEGAC_R/origin_maps) remains a legacy reference dataset
 - top-level `algo/` and `utils/` still serve the legacy training chain and wrapper layers and are not migrated hard in this round
 - top-level `run.py`, `test.py`, and flat `config*.yaml` files are legacy audit entrypoints

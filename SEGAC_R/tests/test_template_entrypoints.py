@@ -22,6 +22,7 @@ def test_load_run_config_merges_single_layers() -> None:
     assert config["execution_mode"] == "single"
     assert config["mode"] == "off-policy"
     assert config["dataset"]["csv_name"] == "sioux_network"
+    assert config["dataset"]["csv_path"] == "data/datasets/siouxfalls/edges.csv"
     assert config["output"]["result_path"].endswith("SEGAC_R/artifacts/official/sioux_single_smoke.json")
 
 
@@ -53,6 +54,10 @@ def test_run_single_writes_structured_result() -> None:
     assert Path(result["preset_path"]).is_file()
     assert result["requested_device"] == "cpu"
     assert result["resolved_device"] == "cpu"
+    assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
+    assert result["evaluation_contract"] == "loaded_policy_mean_score_eval"
+    assert result["time_contract"] == "offline_warm_start_plus_train_online_eval"
+    assert Path(result["network"]).name == "edges.csv"
     assert result["budget_alpha"] > 0.0
     assert result["budget_source"] == "alpha_times_t_let"
     assert result["t_let"] > 0.0
@@ -75,6 +80,9 @@ def test_run_batch_writes_structured_result() -> None:
     assert Path(result["result_path"]).is_file()
     assert Path(result["log_path"]).is_file()
     assert Path(result["checkpoint_path"]).is_file()
+    assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
+    assert result["evaluation_contract"] == "loaded_policy_mean_score_eval"
+    assert result["time_contract"] == "offline_train_online_eval"
     assert len(result["records"]) == 2
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text

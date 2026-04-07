@@ -20,8 +20,8 @@ project_adapters:
     adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` and `data/datasets/siouxfalls/demand.csv` through the public CTD_R loader while preserving the legacy `sioux_tntp` scenario kind for backward-compatible config layering.
   SEGAC_R:
     scenario_family: sioux_single_compare_cpu
-    dataset_mode: segac_sioux_csv
-    adaptation: Uses project-local Sioux map exports aligned to the shared OD contract.
+    dataset_mode: root_siouxfalls_canonical_edges
+    adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` through the existing `MapInfo` CSV contract while preserving `csv_name=sioux_network` for stable log and checkpoint naming.
   FMA_R:
     scenario_family: sioux_compare_public
     dataset_mode: fma_network_csv

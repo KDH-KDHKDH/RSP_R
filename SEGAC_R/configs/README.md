@@ -18,6 +18,7 @@ Current comparison contract:
 
 - `sioux_single_compare.yaml` remains the best-effort hardware run
 - `sioux_single_compare_cpu.yaml` is the fair-timing baseline
+- Current public `SiouxFalls` scenarios keep `dataset.csv_name=sioux_network` for naming stability while resolving the runtime file through `dataset.csv_path=data/datasets/siouxfalls/edges.csv`.
 - both must share the same scenario, budget contract, and training hyperparameters, and may differ only in device and output path
 
 ## Smoke Examples

@@ -1,6 +1,7 @@
 scenario_name: sioux_batch_smoke
 dataset:
   csv_name: sioux_network
+  csv_path: data/datasets/siouxfalls/edges.csv
   max_steps: 20
 ods:
   train:

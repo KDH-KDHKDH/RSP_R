@@ -17,6 +17,9 @@ Current formal single results include:
 - `scenario_path`
 - `preset_path`
 - `network`
+- `dataset_mode`
+- `evaluation_contract`
+- `time_contract`
 - `origin`
 - `destination`
 - `budget`
@@ -52,6 +55,9 @@ Current formal batch results include:
 - `scenario_path`
 - `preset_path`
 - `network`
+- `dataset_mode`
+- `evaluation_contract`
+- `time_contract`
 - `train_od_count`
 - `eval_od_count`
 - `budget_alpha`
@@ -118,6 +124,7 @@ Current `single` results also include:
 ## Stability Rules
 
 - Always keep `mean_score`, `best_metric`, and `episodes_ran` stable across future comparison-ready updates.
+- Always keep `dataset_mode`, `evaluation_contract`, and `time_contract` stable in formal comparison-facing results.
 - Always keep `requested_device` and `resolved_device` stable in formal single results.
 - Always keep `budget_alpha`, `budget_source`, `t_let`, and `budget` stable in formal single results.
 - Never rename equivalent fields without updating this document and the relevant tests.
