@@ -27,9 +27,10 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - Existing `*_R` runtime paths may continue to read project-local source assets until adapters are migrated.
   - New benchmark-family work should register under `data/` first, then update project adapters.
 - Current implementation snapshot:
-  - `data/datasets/siouxfalls/`, `data/datasets/chengdu/`, and `data/datasets/anaheim/` exist with canonical file scaffolds.
-  - `data/registry/datasets.yaml` still marks all three dataset families as `scaffold_only`.
-  - The repository has standardized the target contract first; actual root-data switchover is still in progress.
+  - `data/datasets/siouxfalls/` is now populated with canonical `edges.csv`, `odlists.yaml`, `demand.csv`, and `meta.yaml` generated from the public TNTP source files.
+  - `data/datasets/chengdu/` and `data/datasets/anaheim/` still exist as canonical file scaffolds.
+  - `data/registry/datasets.yaml` now marks `siouxfalls` as `canonical_ready`, while `chengdu` and `anaheim` remain `scaffold_only`.
+  - The repository has completed the first canonical dataset family, but actual root-data switchover in project runtimes is still in progress.
   - Current runtime comparison still relies on a mix of project-local and upstream source assets, which must be read as transitional behavior rather than final-state completion.
 
 ## Shared Public Benchmark Layer
@@ -49,9 +50,10 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `DDP_R`
   - `GP3_R`
 - Shared benchmark lineage:
-  - Canonical topology and trip baseline live under `CTD_R/data/TransportationNetworks/SiouxFalls/`.
+  - Canonical root files now live under `data/datasets/siouxfalls/`.
+  - Root canonical files were generated from `CTD_R/data/TransportationNetworks/SiouxFalls/`.
   - Projects may adapt the shared benchmark into project-local formats, but the benchmark name and OD definitions stay repository-level.
-  - Root `data/` is the canonical migration target, but it is not yet the dominant runtime path for the current baseline.
+  - Root `data/` is now the canonical source for the `SiouxFalls` family, but it is not yet the dominant runtime path for the current baseline.
 
 ## DDP_R
 

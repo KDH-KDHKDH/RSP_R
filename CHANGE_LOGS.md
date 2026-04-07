@@ -169,3 +169,7 @@
 - 明确记录当前已完成实现：`SEGAC_R` 的 `matrix` 路径已落地，`GP4_R` 与 `GE_DDRL_R` 已进入正式 comparison，`comparison/` 已同时生成 track 级产物和仓库级 total-table 产物。
 - 明确记录当前数据统一进度：根目录 `data/` 已完成 registry、schema、adapter contract 与三套数据家族目录骨架，但 `siouxfalls`、`chengdu`、`anaheim` 仍属于 `scaffold_only`，多数运行时场景仍在读取项目内或上游数据源。
 - 收紧文档审查规则，要求后续 review 明确区分“contract-level ready”和“runtime-level migrated”，禁止把数据注册层骨架误写成已完成根目录 `data/` 运行时迁移。
+## 2026-04-07 - 完成 SiouxFalls 根数据层首个 canonical 数据集
+- 将 `data/datasets/siouxfalls/` 从空 scaffold 填实为真实 canonical 数据集，基于 `CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp` 与 `SiouxFalls_trips.tntp` 生成 `edges.csv`、`demand.csv`、扩展后的 `odlists.yaml` 与更新后的 `meta.yaml`。
+- 将 `data/registry/datasets.yaml` 中 `siouxfalls` 的状态提升为 `canonical_ready`，并在根 `README.md`、`data/README.md`、`docs/R_DATASET_INDEX.md`、`comparison/configs/benchmarks/siouxfalls_shared_v1.yaml` 中同步记录“SiouxFalls 已完成 canonical 化、项目 runtime 仍在迁移中”的边界。
+- 在 `test_replication_layout.py` 中新增仓库级回归测试，校验 `SiouxFalls` canonical 数据集的边数、节点数、非零 OD 数量、总需求量和 canonical OD 列表，避免根数据层再次退回空 scaffold。

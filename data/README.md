@@ -26,9 +26,10 @@ Current migration boundary:
 Current implementation snapshot:
 
 - The canonical registry, adapter registry, schema docs, and dataset-family directories are implemented.
-- `siouxfalls`, `chengdu`, and `anaheim` are all registered, but they are still scaffolded families in the current baseline rather than fully generated canonical datasets.
+- `siouxfalls` is now a populated canonical dataset family with real `edges.csv`, `odlists.yaml`, `demand.csv`, and metadata generated from the public TNTP source files.
+- `chengdu` and `anaheim` remain scaffolded families in the current baseline.
 - Current runtime comparison still uses mixed source paths while the repository converges on one canonical semantic contract first.
-- The next migration order is `siouxfalls` first, `chengdu` second, and `anaheim` as the third maintained family after the first two are stable.
+- The next migration order is now to switch project loaders onto canonical `siouxfalls`, then generate and migrate `chengdu`, and keep `anaheim` as the third maintained family after the first two are stable.
 
 Design rule:
 

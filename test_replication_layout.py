@@ -1,4 +1,7 @@
+import csv
 from pathlib import Path
+
+import yaml
 
 
 REPO_ROOT = Path(__file__).resolve().parent
@@ -584,6 +587,38 @@ def test_data_registry_lists_three_dataset_families() -> None:
     assert "siouxfalls:" in registry_text
     assert "chengdu:" in registry_text
     assert "anaheim:" in registry_text
+
+
+def test_siouxfalls_canonical_dataset_is_populated() -> None:
+    registry_payload = yaml.safe_load((REPO_ROOT / "data/registry/datasets.yaml").read_text(encoding="utf-8"))
+    assert registry_payload["datasets"]["siouxfalls"]["status"] == "canonical_ready"
+
+    meta_payload = yaml.safe_load((REPO_ROOT / "data/datasets/siouxfalls/meta.yaml").read_text(encoding="utf-8"))
+    assert meta_payload["status"] == "canonical_ready"
+    assert meta_payload["canonical_semantics"]["edge_count"] == 76
+    assert meta_payload["canonical_semantics"]["node_count"] == 24
+    assert meta_payload["canonical_semantics"]["non_zero_od_count"] == 528
+    assert meta_payload["canonical_semantics"]["total_od_flow"] == 360600.0
+
+    with (REPO_ROOT / "data/datasets/siouxfalls/edges.csv").open(encoding="utf-8", newline="") as handle:
+        edge_rows = list(csv.DictReader(handle))
+    assert len(edge_rows) == 76
+    assert edge_rows[0]["edge_id"] == "1"
+    assert edge_rows[0]["from"] == "1"
+    assert edge_rows[0]["to"] == "2"
+    assert edge_rows[0]["cost_var"] == "0.0"
+    assert edge_rows[0]["traversal_probability"] == "1.0"
+
+    with (REPO_ROOT / "data/datasets/siouxfalls/demand.csv").open(encoding="utf-8", newline="") as handle:
+        demand_rows = list(csv.DictReader(handle))
+    assert len(demand_rows) == 528
+    assert demand_rows[0] == {"origin": "1", "destination": "2", "demand": "100.0"}
+    assert sum(float(row["demand"]) for row in demand_rows) == 360600.0
+
+    odlists_payload = yaml.safe_load((REPO_ROOT / "data/datasets/siouxfalls/odlists.yaml").read_text(encoding="utf-8"))
+    assert odlists_payload["od_lists"]["shared_smoke"] == [[1, 24], [2, 23]]
+    assert odlists_payload["od_lists"]["learning_single_od"] == [[1, 24]]
+    assert odlists_payload["od_lists"]["fma_public"] == [[1, 24], [2, 13], [6, 20]]
 
 
 def test_data_adapter_mapping_lists_project_contracts() -> None:

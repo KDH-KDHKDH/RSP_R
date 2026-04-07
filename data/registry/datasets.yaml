@@ -28,7 +28,7 @@ canonical_contract:
 datasets:
   siouxfalls:
     benchmark_tier: primary
-    status: scaffold_only
+    status: canonical_ready
     canonical_root: data/datasets/siouxfalls
     canonical_files:
       edges_csv: data/datasets/siouxfalls/edges.csv

@@ -2,5 +2,17 @@ schema_version: odlists.v1
 dataset: siouxfalls
 od_lists:
   shared_smoke:
-    - [1, 24]
-    - [2, 23]
+  - - 1
+    - 24
+  - - 2
+    - 23
+  learning_single_od:
+  - - 1
+    - 24
+  fma_public:
+  - - 1
+    - 24
+  - - 2
+    - 13
+  - - 6
+    - 20

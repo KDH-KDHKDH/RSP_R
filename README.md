@@ -59,12 +59,13 @@ Repository-level implementation completed in the current baseline:
 - `GP4_R` and `GE_DDRL_R` are admitted into formal repository comparison and appear in generated comparison outputs.
 - `comparison/` now generates both per-track artifacts and repository-wide total-table artifacts.
 - Root `data/` now exists as the canonical dataset registry, schema, and adapter-contract layer for `siouxfalls`, `chengdu`, and `anaheim`.
+- Root `data/datasets/siouxfalls/` is now populated from the public TNTP network and trip table and serves as the first real canonical dataset family.
 
 Current migration boundary that is still in progress:
 
-- `data/` is implemented as the canonical target layer, but the three dataset families are still marked `scaffold_only` in `data/registry/datasets.yaml`.
+- `data/` is implemented as the canonical target layer; `siouxfalls` is now marked `canonical_ready`, while `chengdu` and `anaheim` remain `scaffold_only` in `data/registry/datasets.yaml`.
 - Most runtime scenarios still read project-local source assets or upstream audit assets rather than `data/datasets/*`.
-- The next data migration step is to generate real canonical `edges.csv`, `odlists.yaml`, and `demand.csv` files and then switch project loaders to prefer the root `data/` layer.
+- The next data migration step is to switch project loaders to prefer the root `data/datasets/siouxfalls/*` layer, then generate and migrate canonical `chengdu`.
 
 ## Repository Boundaries
 
@@ -111,8 +112,8 @@ python comparison/scripts/run_all_tracks.py
 
 ## Next Priorities
 
-- Generate real canonical `SiouxFalls` files first under `data/datasets/siouxfalls/`, then migrate project loaders to prefer the root `data/` layer.
+- Migrate project loaders to prefer the canonical `data/datasets/siouxfalls/` layer rather than project-local or upstream source paths.
 - Generate canonical `Chengdu` files next so `DDP_R` and `GP3_R` can share one repository-level routing dataset family instead of separate source paths.
 - Keep `Anaheim` registered as the third maintained family, but treat it as an expansion benchmark until the first two families are fully migrated.
 - Continue converging time contracts and metric semantics across projects to reduce ambiguity inside the repository-wide total table.
-- Add stronger tests for total-table field completeness and root-data path resolution once projects start reading `data/datasets/*` directly.
+- Add stronger tests for total-table field completeness and root-data path resolution while projects migrate onto `data/datasets/*`.

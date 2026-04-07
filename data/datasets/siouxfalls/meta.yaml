@@ -1,18 +1,35 @@
 dataset: siouxfalls
 schema_version: dataset_meta.v1
 benchmark_tier: primary
-status: scaffold_only
+status: canonical_ready
 canonical_files:
   edges_csv: edges.csv
   odlists_yaml: odlists.yaml
   demand_csv: demand.csv
+canonical_semantics:
+  node_id_base: 1
+  edge_count: 76
+  node_count: 24
+  zone_count: 24
+  non_zero_od_count: 528
+  total_od_flow: 360600.0
+  cost_mean_source: free_flow_time
+  cost_var_source: deterministic_zero_baseline
+  traversal_probability_source: constant_one_baseline
 source_lineage:
-  - CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp
-  - CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp
-  - GP3/mu.mat
-  - GP3/covSigma.mat
-  - GP3/func_sioux_Amap.m
-  - SEGAC_R/maps/SiouxFalls_network.csv
-  - FMA_R/Networks/SiouxFalls/SiouxFalls_network.csv
-  - GP4_R/data/sioux_network.csv
-  - GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx
+- CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp
+- CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp
+- GP3/mu.mat
+- GP3/covSigma.mat
+- GP3/func_sioux_Amap.m
+- SEGAC_R/maps/SiouxFalls_network.csv
+- FMA_R/Networks/SiouxFalls/SiouxFalls_network.csv
+- GP4_R/data/sioux_network.csv
+- GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx
+migration_notes:
+- Canonical root data is now populated from the public TNTP SiouxFalls network and
+  trip table.
+- Root data currently encodes a deterministic baseline with cost_var = 0 and traversal_probability
+  = 1.
+- Project-specific variance, covariance, or xlsx adapters remain transitional runtime
+  layers until each project switches to root data directly.

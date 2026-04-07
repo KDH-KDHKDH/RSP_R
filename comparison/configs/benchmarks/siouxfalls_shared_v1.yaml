@@ -3,9 +3,13 @@ map_name: SiouxFalls
 version: 1
 selection_rule: First repository-level shared public benchmark centered on SiouxFalls.
 shared_assets:
-  canonical_tntp_root: CTD_R/data/TransportationNetworks/SiouxFalls
-  canonical_network_file: CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp
-  canonical_trip_file: CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp
+  canonical_root: data/datasets/siouxfalls
+  canonical_edges_file: data/datasets/siouxfalls/edges.csv
+  canonical_odlists_file: data/datasets/siouxfalls/odlists.yaml
+  canonical_demand_file: data/datasets/siouxfalls/demand.csv
+  migration_source_tntp_root: CTD_R/data/TransportationNetworks/SiouxFalls
+  migration_source_network_file: CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp
+  migration_source_trip_file: CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp
 shared_definitions:
   smoke_od_list: comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml
   learning_seed_list: comparison/configs/seed_lists/learning_track_v1.yaml
@@ -13,7 +17,7 @@ project_adapters:
   CTD_R:
     scenario_family: sioux_falls_compare_1_24
     dataset_mode: ctd_tntp_public
-    adaptation: Reads canonical TNTP topology and trip demand directly.
+    adaptation: Still reads TNTP topology and trip demand directly while the repository-level canonical CSV and demand tables are phased into project loaders.
   SEGAC_R:
     scenario_family: sioux_single_compare_cpu
     dataset_mode: segac_sioux_csv
@@ -25,7 +29,7 @@ project_adapters:
   GP4_R:
     scenario_family: sioux_smoke
     dataset_mode: ctd_tntp_public
-    adaptation: Reads TNTP topology and mean values from CTD_R plus `GP4_R/data/sioux_network.csv` for variance surrogate input.
+    adaptation: Still reads TNTP topology and mean values from CTD_R plus `GP4_R/data/sioux_network.csv` for variance surrogate input while root data migration remains in progress.
   GE_DDRL_R:
     scenario_family: sioux_smoke
     dataset_mode: ge_ddrl_upstream_xlsx
@@ -33,7 +37,7 @@ project_adapters:
   DDP_R:
     scenario_family: siouxfalls_shared_v1
     dataset_mode: siouxfalls_shared_tntp_adapter
-    adaptation: Reads the canonical Sioux TNTP topology from `CTD_R/data/TransportationNetworks/SiouxFalls/` and repository-level YAML OD definitions through the DDP baseline loader.
+    adaptation: Still reads the TNTP source topology from `CTD_R/data/TransportationNetworks/SiouxFalls/` and repository-level YAML OD definitions while root data migration remains in progress.
   GP3_R:
     scenario_family: siouxfalls_shared_v1
     dataset_mode: gp3_public_mat_with_shared_od_adapter
