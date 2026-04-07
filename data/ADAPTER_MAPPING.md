@@ -1,0 +1,29 @@
+# Adapter Mapping
+
+This page summarizes how each project maps the canonical `data/` contract into its runtime view.
+
+| Project | Required edge columns | Extra required files | Runtime view |
+| --- | --- | --- | --- |
+| `DDP_R` | `from`, `to`, `length`, `cost_mean`, `cost_std`, `traversal_probability` | `odlists.yaml` | edge table with explicit `std` and traversal probability |
+| `GP3_R` | `from`, `to`, `cost_mean`, `cost_var` | `odlists.yaml` | derived incidence matrix + `mu` vector + covariance matrix |
+| `CTD_R` | `from`, `to`, `capacity`, `length`, `free_flow_time` | `demand.csv` | TNTP-like network view + TNTP-like demand view |
+| `SEGAC_R` | `from`, `to`, `cost_mean`, `cost_var` | `odlists.yaml` | CSV with `From`, `To`, `Cost`, `Var` |
+| `FMA_R` | `from`, `to`, `cost_mean` | `odlists.yaml` | CSV with optional variance sidecar |
+| `GP4_R` | `from`, `to`, `cost_mean`, `cost_var` | `odlists.yaml` | graph edges with explicit mean and variance |
+| `GE_DDRL_R` | `edge_id`, `from`, `to`, `cost_mean` | `odlists.yaml` | xlsx-like edge table with deterministic sigma derivation |
+
+Dataset support snapshot:
+
+| Project | SiouxFalls | Chengdu | Anaheim |
+| --- | --- | --- | --- |
+| `DDP_R` | adapter-ready | adapter-ready | planned |
+| `GP3_R` | adapter-ready | adapter-ready | blocked by missing public GP3 assets |
+| `CTD_R` | adapter-ready | blocked by missing full demand matrix | source assets exist |
+| `SEGAC_R` | adapter-ready | planned | source assets exist |
+| `FMA_R` | adapter-ready | planned | source assets exist |
+| `GP4_R` | adapter-ready | planned | planned |
+| `GE_DDRL_R` | adapter-ready | planned | source assets exist |
+
+Authoritative machine-readable mapping:
+
+- `data/registry/adapter_mapping.yaml`

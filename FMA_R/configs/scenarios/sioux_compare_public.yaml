@@ -1,0 +1,8 @@
+scenario_name: sioux_compare_public
+map_name: SiouxFalls
+origin: 1
+destination: 24
+od_pairs:
+  - [1, 24]
+  - [2, 13]
+  - [6, 20]

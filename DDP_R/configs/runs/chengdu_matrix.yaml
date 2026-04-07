@@ -1,0 +1,16 @@
+preset: ../presets/ddp_tuned.yaml
+matrix_name: chengdu_matrix
+output_root: ../../artifacts/official/chengdu_matrix
+zetas:
+  - 1.0
+  - 5.0
+  - 10.0
+max_times: 20
+seed: 20260401
+od_limit: 30
+seed_stride: 1
+scenarios:
+  - ../scenarios/chengdu_weekday_offpeak.yaml
+  - ../scenarios/chengdu_weekday_peak.yaml
+  - ../scenarios/chengdu_weekend_offpeak.yaml
+  - ../scenarios/chengdu_weekend_peak.yaml

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gp3-r"
+version = "0.1.0"
+description = "Template-based replication workspace for the GP3 paper"
+requires-python = ">=3.9,<3.13"
+dependencies = [
+    "numpy",
+    "pyyaml",
+    "scipy",
+    "qpsolvers",
+    "osqp",
+]
+
+[tool.pytest.ini_options]
+pythonpath = [
+    "GP3_R/src",
+]

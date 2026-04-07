@@ -1,0 +1,6 @@
+numpy
+pyyaml
+scipy
+qpsolvers
+osqp
+pytest

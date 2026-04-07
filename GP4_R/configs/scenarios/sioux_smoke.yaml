@@ -1,0 +1,11 @@
+﻿scenario_name: sioux_smoke
+map_name: sioux
+origin: 1
+destination: 24
+dataset_mode: ctd_tntp_public
+distribution_mode: gaussian_mean_var_link_model
+variance_source: segac_csv_var
+network_path: CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp
+output:
+  result_path: GP4_R/artifacts/tuning/sioux_smoke.json
+  log_dir: GP4_R/artifacts/logs

@@ -1,0 +1,80 @@
+{
+  "run_name": "small_graph_compare",
+  "output_path": "../outputs/small_graph_compare.json",
+  "episodes": 1500,
+  "average_runs": 8,
+  "interval": 25,
+  "epsilon": 0.2,
+  "zeta": 1.0,
+  "alpha": 0.05,
+  "beta": 0.01,
+  "lambda_mean": 0.8,
+  "lambda_variance": 0.8,
+  "seed": 17,
+  "max_steps": 8,
+  "origin": 1,
+  "destination": 5,
+  "algorithms": [
+    "cmc",
+    "ctd",
+    "ctd_lambda"
+  ],
+  "edges": [
+    {
+      "edge_id": 1,
+      "start": 1,
+      "end": 2,
+      "mean": 1.0,
+      "std": 0.3,
+      "distribution": "normal"
+    },
+    {
+      "edge_id": 2,
+      "start": 1,
+      "end": 3,
+      "mean": 1.2,
+      "std": 0.2,
+      "distribution": "normal"
+    },
+    {
+      "edge_id": 3,
+      "start": 2,
+      "end": 4,
+      "mean": 1.0,
+      "std": 0.4,
+      "distribution": "normal"
+    },
+    {
+      "edge_id": 4,
+      "start": 3,
+      "end": 4,
+      "mean": 0.8,
+      "std": 0.5,
+      "distribution": "normal"
+    },
+    {
+      "edge_id": 5,
+      "start": 2,
+      "end": 5,
+      "mean": 2.0,
+      "std": 0.1,
+      "distribution": "normal"
+    },
+    {
+      "edge_id": 6,
+      "start": 3,
+      "end": 5,
+      "mean": 2.0,
+      "std": 0.1,
+      "distribution": "normal"
+    },
+    {
+      "edge_id": 7,
+      "start": 4,
+      "end": 5,
+      "mean": 1.0,
+      "std": 0.3,
+      "distribution": "normal"
+    }
+  ]
+}

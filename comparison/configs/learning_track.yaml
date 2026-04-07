@@ -1,0 +1,22 @@
+track: learning
+benchmark_name: siouxfalls_shared_v1
+environment_name: wangdao
+benchmark: Sioux, OD 1->24, CTD_R zeta=1.0, SEGAC_R budget_alpha=1.05, seeds in {0, 1, 2, 3, 4}
+description: Learning-style comparison for CTD_R and SEGAC_R on the aligned Sioux single-OD multi-seed benchmark.
+generated_entries:
+  seed_list_path: comparison/configs/seed_lists/learning_track_v1.yaml
+  templates:
+    - project: CTD_R
+      config_path: CTD_R/configs/runs/sioux_compare_1_24.json
+      run_name_pattern: learning_ctd_{seed_list_name}_seed_{seed}
+      output_path_pattern: CTD_R/artifacts/tuning/comparison/multi_seed/ctd_seed_{seed}.json
+    - project: SEGAC_R
+      config_path: SEGAC_R/configs/runs/sioux_single_compare_cpu.yaml
+      run_name_pattern: learning_segac_cpu_{seed_list_name}_seed_{seed}
+      output_path_pattern: SEGAC_R/artifacts/tuning/comparison/multi_seed/segac_cpu_seed_{seed}.json
+output:
+  output_root: comparison/outputs
+  json_name: learning_track.json
+  csv_name: learning_track.csv
+  summary_json_name: learning_track_summary.json
+  summary_csv_name: learning_track_summary.csv

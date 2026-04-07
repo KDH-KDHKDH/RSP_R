@@ -1,0 +1,12 @@
+{
+  "run_name": "toy_smoke",
+  "output_path": "../outputs/toy_smoke.json",
+  "episodes": 2000,
+  "average_runs": 8,
+  "interval": 10,
+  "epsilon": 0.5,
+  "zeta": 1.0,
+  "alpha": 0.01,
+  "beta": 0.001,
+  "seed": 7
+}

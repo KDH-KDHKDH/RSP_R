@@ -1,0 +1,15 @@
+name: simple_parallel_smoke
+dataset:
+  kind: simple_parallel
+  edge_count: 50
+od:
+  origin: 1
+  destination: 2
+od_pairs:
+  - [1, 2]
+source_repo: GP3
+source_entrypoints:
+  matlab: main_simple_network.m
+  python: func.py::Map.generate_simple_map
+source_alignment_mode: matlab_public_smoke
+source_dataset_name: simple_parallel_smoke

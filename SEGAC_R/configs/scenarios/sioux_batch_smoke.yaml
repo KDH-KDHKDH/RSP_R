@@ -1,0 +1,11 @@
+scenario_name: sioux_batch_smoke
+dataset:
+  csv_name: sioux_network
+  max_steps: 20
+ods:
+  train:
+    - [1, 24]
+    - [3, 24]
+  eval:
+    - [24, 1]
+    - [24, 3]

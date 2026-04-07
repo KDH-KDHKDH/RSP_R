@@ -1,0 +1,13 @@
+scenario: ../scenarios/siouxfalls_shared_v1.yaml
+preset: ../presets/ddp_tuned.yaml
+run_name: siouxfalls_shared_batch
+output_path: ../../artifacts/official/siouxfalls_shared_batch.json
+output_csv_path: ../../artifacts/official/siouxfalls_shared_batch.csv
+zeta: 1.0
+max_times: 4
+seed: 20260407
+od_limit: 2
+seed_stride: 1
+ddp:
+  max_policy_iterations: 20
+  max_value_iterations: 100

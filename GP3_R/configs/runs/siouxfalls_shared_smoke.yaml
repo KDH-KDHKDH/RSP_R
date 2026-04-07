@@ -1,0 +1,7 @@
+mode: single
+run_name: siouxfalls_shared_smoke
+scenario: ../scenarios/siouxfalls_shared_v1.yaml
+preset: ../presets/gp3_default.yaml
+output_path: ../../artifacts/official/siouxfalls_shared_smoke.json
+output:
+  log_dir: ../../artifacts/logs

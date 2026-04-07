@@ -1,0 +1,166 @@
+schema_version: data_adapter_mapping.v1
+description: Canonical adapter contract from repository-level data/ datasets to project-local runtime views.
+canonical_edge_columns:
+  - edge_id
+  - from
+  - to
+  - length
+  - free_flow_time
+  - cost_mean
+  - cost_var
+  - cost_std
+  - capacity
+  - traversal_probability
+projects:
+  DDP_R:
+    required_files:
+      - edges.csv
+      - odlists.yaml
+    required_edge_columns:
+      - from
+      - to
+      - length
+      - cost_mean
+      - cost_std
+      - traversal_probability
+    adapter_fields:
+      start_node: from
+      end_node: to
+      edge_length: length
+      mean_cost: cost_mean
+      std_cost: cost_std
+      traversal_probability: traversal_probability
+    derived_runtime_assets: []
+    dataset_support:
+      siouxfalls: supported_by_adapter
+      chengdu: supported_by_adapter
+      anaheim: planned
+  GP3_R:
+    required_files:
+      - edges.csv
+      - odlists.yaml
+    required_edge_columns:
+      - from
+      - to
+      - cost_mean
+      - cost_var
+    adapter_fields:
+      incidence_matrix: derived_from_from_to
+      mu_vector: derived_from_cost_mean
+      covariance_matrix: derived_from_cost_var
+    derived_runtime_assets:
+      - incidence_matrix
+      - mu_vector
+      - covariance_matrix
+    dataset_support:
+      siouxfalls: supported_by_adapter
+      chengdu: supported_by_adapter
+      anaheim: blocked_by_missing_public_gp3_assets
+  CTD_R:
+    required_files:
+      - edges.csv
+      - demand.csv
+    required_edge_columns:
+      - from
+      - to
+      - capacity
+      - length
+      - free_flow_time
+    adapter_fields:
+      init_node: from
+      term_node: to
+      capacity: capacity
+      length: length
+      free_flow_time: free_flow_time
+    derived_runtime_assets:
+      - tntp_network_view
+      - tntp_trips_view
+      - sigma_vector_from_nu
+    dataset_support:
+      siouxfalls: supported_by_adapter
+      chengdu: blocked_by_missing_full_demand_matrix
+      anaheim: supported_by_source_assets
+  SEGAC_R:
+    required_files:
+      - edges.csv
+      - odlists.yaml
+    required_edge_columns:
+      - from
+      - to
+      - cost_mean
+      - cost_var
+    adapter_fields:
+      From: from
+      To: to
+      Cost: cost_mean
+      Var: cost_var
+    derived_runtime_assets:
+      - segac_network_csv
+    dataset_support:
+      siouxfalls: supported_by_adapter
+      chengdu: planned
+      anaheim: supported_by_source_assets
+  FMA_R:
+    required_files:
+      - edges.csv
+      - odlists.yaml
+    required_edge_columns:
+      - from
+      - to
+      - cost_mean
+    optional_edge_columns:
+      - cost_var
+    adapter_fields:
+      From: from
+      To: to
+      Cost: cost_mean
+      variance_vector: cost_var
+    derived_runtime_assets:
+      - fma_network_csv
+      - variance_npy_optional
+    dataset_support:
+      siouxfalls: supported_by_adapter
+      chengdu: planned
+      anaheim: supported_by_source_assets
+  GP4_R:
+    required_files:
+      - edges.csv
+      - odlists.yaml
+    required_edge_columns:
+      - from
+      - to
+      - cost_mean
+      - cost_var
+    adapter_fields:
+      src: from
+      dst: to
+      mean: cost_mean
+      var: cost_var
+    derived_runtime_assets:
+      - gp4_network_view
+      - variance_csv_optional
+    dataset_support:
+      siouxfalls: supported_by_adapter
+      chengdu: planned
+      anaheim: planned
+  GE_DDRL_R:
+    required_files:
+      - edges.csv
+      - odlists.yaml
+    required_edge_columns:
+      - edge_id
+      - from
+      - to
+      - cost_mean
+    adapter_fields:
+      edge_id: edge_id
+      origin: from
+      destination: to
+      mean_cost: cost_mean
+      std_cost: deterministic_from_edge_id_and_cost_mean
+    derived_runtime_assets:
+      - ge_ddrl_network_xlsx
+    dataset_support:
+      siouxfalls: supported_by_adapter
+      chengdu: planned
+      anaheim: supported_by_source_assets

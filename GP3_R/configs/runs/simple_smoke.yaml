@@ -1,0 +1,7 @@
+mode: single
+run_name: simple_smoke
+scenario: ../scenarios/simple_parallel_smoke.yaml
+preset: ../presets/gp3_default.yaml
+output_path: ../../artifacts/official/simple_smoke.json
+output:
+  log_dir: ../../artifacts/logs

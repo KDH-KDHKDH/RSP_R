@@ -1,0 +1,40 @@
+{
+  "mode": "batch",
+  "run_name": "sioux_lambda_variance_scan_smoke",
+  "scenario": "../scenarios/sioux_falls_smoke.json",
+  "preset": "../presets/sioux_default.json",
+  "episodes": 600,
+  "average_runs": 2,
+  "zeta": 0.1,
+  "output_path": "../../artifacts/tuning/sioux_lambda_variance_scan_smoke.json",
+  "sweep": {
+    "axis": "lambda_variance",
+    "values": [
+      0.2,
+      0.8
+    ]
+  },
+  "output": {
+    "log_dir": "../../artifacts/logs",
+    "ckpt_dir": "../../artifacts/logs/checkpoints",
+    "log_name_pattern": "{csv}_{mode}_{ts}.log",
+    "ckpt_name_pattern": "{csv}_{mode}_{ts}_{algorithm}_run{run}_{tag}.ckpt.json"
+  },
+  "checkpoint": {
+    "enabled": false,
+    "every_episodes": 200,
+    "save_latest": true,
+    "save_best": false
+  },
+  "early_stop": {
+    "enabled": false,
+    "metric": "policy_gap",
+    "patience_intervals": 6,
+    "min_delta": 0.001,
+    "warmup_episodes": 200
+  },
+  "resume": {
+    "enabled": false,
+    "checkpoint_dir": "../../artifacts/logs/checkpoints"
+  }
+}

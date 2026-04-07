@@ -1,0 +1,10 @@
+scenario: ../scenarios/chengdu_weekend_offpeak.yaml
+preset: ../presets/ddp_tuned.yaml
+run_name: chengdu_batch
+output_path: ../../artifacts/official/chengdu_batch.json
+output_csv_path: ../../artifacts/official/chengdu_batch.csv
+zeta: 1.0
+max_times: 20
+seed: 20260401
+od_limit: 30
+seed_stride: 1

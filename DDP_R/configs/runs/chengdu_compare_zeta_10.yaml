@@ -1,0 +1,11 @@
+scenario: ../scenarios/chengdu_weekday_peak.yaml
+preset: ../presets/ddp_tuned.yaml
+run_name: chengdu_compare_zeta_10
+output_path: ../../artifacts/tuning/comparison/chengdu_compare_zeta_10.json
+zeta: 10.0
+max_times: 200
+seed: 0
+od_pair_index: 0
+output:
+  log_dir: ../../artifacts/logs/comparison
+  ckpt_dir: ../../artifacts/logs/comparison/checkpoints

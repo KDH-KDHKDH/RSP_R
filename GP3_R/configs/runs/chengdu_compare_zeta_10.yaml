@@ -1,0 +1,11 @@
+mode: single
+run_name: chengdu_compare_zeta_10
+scenario: ../scenarios/chengdu_weekday_peak_stub.yaml
+preset: ../presets/gp3_default.yaml
+output_path: ../../artifacts/tuning/comparison/chengdu_compare_zeta_10.json
+zeta: 10.0
+gap_tolerance: 0.1
+max_iterations: 30
+output:
+  log_dir: ../../artifacts/logs/comparison
+  event_log_dir: ../../artifacts/logs/comparison

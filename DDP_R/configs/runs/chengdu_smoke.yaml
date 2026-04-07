@@ -1,0 +1,8 @@
+scenario: ../scenarios/chengdu_weekend_offpeak.yaml
+preset: ../presets/ddp_tuned.yaml
+run_name: chengdu_smoke
+output_path: ../../artifacts/official/chengdu_smoke.json
+zeta: 1.0
+max_times: 20
+seed: 20260401
+od_pair_index: 0

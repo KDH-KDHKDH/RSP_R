@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ge-ddrl-r"
+version = "0.1.0"
+description = "Repository-baseline replication workspace for GE-DDRL"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+  "pyyaml>=6.0",
+  "numpy>=1.24",
+  "scipy>=1.7,<1.14",
+  "gensim>=4.3,<4.4",
+  "openpyxl>=3.1,<3.2",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

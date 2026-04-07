@@ -1,0 +1,7 @@
+﻿matrix_name: ge_ddrl_template_matrix_smoke
+runs:
+  - GE_DDRL_R/configs/runs/sioux_smoke.yaml
+  - GE_DDRL_R/configs/runs/sioux_batch_smoke.yaml
+output:
+  result_path: GE_DDRL_R/artifacts/tuning/template_matrix_smoke.json
+  log_dir: GE_DDRL_R/artifacts/logs

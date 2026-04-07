@@ -1,0 +1,23 @@
+track: routing
+environment_name: wangdao
+benchmark: Chengdu weekday peak, OD list chengdu_weekday_peak_v1 (5 pairs), zeta in {1, 5, 10}
+description: Routing-style comparison for DDP_R and GP3_R on the aligned Chengdu weekday-peak multi-OD benchmark.
+generated_entries:
+  od_list_path: comparison/configs/od_lists/chengdu_weekday_peak_v1.yaml
+  templates:
+    - project: DDP_R
+      config_path: DDP_R/configs/runs/chengdu_compare_zeta_1.yaml
+      zetas: [1.0, 5.0, 10.0]
+      run_name_pattern: routing_ddp_{od_list_name}_{origin}_{destination}_zeta_{zeta_label}
+      output_path_pattern: DDP_R/artifacts/tuning/comparison/routing/{od_list_name}/ddp_od_{origin}_{destination}_zeta_{zeta_label}.json
+    - project: GP3_R
+      config_path: GP3_R/configs/runs/chengdu_compare_zeta_1.yaml
+      zetas: [1.0, 5.0, 10.0]
+      run_name_pattern: routing_gp3_{od_list_name}_{origin}_{destination}_zeta_{zeta_label}
+      output_path_pattern: GP3_R/artifacts/tuning/comparison/routing/{od_list_name}/gp3_od_{origin}_{destination}_zeta_{zeta_label}.json
+output:
+  output_root: comparison/outputs
+  json_name: routing_track.json
+  csv_name: routing_track.csv
+  summary_json_name: routing_track_summary.json
+  summary_csv_name: routing_track_summary.csv

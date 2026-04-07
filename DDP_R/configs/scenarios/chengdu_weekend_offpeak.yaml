@@ -1,0 +1,3 @@
+name: chengdu_weekend_offpeak
+network_path: ../../../DDP/experiment/Chengdu-weekend-offpeak.xlsx
+od_path: ../../../DDP/experiment/Chengdu_OD_pair.xlsx

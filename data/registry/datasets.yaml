@@ -1,0 +1,81 @@
+schema_version: data_registry.v1
+description: Canonical repository-level registry for shared benchmark families.
+canonical_contract:
+  edges_file: edges.csv
+  odlists_file: odlists.yaml
+  demand_file_optional: demand.csv
+  meta_file: meta.yaml
+  edge_columns:
+    - edge_id
+    - from
+    - to
+    - length
+    - free_flow_time
+    - cost_mean
+    - cost_var
+    - cost_std
+    - capacity
+    - traversal_probability
+  odlists_yaml_shape:
+    root_keys:
+      - schema_version
+      - dataset
+      - od_lists
+  demand_csv_columns:
+    - origin
+    - destination
+    - demand
+datasets:
+  siouxfalls:
+    benchmark_tier: primary
+    status: scaffold_only
+    canonical_root: data/datasets/siouxfalls
+    canonical_files:
+      edges_csv: data/datasets/siouxfalls/edges.csv
+      odlists_yaml: data/datasets/siouxfalls/odlists.yaml
+      demand_csv: data/datasets/siouxfalls/demand.csv
+      meta_yaml: data/datasets/siouxfalls/meta.yaml
+    current_source_assets:
+      - CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp
+      - CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp
+      - GP3/mu.mat
+      - GP3/covSigma.mat
+      - GP3/func_sioux_Amap.m
+      - SEGAC_R/maps/SiouxFalls_network.csv
+      - GP4_R/data/sioux_network.csv
+      - FMA_R/Networks/SiouxFalls/SiouxFalls_network.csv
+      - FMA_R/Networks/SiouxFalls/variance.npy
+      - GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx
+  chengdu:
+    benchmark_tier: primary
+    status: scaffold_only
+    canonical_root: data/datasets/chengdu
+    canonical_files:
+      edges_csv: data/datasets/chengdu/edges.csv
+      odlists_yaml: data/datasets/chengdu/odlists.yaml
+      meta_yaml: data/datasets/chengdu/meta.yaml
+    current_source_assets:
+      - DDP/experiment/Chengdu-weekday-offpeak.xlsx
+      - DDP/experiment/Chengdu-weekday-peak.xlsx
+      - DDP/experiment/Chengdu-weekend-offpeak.xlsx
+      - DDP/experiment/Chengdu-weekend-peak.xlsx
+      - DDP/experiment/Chengdu_OD_pair.xlsx
+      - GP3/chengdu_mapA.mat
+  anaheim:
+    benchmark_tier: expansion
+    status: scaffold_only
+    canonical_root: data/datasets/anaheim
+    canonical_files:
+      edges_csv: data/datasets/anaheim/edges.csv
+      odlists_yaml: data/datasets/anaheim/odlists.yaml
+      demand_csv: data/datasets/anaheim/demand.csv
+      meta_yaml: data/datasets/anaheim/meta.yaml
+    current_source_assets:
+      - CTD_R/data/TransportationNetworks/Anaheim/Anaheim_net.tntp
+      - CTD_R/data/TransportationNetworks/Anaheim/Anaheim_trips.tntp
+      - DDP/experiment/Anaheim-kappa=0.1-P=0.5.xlsx
+      - DDP/experiment/Anaheim_OD_pair.xlsx
+      - SEGAC_R/maps/Anaheim_network.csv
+      - SEGAC_R/maps/Anaheim_OD.xlsx
+      - FMA_R/Networks/Anaheim/Anaheim_network.csv
+      - GE_DDRL/Maps/Anaheim/Anaheim_network.xlsx

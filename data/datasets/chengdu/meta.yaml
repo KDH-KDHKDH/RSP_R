@@ -1,0 +1,14 @@
+dataset: chengdu
+schema_version: dataset_meta.v1
+benchmark_tier: primary
+status: scaffold_only
+canonical_files:
+  edges_csv: edges.csv
+  odlists_yaml: odlists.yaml
+source_lineage:
+  - DDP/experiment/Chengdu-weekday-offpeak.xlsx
+  - DDP/experiment/Chengdu-weekday-peak.xlsx
+  - DDP/experiment/Chengdu-weekend-offpeak.xlsx
+  - DDP/experiment/Chengdu-weekend-peak.xlsx
+  - DDP/experiment/Chengdu_OD_pair.xlsx
+  - GP3/chengdu_mapA.mat

@@ -1,0 +1,39 @@
+{
+  "mode": "batch",
+  "run_name": "sioux_zeta_scan_smoke",
+  "scenario": "../scenarios/sioux_falls_smoke.json",
+  "preset": "../presets/sioux_default.json",
+  "episodes": 600,
+  "average_runs": 2,
+  "output_path": "../../artifacts/tuning/sioux_zeta_scan_smoke.json",
+  "sweep": {
+    "axis": "zeta",
+    "values": [
+      0.1,
+      1.0
+    ]
+  },
+  "output": {
+    "log_dir": "../../artifacts/logs",
+    "ckpt_dir": "../../artifacts/logs/checkpoints",
+    "log_name_pattern": "{csv}_{mode}_{ts}.log",
+    "ckpt_name_pattern": "{csv}_{mode}_{ts}_{algorithm}_run{run}_{tag}.ckpt.json"
+  },
+  "checkpoint": {
+    "enabled": false,
+    "every_episodes": 200,
+    "save_latest": true,
+    "save_best": false
+  },
+  "early_stop": {
+    "enabled": false,
+    "metric": "policy_gap",
+    "patience_intervals": 6,
+    "min_delta": 0.001,
+    "warmup_episodes": 200
+  },
+  "resume": {
+    "enabled": false,
+    "checkpoint_dir": "../../artifacts/logs/checkpoints"
+  }
+}

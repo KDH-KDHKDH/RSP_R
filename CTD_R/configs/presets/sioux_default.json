@@ -1,0 +1,17 @@
+{
+  "episodes": 2500,
+  "average_runs": 3,
+  "interval": 50,
+  "epsilon": 0.5,
+  "zeta": 1.0,
+  "alpha": 0.01,
+  "beta": 0.001,
+  "lambda_mean": 0.8,
+  "lambda_variance": 0.8,
+  "seed": 23,
+  "algorithms": [
+    "cmc",
+    "ctd",
+    "ctd_lambda"
+  ]
+}

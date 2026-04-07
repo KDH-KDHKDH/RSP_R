@@ -1,0 +1,7 @@
+matrix_name: fma_sioux_compare_public_matrix
+runs:
+  - FMA_R/configs/runs/sioux_compare_public_batch.yaml
+output:
+  result_path: FMA_R/artifacts/official/fma_sioux_compare_public_matrix.json
+  log_dir: FMA_R/artifacts/logs
+  log_name_pattern: "{run_name}_{mode}_{ts}.log"

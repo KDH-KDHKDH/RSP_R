@@ -1,0 +1,9 @@
+﻿scenario_name: simple_parallel_smoke
+map_name: simple
+origin: 1
+destination: 3
+dataset_mode: upstream_gp4_public
+distribution_mode: gaussian_mean_var_link_model
+output:
+  result_path: GP4_R/artifacts/official/simple_smoke.json
+  log_dir: GP4_R/artifacts/logs

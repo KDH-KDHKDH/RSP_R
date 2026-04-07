@@ -1,0 +1,31 @@
+preset_name: segac_batch_smoke
+mode: on-policy
+device: cpu
+loss_type: bce
+budget:
+  alpha: 1.05
+trainer:
+  buffer_size: 8
+  lr: 0.001
+  with_critic: true
+warm_start:
+  enable: true
+  epochs: 1
+  num_train: 1
+  batch_size: 4
+  epsilon: 0.05
+train:
+  epochs: 1
+  collect_batch_size: 4
+  update_batch_size: 4
+  offpolicy_updates_per_od: 1
+  onpolicy_updates_per_epoch: 1
+eval:
+  eval_test_per_epoch: 1
+  num_eval: 1
+  epi_size: 3
+early_stop:
+  enable: false
+  patience: 1
+  min_delta: 0.0
+  warmup_steps: 0

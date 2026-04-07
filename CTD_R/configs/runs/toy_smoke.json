@@ -1,0 +1,7 @@
+{
+  "mode": "single",
+  "run_name": "toy_smoke",
+  "scenario": "../scenarios/toy_smoke.json",
+  "preset": "../presets/toy_default.json",
+  "output_path": "../../artifacts/official/toy_smoke.json"
+}

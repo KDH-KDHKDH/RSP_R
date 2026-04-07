@@ -1,0 +1,9 @@
+name: learning_track_v1
+scenario: sioux_single_od
+selection_rule: Fixed first public multi-seed benchmark for the repository-level learning comparison track.
+seeds:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4

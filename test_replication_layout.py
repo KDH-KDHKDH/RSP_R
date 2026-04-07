@@ -1,0 +1,766 @@
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parent
+
+
+def test_replication_directories_exist() -> None:
+    expected_dirs = [
+        "comparison",
+        "data",
+        "docs",
+        "GE_DDRL",
+        "GE_DDRL_R",
+        "GP4",
+        "FMA",
+        "FMA_R",
+        "GP4_R",
+        "SEGAC",
+        "SEGAC_R",
+        "DDP",
+        "DDP_R",
+        "CTD",
+        "CTD_R",
+        "GP3",
+        "GP3_R",
+    ]
+    for directory_name in expected_dirs:
+        directory_path = REPO_ROOT / directory_name
+        assert directory_path.is_dir(), f"missing directory: {directory_path}"
+
+
+def test_fma_baseline_assets_exist() -> None:
+    expected_paths = [
+        "FMA/README.md",
+        "FMA/main.py",
+        "FMA/fma.py",
+        "FMA/prakash.py",
+        "FMA/cao.py",
+        "FMA/evaluation.py",
+        "FMA/Networks",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.exists(), f"missing FMA asset: {target_path}"
+
+
+def test_fma_replication_docs_exist() -> None:
+    expected_docs = [
+        "FMA_R/README.md",
+        "FMA_R/docs/README.md",
+        "FMA_R/docs/project_status.md",
+        "FMA_R/docs/review_standard.md",
+        "FMA_R/docs/result_schema.md",
+        "FMA_R/docs/result_audit.md",
+        "FMA_R/docs/comparison_plan.md",
+        "FMA_R/docs/comparison_review_standard.md",
+        "FMA_R/docs/data_inventory.md",
+        "FMA_R/configs/README.md",
+        "FMA_R/scripts/README.md",
+        "FMA_R/legacy/README.md",
+        "FMA_R/outputs/README.md",
+        "FMA_R/artifacts/README.md",
+        "FMA_R/artifacts/official/README.md",
+        "FMA_R/artifacts/tuning/README.md",
+    ]
+    for relative_path in expected_docs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing FMA_R doc: {target_path}"
+
+
+def test_fma_python_scaffold_exists() -> None:
+    expected_paths = [
+        "FMA_R/pyproject.toml",
+        "FMA_R/requirements.txt",
+        "FMA_R/configs/scenarios/simple_smoke.yaml",
+        "FMA_R/configs/scenarios/sioux_compare_public.yaml",
+        "FMA_R/configs/presets/paper_like_smoke.yaml",
+        "FMA_R/configs/presets/fma_compare_public.yaml",
+        "FMA_R/configs/runs/simple_smoke.yaml",
+        "FMA_R/configs/runs/simple_batch_smoke.yaml",
+        "FMA_R/configs/runs/sioux_compare_public.yaml",
+        "FMA_R/configs/runs/sioux_compare_public_batch.yaml",
+        "FMA_R/configs/runs/template_matrix_smoke.yaml",
+        "FMA_R/configs/runs/sioux_compare_public_matrix.yaml",
+        "FMA_R/scripts/run_single.py",
+        "FMA_R/scripts/run_batch.py",
+        "FMA_R/scripts/run_matrix.py",
+        "FMA_R/src/fma_r/__init__.py",
+        "FMA_R/src/fma_r/paper_inventory.py",
+        "FMA_R/src/fma_r/algo/__init__.py",
+        "FMA_R/src/fma_r/algo/fma.py",
+        "FMA_R/src/fma_r/algo/policy.py",
+        "FMA_R/src/fma_r/eval/__init__.py",
+        "FMA_R/src/fma_r/eval/io.py",
+        "FMA_R/src/fma_r/eval/network.py",
+        "FMA_R/src/fma_r/eval/metrics.py",
+        "FMA_R/src/fma_r/app/__init__.py",
+        "FMA_R/src/fma_r/app/config.py",
+        "FMA_R/src/fma_r/app/runlog.py",
+        "FMA_R/src/fma_r/app/runner.py",
+        "FMA_R/src/fma_r/vendor/__init__.py",
+        "FMA_R/src/fma_r/vendor/networkx_compat.py",
+        "FMA_R/tests/test_phase0_scaffold.py",
+        "FMA_R/tests/test_phase1_single_run.py",
+        "FMA_R/tests/test_batch_run.py",
+        "FMA_R/tests/test_matrix_run.py",
+        "FMA_R/tests/test_phase2_migrated_modules.py",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing FMA_R scaffold file: {target_path}"
+
+
+def test_fma_artifact_directories_exist() -> None:
+    expected_dirs = [
+        "FMA_R/artifacts/official",
+        "FMA_R/artifacts/tuning",
+        "FMA_R/artifacts/logs",
+    ]
+    for relative_path in expected_dirs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_dir(), f"missing FMA_R artifact directory: {target_path}"
+
+
+def test_ddp_baseline_assets_exist() -> None:
+    expected_paths = [
+        "DDP/README.md",
+        "DDP/main.m",
+        "DDP/DDP_DL.m",
+        "DDP/Pi_tau.m",
+        "DDP/AO_star.m",
+        "DDP/RAO_star.m",
+        "DDP/Kahni_RSP.m",
+        "DDP/Zyf_RSP.m",
+        "DDP/experiment",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.exists(), f"missing DDP asset: {target_path}"
+
+
+def test_root_baseline_docs_exist() -> None:
+    expected_docs = [
+        "comparison/README.md",
+        "comparison/docs/README.md",
+        "comparison/configs/README.md",
+        "comparison/configs/benchmarks/README.md",
+        "comparison/configs/benchmarks/siouxfalls_shared_v1.yaml",
+        "comparison/configs/routing_track.yaml",
+        "comparison/configs/learning_track.yaml",
+        "comparison/configs/fma_track.yaml",
+        "comparison/configs/gp4_track.yaml",
+        "comparison/configs/ge_ddrl_track.yaml",
+        "comparison/configs/od_lists/fma_sioux_public_v1.yaml",
+        "comparison/configs/od_lists/gp4_sioux_smoke_v1.yaml",
+        "comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml",
+        "comparison/outputs/README.md",
+        "comparison/scripts/run_all_tracks.py",
+        "comparison/tests/test_runner.py",
+        "comparison/docs/fma_track_plan.md",
+        "comparison/docs/fma_track_review_standard.md",
+        "docs/IMPLEMENTATION_BASELINE.md",
+        "docs/DOC_CLEANUP_PLAN.md",
+        "docs/DOC_REVIEW_STANDARD.md",
+        "docs/DOC_DELETE_CANDIDATES.md",
+        "docs/GP4_REPLICATION_PLAN.md",
+        "docs/GP4_REPLICATION_REVIEW_STANDARD.md",
+        "docs/GE_DDRL_REPLICATION_PLAN.md",
+        "docs/GE_DDRL_REPLICATION_REVIEW_STANDARD.md",
+        "docs/REPOSITORY_FINAL_STATE_PLAN.md",
+        "docs/REPOSITORY_FINAL_STATE_REVIEW_STANDARD.md",
+        "docs/R_PROJECTS_INDEX.md",
+        "docs/R_DATASET_INDEX.md",
+        "data/README.md",
+        "data/ADAPTER_MAPPING.md",
+        "data/registry/datasets.yaml",
+        "data/registry/adapter_mapping.yaml",
+        "data/schemas/README.md",
+        "data/schemas/edges_schema.md",
+        "data/schemas/odlists_schema.md",
+        "data/schemas/demand_schema.md",
+        "data/datasets/siouxfalls/README.md",
+        "data/datasets/siouxfalls/meta.yaml",
+        "data/datasets/siouxfalls/edges.csv",
+        "data/datasets/siouxfalls/odlists.yaml",
+        "data/datasets/siouxfalls/demand.csv",
+        "data/datasets/chengdu/README.md",
+        "data/datasets/chengdu/meta.yaml",
+        "data/datasets/chengdu/edges.csv",
+        "data/datasets/chengdu/odlists.yaml",
+        "data/datasets/anaheim/README.md",
+        "data/datasets/anaheim/meta.yaml",
+        "data/datasets/anaheim/edges.csv",
+        "data/datasets/anaheim/odlists.yaml",
+        "data/datasets/anaheim/demand.csv",
+    ]
+    for relative_path in expected_docs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing root baseline doc: {target_path}"
+
+
+def test_root_legacy_docs_index_exists() -> None:
+    expected_docs = [
+        "docs/legacy/README.md",
+        "docs/legacy/MARKDOWN_INVENTORY_20260405.md",
+    ]
+    for relative_path in expected_docs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing root legacy doc: {target_path}"
+
+
+def test_ddp_replication_docs_exist() -> None:
+    expected_docs = [
+        "DDP_R/README.md",
+        "DDP_R/docs/README.md",
+        "DDP_R/docs/project_status.md",
+        "DDP_R/docs/review_standard.md",
+        "DDP_R/docs/result_audit.md",
+        "DDP_R/docs/result_schema.md",
+        "DDP_R/docs/data_inventory.md",
+        "DDP_R/scripts/README.md",
+    ]
+    for relative_path in expected_docs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing DDP_R doc: {target_path}"
+
+
+def test_ctd_baseline_assets_exist() -> None:
+    expected_paths = [
+        "CTD/README.md",
+        "CTD/most_simple_network_CTD.m",
+        "CTD/func_epsilon_greedy_action.m",
+        "CTD/func_next_state.m",
+        "CTD/func_reward_four_distribution.m",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.exists(), f"missing CTD asset: {target_path}"
+
+
+def test_ctd_replication_docs_exist() -> None:
+    expected_docs = [
+        "CTD_R/README.md",
+        "CTD_R/docs/README.md",
+        "CTD_R/docs/project_status.md",
+        "CTD_R/docs/review_standard.md",
+        "CTD_R/docs/result_audit.md",
+        "CTD_R/docs/result_schema.md",
+        "CTD_R/docs/data_inventory.md",
+        "CTD_R/docs/runtime_plan.md",
+        "CTD_R/docs/runtime_review_standard.md",
+        "CTD_R/docs/legacy/README.md",
+        "CTD_R/docs/legacy/phase3_metric_audit.md",
+        "CTD_R/pyproject.toml",
+        "CTD_R/requirements.txt",
+        "CTD_R/artifacts/README.md",
+        "CTD_R/artifacts/official/README.md",
+        "CTD_R/artifacts/tuning/README.md",
+        "CTD_R/outputs/README.md",
+        "CTD_R/configs/README.md",
+        "CTD_R/configs/scenarios/toy_smoke.json",
+        "CTD_R/configs/scenarios/small_graph_smoke.json",
+        "CTD_R/configs/scenarios/sioux_falls_smoke.json",
+        "CTD_R/configs/scenarios/sioux_falls_compare_1_24.json",
+        "CTD_R/configs/presets/toy_default.json",
+        "CTD_R/configs/presets/graph_default.json",
+        "CTD_R/configs/presets/sioux_default.json",
+        "CTD_R/configs/presets/sioux_compare_medium.json",
+        "CTD_R/configs/runs/toy_smoke.json",
+        "CTD_R/configs/runs/small_graph_smoke.json",
+        "CTD_R/configs/runs/sioux_smoke.json",
+        "CTD_R/configs/runs/sioux_compare_1_24.json",
+        "CTD_R/configs/runs/sioux_zeta_scan_smoke.json",
+        "CTD_R/configs/runs/sioux_lambda_variance_scan_smoke.json",
+        "CTD_R/configs/runs/template_matrix_smoke.json",
+        "CTD_R/scripts/README.md",
+        "CTD_R/scripts/run_single.py",
+        "CTD_R/scripts/run_batch.py",
+        "CTD_R/scripts/run_matrix.py",
+        "CTD_R/src/ctd_r/__init__.py",
+        "CTD_R/src/ctd_r/algo/__init__.py",
+        "CTD_R/src/ctd_r/algo/td_learning.py",
+        "CTD_R/src/ctd_r/eval/__init__.py",
+        "CTD_R/src/ctd_r/eval/graph.py",
+        "CTD_R/src/ctd_r/eval/io.py",
+        "CTD_R/src/ctd_r/eval/toy.py",
+        "CTD_R/src/ctd_r/app/__init__.py",
+        "CTD_R/src/ctd_r/app/config.py",
+        "CTD_R/src/ctd_r/app/runlog.py",
+        "CTD_R/src/ctd_r/app/runner.py",
+        "CTD_R/src/ctd_r/app/experiment.py",
+        "CTD_R/src/ctd_r/legacy/__init__.py",
+        "CTD_R/src/ctd_r/paper_inventory.py",
+        "CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp",
+        "CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp",
+        "CTD_R/tests/test_template_scaffold.py",
+        "CTD_R/tests/test_single_run.py",
+        "CTD_R/tests/test_batch_run.py",
+        "CTD_R/tests/test_matrix_run.py",
+        "CTD_R/tests/test_runtime.py",
+    ]
+    for relative_path in expected_docs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing CTD_R asset: {target_path}"
+
+
+def test_gp3_baseline_assets_exist() -> None:
+    expected_paths = [
+        "GP3/README.md",
+        "GP3/Readme-python.md",
+        "GP3/main.m",
+        "GP3/main_sioux_network.m",
+        "GP3/main_chengdu_time.m",
+        "GP3/func_GP3.m",
+        "GP3/func_GP3_accelerate.m",
+        "GP3/func_rsp_SP.m",
+        "GP3/func_rsp_SG.m",
+        "GP3/func_rsp_LR.m",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.exists(), f"missing GP3 asset: {target_path}"
+
+
+def test_gp4_reference_assets_exist() -> None:
+    expected_paths = [
+        "GP4/README.md",
+        "GP4/main.py",
+        "GP4/GP4.py",
+        "GP4/benchmark.py",
+        "GP4/evaluation.py",
+        "GP4/func.py",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing GP4 reference asset: {target_path}"
+
+
+def test_gp4_replication_docs_exist() -> None:
+    expected_docs = [
+        "GP4_R/README.md",
+        "GP4_R/docs/README.md",
+        "GP4_R/docs/project_status.md",
+        "GP4_R/docs/review_standard.md",
+        "GP4_R/docs/result_schema.md",
+        "GP4_R/docs/result_audit.md",
+        "GP4_R/docs/upstream_mapping.md",
+        "GP4_R/configs/README.md",
+        "GP4_R/scripts/README.md",
+        "GP4_R/artifacts/README.md",
+        "GP4_R/artifacts/official/README.md",
+        "GP4_R/artifacts/tuning/README.md",
+    ]
+    for relative_path in expected_docs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing GP4_R doc: {target_path}"
+
+
+def test_gp4_python_scaffold_exists() -> None:
+    expected_paths = [
+        "GP4_R/pyproject.toml",
+        "GP4_R/requirements.txt",
+        "GP4_R/scripts/run_single.py",
+        "GP4_R/scripts/run_batch.py",
+        "GP4_R/scripts/run_matrix.py",
+        "GP4_R/src/gp4_r/__init__.py",
+        "GP4_R/src/gp4_r/paper_inventory.py",
+        "GP4_R/src/gp4_r/algo/__init__.py",
+        "GP4_R/src/gp4_r/algo/gp4.py",
+        "GP4_R/src/gp4_r/algo/benchmarks.py",
+        "GP4_R/src/gp4_r/eval/__init__.py",
+        "GP4_R/src/gp4_r/eval/io.py",
+        "GP4_R/src/gp4_r/eval/network.py",
+        "GP4_R/src/gp4_r/eval/metrics.py",
+        "GP4_R/src/gp4_r/app/__init__.py",
+        "GP4_R/src/gp4_r/app/config.py",
+        "GP4_R/src/gp4_r/app/runlog.py",
+        "GP4_R/src/gp4_r/app/runner.py",
+        "GP4_R/configs/scenarios/simple_smoke.yaml",
+        "GP4_R/configs/scenarios/sioux_smoke.yaml",
+        "GP4_R/configs/presets/gp4_smoke.yaml",
+        "GP4_R/configs/runs/simple_smoke.yaml",
+        "GP4_R/configs/runs/simple_batch_smoke.yaml",
+        "GP4_R/configs/runs/sioux_smoke.yaml",
+        "GP4_R/configs/runs/sioux_batch_smoke.yaml",
+        "GP4_R/configs/runs/sioux_matrix_smoke.yaml",
+        "GP4_R/configs/runs/template_matrix_smoke.yaml",
+        "GP4_R/tests/test_phase0_scaffold.py",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing GP4_R scaffold file: {target_path}"
+
+
+def test_gp4_artifact_directories_exist() -> None:
+    expected_dirs = [
+        "GP4_R/artifacts/official",
+        "GP4_R/artifacts/tuning",
+        "GP4_R/artifacts/logs",
+    ]
+    for relative_path in expected_dirs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_dir(), f"missing GP4_R artifact directory: {target_path}"
+
+
+def test_gp3_replication_docs_exist() -> None:
+    expected_docs = [
+        "GP3_R/README.md",
+        "GP3_R/docs/README.md",
+        "GP3_R/docs/project_status.md",
+        "GP3_R/docs/review_standard.md",
+        "GP3_R/docs/source_alignment_audit.md",
+        "GP3_R/docs/result_audit.md",
+        "GP3_R/docs/result_schema.md",
+        "GP3_R/docs/data_inventory.md",
+        "GP3_R/configs/README.md",
+        "GP3_R/scripts/README.md",
+        "GP3_R/outputs/README.md",
+        "GP3_R/artifacts/README.md",
+        "GP3_R/artifacts/checkpoints/README.md",
+        "GP3_R/artifacts/official/README.md",
+        "GP3_R/artifacts/tuning/README.md",
+    ]
+    for relative_path in expected_docs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing GP3_R doc: {target_path}"
+
+
+def test_gp3_python_scaffold_exists() -> None:
+    expected_paths = [
+        "GP3_R/pyproject.toml",
+        "GP3_R/requirements.txt",
+        "GP3_R/scripts/run_single.py",
+        "GP3_R/scripts/run_batch.py",
+        "GP3_R/scripts/run_matrix.py",
+        "GP3_R/src/gp3_r/__init__.py",
+        "GP3_R/src/gp3_r/paper_inventory.py",
+        "GP3_R/src/gp3_r/algo/__init__.py",
+        "GP3_R/src/gp3_r/algo/gp3.py",
+        "GP3_R/src/gp3_r/eval/__init__.py",
+        "GP3_R/src/gp3_r/eval/io.py",
+        "GP3_R/src/gp3_r/eval/network.py",
+        "GP3_R/src/gp3_r/eval/metrics.py",
+        "GP3_R/src/gp3_r/app/__init__.py",
+        "GP3_R/src/gp3_r/app/config.py",
+        "GP3_R/src/gp3_r/app/runlog.py",
+        "GP3_R/src/gp3_r/app/result_schema.py",
+        "GP3_R/src/gp3_r/app/runner.py",
+        "GP3_R/configs/scenarios/simple_parallel_smoke.yaml",
+        "GP3_R/configs/scenarios/sioux_public_smoke.yaml",
+        "GP3_R/configs/scenarios/siouxfalls_shared_v1.yaml",
+        "GP3_R/configs/scenarios/chengdu_weekend_offpeak_stub.yaml",
+        "GP3_R/configs/scenarios/chengdu_weekend_peak_stub.yaml",
+        "GP3_R/configs/scenarios/chengdu_weekday_offpeak_stub.yaml",
+        "GP3_R/configs/scenarios/chengdu_weekday_peak_stub.yaml",
+        "GP3_R/configs/presets/gp3_default.yaml",
+        "GP3_R/configs/runs/simple_smoke.yaml",
+        "GP3_R/configs/runs/sioux_smoke.yaml",
+        "GP3_R/configs/runs/sioux_batch_smoke.yaml",
+        "GP3_R/configs/runs/siouxfalls_shared_smoke.yaml",
+        "GP3_R/configs/runs/siouxfalls_shared_batch.yaml",
+        "GP3_R/configs/runs/siouxfalls_shared_matrix.yaml",
+        "GP3_R/configs/runs/chengdu_weekday_peak_stub.yaml",
+        "GP3_R/configs/runs/chengdu_compare_zeta_1.yaml",
+        "GP3_R/configs/runs/chengdu_compare_zeta_5.yaml",
+        "GP3_R/configs/runs/chengdu_compare_zeta_10.yaml",
+        "GP3_R/configs/runs/simple_checkpoint_smoke.yaml",
+        "GP3_R/configs/runs/template_matrix_smoke.yaml",
+        "GP3_R/tests/test_phase0_scaffold.py",
+        "GP3_R/tests/test_single_run.py",
+        "GP3_R/tests/test_batch_run.py",
+        "GP3_R/tests/test_matrix_run.py",
+        "GP3_R/tests/test_source_alignment.py",
+        "GP3_R/tests/test_runlog.py",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing GP3_R scaffold file: {target_path}"
+
+
+def test_gp3_artifact_directories_exist() -> None:
+    expected_dirs = [
+        "GP3_R/artifacts/official",
+        "GP3_R/artifacts/tuning",
+        "GP3_R/artifacts/logs",
+        "GP3_R/artifacts/checkpoints",
+    ]
+    for relative_path in expected_dirs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_dir(), f"missing GP3_R artifact directory: {target_path}"
+
+
+def test_ddp_python_scaffold_exists() -> None:
+    expected_paths = [
+        "DDP_R/pyproject.toml",
+        "DDP_R/requirements.txt",
+        "DDP_R/artifacts/README.md",
+        "DDP_R/artifacts/official/README.md",
+        "DDP_R/artifacts/tuning/README.md",
+        "DDP_R/outputs/README.md",
+        "DDP_R/configs/README.md",
+        "DDP_R/configs/scenarios/chengdu_weekday_offpeak.yaml",
+        "DDP_R/configs/scenarios/chengdu_weekday_peak.yaml",
+        "DDP_R/configs/scenarios/chengdu_weekend_offpeak.yaml",
+        "DDP_R/configs/scenarios/chengdu_weekend_peak.yaml",
+        "DDP_R/configs/scenarios/siouxfalls_shared_v1.yaml",
+        "DDP_R/configs/presets/ddp_default.yaml",
+        "DDP_R/configs/presets/ddp_tuned.yaml",
+        "DDP_R/configs/runs/chengdu_smoke.yaml",
+        "DDP_R/configs/runs/chengdu_batch.yaml",
+        "DDP_R/configs/runs/chengdu_matrix.yaml",
+        "DDP_R/configs/runs/siouxfalls_shared_smoke.yaml",
+        "DDP_R/configs/runs/siouxfalls_shared_batch.yaml",
+        "DDP_R/configs/runs/siouxfalls_shared_matrix.yaml",
+        "DDP_R/configs/runs/chengdu_compare_zeta_1.yaml",
+        "DDP_R/configs/runs/chengdu_compare_zeta_5.yaml",
+        "DDP_R/configs/runs/chengdu_compare_zeta_10.yaml",
+        "DDP_R/src/ddp_r/__init__.py",
+        "DDP_R/src/ddp_r/algo/__init__.py",
+        "DDP_R/src/ddp_r/algo/ddp.py",
+        "DDP_R/src/ddp_r/algo/policy.py",
+        "DDP_R/src/ddp_r/eval/__init__.py",
+        "DDP_R/src/ddp_r/eval/io.py",
+        "DDP_R/src/ddp_r/eval/network.py",
+        "DDP_R/src/ddp_r/eval/metrics.py",
+        "DDP_R/src/ddp_r/eval/simulator.py",
+        "DDP_R/src/ddp_r/app/__init__.py",
+        "DDP_R/src/ddp_r/app/config.py",
+        "DDP_R/src/ddp_r/app/experiment.py",
+        "DDP_R/src/ddp_r/app/runlog.py",
+        "DDP_R/src/ddp_r/app/runner.py",
+        "DDP_R/scripts/run_single.py",
+        "DDP_R/scripts/run_batch.py",
+        "DDP_R/scripts/run_matrix.py",
+        "DDP_R/tests/test_phase1_skeleton.py",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing DDP_R scaffold file: {target_path}"
+
+
+def test_ddp_artifact_directories_exist() -> None:
+    expected_dirs = [
+        "DDP_R/artifacts/official",
+        "DDP_R/artifacts/tuning",
+        "DDP_R/artifacts/logs",
+    ]
+    for relative_path in expected_dirs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_dir(), f"missing DDP_R artifact directory: {target_path}"
+
+
+def test_root_readme_mentions_workspace_pairs() -> None:
+    readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "data/" in readme_text
+    assert "docs/" in readme_text
+    assert "DOC_CLEANUP_PLAN.md" in readme_text
+    assert "DOC_REVIEW_STANDARD.md" in readme_text
+    assert "DOC_DELETE_CANDIDATES.md" in readme_text
+    assert "GP4_REPLICATION_PLAN.md" in readme_text
+    assert "GP4_REPLICATION_REVIEW_STANDARD.md" in readme_text
+    assert "GE_DDRL_REPLICATION_PLAN.md" in readme_text
+    assert "GE_DDRL_REPLICATION_REVIEW_STANDARD.md" in readme_text
+    assert "REPOSITORY_FINAL_STATE_PLAN.md" in readme_text
+    assert "REPOSITORY_FINAL_STATE_REVIEW_STANDARD.md" in readme_text
+    assert "R_PROJECTS_INDEX.md" in readme_text
+    assert "R_DATASET_INDEX.md" in readme_text
+    assert "DDP/" in readme_text
+    assert "DDP_R/" in readme_text
+    assert "FMA_R/" in readme_text
+    assert "SEGAC_R/" in readme_text
+    assert "CTD/" in readme_text
+    assert "CTD_R/" in readme_text
+    assert "GP3/" in readme_text
+    assert "GP3_R/" in readme_text
+    assert "GP4/" in readme_text
+    assert "GP4_R/" in readme_text
+    assert "GE_DDRL/" in readme_text
+    assert "GE_DDRL_R/" in readme_text
+
+
+def test_data_registry_lists_three_dataset_families() -> None:
+    registry_text = (REPO_ROOT / "data/registry/datasets.yaml").read_text(encoding="utf-8")
+    assert "siouxfalls:" in registry_text
+    assert "chengdu:" in registry_text
+    assert "anaheim:" in registry_text
+
+
+def test_data_adapter_mapping_lists_project_contracts() -> None:
+    adapter_text = (REPO_ROOT / "data/registry/adapter_mapping.yaml").read_text(encoding="utf-8")
+    assert "DDP_R:" in adapter_text
+    assert "GP3_R:" in adapter_text
+    assert "CTD_R:" in adapter_text
+    assert "SEGAC_R:" in adapter_text
+    assert "FMA_R:" in adapter_text
+    assert "GP4_R:" in adapter_text
+    assert "GE_DDRL_R:" in adapter_text
+
+
+def test_ge_ddrl_reference_assets_exist() -> None:
+    expected_paths = [
+        "GE_DDRL/README.md",
+        "GE_DDRL/main.py",
+        "GE_DDRL/Env.py",
+        "GE_DDRL/GE.py",
+        "GE_DDRL/FQF.py",
+        "GE_DDRL/func_new.py",
+        "GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing GE_DDRL reference asset: {target_path}"
+
+
+def test_ge_ddrl_replication_docs_exist() -> None:
+    expected_docs = [
+        "GE_DDRL_R/README.md",
+        "GE_DDRL_R/docs/README.md",
+        "GE_DDRL_R/docs/project_status.md",
+        "GE_DDRL_R/docs/review_standard.md",
+        "GE_DDRL_R/docs/result_schema.md",
+        "GE_DDRL_R/docs/result_audit.md",
+        "GE_DDRL_R/docs/upstream_mapping.md",
+        "GE_DDRL_R/configs/README.md",
+        "GE_DDRL_R/scripts/README.md",
+        "GE_DDRL_R/artifacts/README.md",
+        "GE_DDRL_R/artifacts/official/README.md",
+        "GE_DDRL_R/artifacts/tuning/README.md",
+    ]
+    for relative_path in expected_docs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing GE_DDRL_R doc: {target_path}"
+
+
+def test_ge_ddrl_python_scaffold_exists() -> None:
+    expected_paths = [
+        "GE_DDRL_R/pyproject.toml",
+        "GE_DDRL_R/requirements.txt",
+        "GE_DDRL_R/scripts/run_single.py",
+        "GE_DDRL_R/scripts/run_batch.py",
+        "GE_DDRL_R/scripts/run_matrix.py",
+        "GE_DDRL_R/src/ge_ddrl_r/__init__.py",
+        "GE_DDRL_R/src/ge_ddrl_r/paper_inventory.py",
+        "GE_DDRL_R/src/ge_ddrl_r/algo/__init__.py",
+        "GE_DDRL_R/src/ge_ddrl_r/algo/ge_ddrl.py",
+        "GE_DDRL_R/src/ge_ddrl_r/eval/__init__.py",
+        "GE_DDRL_R/src/ge_ddrl_r/eval/io.py",
+        "GE_DDRL_R/src/ge_ddrl_r/app/__init__.py",
+        "GE_DDRL_R/src/ge_ddrl_r/app/config.py",
+        "GE_DDRL_R/src/ge_ddrl_r/app/runlog.py",
+        "GE_DDRL_R/src/ge_ddrl_r/app/runner.py",
+        "GE_DDRL_R/configs/scenarios/sioux_smoke.yaml",
+        "GE_DDRL_R/configs/presets/ge_ddrl_smoke.yaml",
+        "GE_DDRL_R/configs/runs/sioux_smoke.yaml",
+        "GE_DDRL_R/configs/runs/sioux_batch_smoke.yaml",
+        "GE_DDRL_R/configs/runs/template_matrix_smoke.yaml",
+        "GE_DDRL_R/tests/test_phase0_scaffold.py",
+    ]
+    for relative_path in expected_paths:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing GE_DDRL_R scaffold file: {target_path}"
+
+
+def test_ge_ddrl_artifact_directories_exist() -> None:
+    expected_dirs = [
+        "GE_DDRL_R/artifacts/official",
+        "GE_DDRL_R/artifacts/tuning",
+        "GE_DDRL_R/artifacts/logs",
+    ]
+    for relative_path in expected_dirs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_dir(), f"missing GE_DDRL_R artifact directory: {target_path}"
+
+
+def test_segac_replication_docs_exist() -> None:
+    expected_docs = [
+        "SEGAC_R/README.md",
+        "SEGAC_R/pyproject.toml",
+        "SEGAC_R/configs/README.md",
+        "SEGAC_R/configs/scenarios/sioux_single_smoke.yaml",
+        "SEGAC_R/configs/scenarios/sioux_single_compare.yaml",
+        "SEGAC_R/configs/presets/segac_single_smoke.yaml",
+        "SEGAC_R/configs/presets/segac_single_compare_medium.yaml",
+        "SEGAC_R/configs/runs/sioux_single_smoke.yaml",
+        "SEGAC_R/configs/runs/sioux_single_compare.yaml",
+        "SEGAC_R/configs/scenarios/sioux_batch_smoke.yaml",
+        "SEGAC_R/configs/presets/segac_batch_smoke.yaml",
+        "SEGAC_R/configs/runs/sioux_batch_smoke.yaml",
+        "SEGAC_R/configs/runs/template_matrix_smoke.yaml",
+        "SEGAC_R/artifacts/README.md",
+        "SEGAC_R/artifacts/official/README.md",
+        "SEGAC_R/artifacts/tuning/README.md",
+        "SEGAC_R/outputs/README.md",
+        "SEGAC_R/scripts/README.md",
+        "SEGAC_R/scripts/run_single.py",
+        "SEGAC_R/scripts/run_batch.py",
+        "SEGAC_R/scripts/run_matrix.py",
+        "SEGAC_R/docs/README.md",
+        "SEGAC_R/docs/project_status.md",
+        "SEGAC_R/docs/review_standard.md",
+        "SEGAC_R/docs/result_schema.md",
+        "SEGAC_R/docs/result_audit.md",
+        "SEGAC_R/docs/data_inventory.md",
+        "SEGAC_R/src/segac_r/__init__.py",
+        "SEGAC_R/src/segac_r/paper_inventory.py",
+        "SEGAC_R/src/segac_r/algo/__init__.py",
+        "SEGAC_R/src/segac_r/algo/segac_trainer.py",
+        "SEGAC_R/src/segac_r/eval/__init__.py",
+        "SEGAC_R/src/segac_r/eval/env.py",
+        "SEGAC_R/src/segac_r/eval/map_info.py",
+        "SEGAC_R/src/segac_r/eval/models.py",
+        "SEGAC_R/src/segac_r/app/__init__.py",
+        "SEGAC_R/src/segac_r/app/config.py",
+        "SEGAC_R/src/segac_r/app/runlog.py",
+        "SEGAC_R/src/segac_r/app/runner.py",
+        "SEGAC_R/src/segac_r/app/experiment.py",
+        "SEGAC_R/tests/test_template_scaffold.py",
+        "SEGAC_R/tests/test_template_entrypoints.py",
+    ]
+    for relative_path in expected_docs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing SEGAC_R asset: {target_path}"
+
+
+def test_segac_artifact_directories_exist() -> None:
+    expected_dirs = [
+        "SEGAC_R/artifacts/official",
+        "SEGAC_R/artifacts/tuning",
+        "SEGAC_R/artifacts/logs",
+    ]
+    for relative_path in expected_dirs:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_dir(), f"missing SEGAC_R artifact directory: {target_path}"
+
+
+def test_change_logs_record_ddp_setup() -> None:
+    change_logs_text = (REPO_ROOT / "CHANGE_LOGS.md").read_text(encoding="utf-8")
+    assert "DDP_R" in change_logs_text
+
+
+def test_change_logs_record_ctd_setup() -> None:
+    change_logs_text = (REPO_ROOT / "CHANGE_LOGS.md").read_text(encoding="utf-8")
+    assert "CTD/" in change_logs_text
+    assert "CTD_R" in change_logs_text
+
+
+def test_change_logs_record_fma_setup() -> None:
+    change_logs_text = (REPO_ROOT / "CHANGE_LOGS.md").read_text(encoding="utf-8")
+    assert "FMA_R" in change_logs_text
+
+
+def test_change_logs_record_segac_setup() -> None:
+    change_logs_text = (REPO_ROOT / "CHANGE_LOGS.md").read_text(encoding="utf-8")
+    assert "SEGAC_R" in change_logs_text
+
+
+def test_change_logs_record_gp3_setup() -> None:
+    change_logs_text = (REPO_ROOT / "CHANGE_LOGS.md").read_text(encoding="utf-8")
+    assert "GP3/" in change_logs_text
+    assert "GP3_R" in change_logs_text
+
+
+def test_change_logs_record_ge_ddrl_setup() -> None:
+    change_logs_text = (REPO_ROOT / "CHANGE_LOGS.md").read_text(encoding="utf-8")
+    assert "GE_DDRL/" in change_logs_text
+    assert "GE_DDRL_R" in change_logs_text

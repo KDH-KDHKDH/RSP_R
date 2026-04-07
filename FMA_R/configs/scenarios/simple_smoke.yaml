@@ -1,0 +1,4 @@
+scenario_name: simple_smoke
+map_name: Simple
+origin: 1
+destination: 6

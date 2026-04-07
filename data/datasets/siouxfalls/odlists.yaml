@@ -1,0 +1,6 @@
+schema_version: odlists.v1
+dataset: siouxfalls
+od_lists:
+  shared_smoke:
+    - [1, 24]
+    - [2, 23]

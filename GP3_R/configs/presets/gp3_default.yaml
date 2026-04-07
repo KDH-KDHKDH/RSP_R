@@ -1,0 +1,5 @@
+algorithm: GP3
+zeta: 1.0
+gap_tolerance: 0.01
+max_iterations: 200
+solver_backend: osqp

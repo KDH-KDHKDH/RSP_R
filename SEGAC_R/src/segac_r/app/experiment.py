@@ -1,0 +1,482 @@
+from __future__ import annotations
+
+import csv
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+
+from segac_r.algo.segac_trainer import EarlyStopController, GeneralizedAC
+from segac_r.app.config import load_matrix_config, load_run_config
+from segac_r.app.runlog import create_run_logger
+from segac_r.app.runner import run_single
+from segac_r.eval.env import Env
+from segac_r.eval.map_info import MapInfo
+from utils.reporting import format_od, format_ods, mean_score
+from utils.runtime import checkpoint_paths, parse_early_stop_config, parse_ods_config, resolve_device
+from utils.torch_utils import set_seed
+
+
+def _ensure_env_for_od(env: Env, origin: int, destination: int, max_steps: int) -> Env:
+    env.all_reset(origin=origin, destination=destination, max_steps=max_steps)
+    return env
+
+
+def _get_t_let(env: Env, origin: int) -> float:
+    t_let = float(env.LET_cost[int(origin) - 1])
+    if not (0.0 < t_let < 1e12):
+        raise ValueError(f"Invalid t_LET={t_let:.6f} for origin={origin}.")
+    return t_let
+
+
+def _resolve_dataset_csv(config: dict) -> str:
+    dataset_cfg = config["dataset"]
+    csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
+    csv_path = Path(__file__).resolve().parents[3] / "maps" / f"{csv_name}.csv"
+    if not csv_path.exists():
+        raise FileNotFoundError(f"csv not found: {csv_path}")
+    return csv_path.as_posix()
+
+
+def _eval_one_od(
+    trainer: GeneralizedAC,
+    env: Env,
+    origin: int,
+    destination: int,
+    max_steps: int,
+    alpha: float,
+    num_eval: int,
+    epi_size: int,
+    logger=None,
+) -> tuple[float, Env]:
+    env = _ensure_env_for_od(env, origin=origin, destination=destination, max_steps=max_steps)
+    trainer.env = env
+    time_budget = float(alpha) * _get_t_let(env, origin=origin)
+    trainer.modify_time_budget(time_budget)
+    scores = trainer.eval(num_eval=num_eval, epi_size=epi_size, tag=f"eval:{origin}->{destination}")
+    return mean_score(scores), env
+
+
+def _need_warm_start(epoch: int, enabled: bool, warm_epochs: int) -> bool:
+    return bool(enabled) and int(epoch) < max(0, int(warm_epochs))
+
+
+def _write_json(path: Path, payload: dict[str, object]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _write_csv(path: Path, rows: list[dict[str, object]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not rows:
+        raise ValueError("cannot write SEGAC_R matrix CSV without rows")
+    fieldnames = list(rows[0].keys())
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def run_batch(config_path: str | dict) -> dict:
+    config = dict(config_path) if isinstance(config_path, dict) else load_run_config(config_path)
+    if config["execution_mode"] != "batch":
+        raise ValueError(f"run_batch expects execution_mode=batch, got {config['execution_mode']}")
+
+    seed = int(config.get("seed", 0))
+    policy_mode = str(config.get("mode", "on-policy"))
+    loss_type = str(config.get("loss_type", "mse"))
+    device = resolve_device(config.get("device", "auto"))
+    set_seed(seed, deterministic=False)
+
+    dataset_cfg = config["dataset"]
+    csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
+    max_steps = int(dataset_cfg.get("max_steps", 0))
+    csv_path = _resolve_dataset_csv(config)
+
+    output_cfg = config["output"]
+    log_dir = output_cfg["log_dir"]
+    ckpt_dir = output_cfg["ckpt_dir"]
+    result_path = output_cfg["result_path"]
+    os.makedirs(log_dir, exist_ok=True)
+    os.makedirs(ckpt_dir, exist_ok=True)
+
+    with create_run_logger(
+        mode="batch",
+        run_name=str(config["run_name"]),
+        output=output_cfg,
+        name_token=csv_name,
+    ) as logger:
+        logger.log(
+            "run_start",
+            algorithm="SE-GAC",
+            mode="batch",
+            policy_mode=policy_mode,
+            run_name=config["run_name"],
+            scenario=config.get("scenario_name"),
+            seed=seed,
+            config_path=config["config_path"],
+            output_path=result_path,
+        )
+        logger.log(
+            "setup",
+            script="scripts/run_batch.py",
+            seed=seed,
+            mode=policy_mode,
+            device=device,
+            loss_type=loss_type,
+            log_path=logger.log_path,
+        )
+
+        train_ods, eval_ods = parse_ods_config(config)
+        if not train_ods:
+            raise ValueError("No training ODs found in config. Please set ods.train.")
+
+        map_info = MapInfo(csv_path, is_multi=True)
+        if max_steps <= 0:
+            max_steps = int(2 * map_info.n_node)
+
+        first_origin, first_destination = train_ods[0]
+        env = Env(map_info=map_info, origin=first_origin, destination=first_destination, max_steps=max_steps)
+
+        budget_cfg = config.get("budget", {})
+        alpha_train = float(budget_cfg.get("alpha", 1.0))
+        trainer_cfg = config.get("trainer", {})
+        initial_t_let = _get_t_let(env, origin=first_origin)
+        initial_time_budget = alpha_train * initial_t_let
+
+        logger.log(
+            "budget",
+            train_od=format_od((first_origin, first_destination)),
+            t_let=initial_t_let,
+            alpha=alpha_train,
+            time_budget=initial_time_budget,
+        )
+
+        trainer = GeneralizedAC(
+            env=env,
+            time_budget=initial_time_budget,
+            buffer_size=int(trainer_cfg.get("buffer_size", 80)),
+            lr=float(trainer_cfg.get("lr", 1e-2)),
+            mode=policy_mode,
+            with_critic=bool(trainer_cfg.get("with_critic", True)),
+            device=device,
+            loss_type=loss_type,
+            clear_buffer_end=False,
+            logger=logger,
+        )
+
+        logger.log(
+            "run",
+            dataset=csv_name,
+            train_ods=len(train_ods),
+            eval_ods=len(eval_ods),
+            init_od=format_od((first_origin, first_destination)),
+            eval_head=format_ods(eval_ods, limit=4),
+            max_steps=max_steps,
+            buffer_size=trainer.buffer_size,
+            lr=float(trainer_cfg.get("lr", 1e-2)),
+            time_budget=trainer.time_budget,
+        )
+
+        warm_cfg = config.get("warm_start", {})
+        warm_enabled = bool(warm_cfg.get("enable", True))
+        warm_epochs = int(warm_cfg.get("epochs", 1))
+        warm_updates = int(warm_cfg.get("num_train", 1))
+        warm_batch_size = int(warm_cfg.get("batch_size", 10))
+        warm_epsilon = float(warm_cfg.get("epsilon", 0.0))
+
+        train_cfg = config.get("train", {})
+        epochs = int(train_cfg.get("epochs", 50))
+        collect_batch_size = int(train_cfg.get("collect_batch_size", 64))
+        update_batch_size = int(train_cfg.get("update_batch_size", 64))
+        offpolicy_updates_per_od = int(train_cfg.get("offpolicy_updates_per_od", 1))
+        onpolicy_updates_per_epoch = int(train_cfg.get("onpolicy_updates_per_epoch", 8))
+
+        eval_cfg = config.get("eval", {})
+        eval_test_per_epoch = int(eval_cfg.get("eval_test_per_epoch", 4))
+        num_eval = int(eval_cfg.get("num_eval", 5))
+        epi_size = int(eval_cfg.get("epi_size", 50))
+        early_stop_cfg = parse_early_stop_config(config)
+        if early_stop_cfg["enable"] and not eval_ods:
+            raise ValueError("Early stop requires non-empty `ods.eval` in the batch runner.")
+        if early_stop_cfg["enable"] and eval_test_per_epoch <= 0:
+            raise ValueError("Early stop requires `eval.eval_test_per_epoch > 0` in the batch runner.")
+
+        monitor = EarlyStopController(
+            enabled=bool(early_stop_cfg["enable"]),
+            patience=int(early_stop_cfg["patience"]),
+            min_delta=float(early_stop_cfg["min_delta"]),
+            warmup_steps=int(early_stop_cfg["warmup_steps"]),
+        )
+
+        ckpt_name_pattern = str(output_cfg.get("ckpt_name_pattern", "{run_name}_{mode}.pt"))
+        ckpt_path = os.path.join(
+            ckpt_dir,
+            ckpt_name_pattern.format(run_name=config["run_name"], csv=csv_name, mode=policy_mode),
+        )
+        last_ckpt_path, best_ckpt_path = checkpoint_paths(ckpt_path)
+
+        eval_pointer = 0
+        epochs_ran = 0
+
+        for epoch in range(epochs):
+            did_warm_start = False
+            collect_scores: list[float] = []
+            p_losses: list[float] = []
+            c_losses: list[float] = []
+            epochs_ran = epoch + 1
+
+            if trainer.mode in ["on-policy", "let-ac"]:
+                trainer.buffer.clear()
+
+            for origin, destination in train_ods:
+                env = _ensure_env_for_od(env, int(origin), int(destination), max_steps)
+                trainer.env = env
+
+                t_let = _get_t_let(env, origin=origin)
+                trainer.modify_time_budget(alpha_train * t_let)
+
+                if (not did_warm_start) and _need_warm_start(epoch, warm_enabled, warm_epochs):
+                    trainer.warm_start(
+                        num_train=warm_updates,
+                        batch_size=warm_batch_size,
+                        epsilon=warm_epsilon,
+                    )
+                    did_warm_start = True
+
+                collect_scores.extend(trainer.collect(batch_size=collect_batch_size, use_teacher=False))
+
+                if trainer.mode == "off-policy":
+                    for _ in range(max(1, offpolicy_updates_per_od)):
+                        p_loss, c_loss = trainer.update(batch_size=update_batch_size)
+                        p_losses.append(float(p_loss))
+                        c_losses.append(float(c_loss))
+
+            if trainer.mode in ["on-policy", "let-ac"]:
+                for _ in range(max(1, onpolicy_updates_per_epoch)):
+                    p_loss, c_loss = trainer.update(batch_size=update_batch_size)
+                    p_losses.append(float(p_loss))
+                    c_losses.append(float(c_loss))
+
+            logger.log(
+                "epoch",
+                step=f"{epoch + 1}/{epochs}",
+                collect_success=(sum(collect_scores) / len(collect_scores)) if collect_scores else 0.0,
+                p_loss=(sum(p_losses) / len(p_losses)) if p_losses else 0.0,
+                c_loss=(sum(c_losses) / len(c_losses)) if c_losses else 0.0,
+                collected=len(collect_scores),
+                updates=len(p_losses),
+            )
+
+            if eval_ods and eval_test_per_epoch > 0:
+                sample_count = min(eval_test_per_epoch, len(eval_ods))
+                sampled_scores = []
+                for _ in range(sample_count):
+                    origin, destination = eval_ods[eval_pointer]
+                    eval_pointer = (eval_pointer + 1) % len(eval_ods)
+                    score, env = _eval_one_od(
+                        trainer,
+                        env,
+                        int(origin),
+                        int(destination),
+                        max_steps,
+                        alpha_train,
+                        num_eval,
+                        epi_size,
+                        logger=logger,
+                    )
+                    sampled_scores.append(score)
+
+                epoch_eval_mean = mean_score(sampled_scores)
+                improved, should_stop = monitor.update(epoch + 1, epoch_eval_mean)
+                if improved:
+                    trainer.save(best_ckpt_path)
+                    logger.log("checkpoint", kind="best", step=epoch + 1, metric=epoch_eval_mean, path=best_ckpt_path)
+                logger.log(
+                    "epoch_eval",
+                    step=f"{epoch + 1}/{epochs}",
+                    sampled=f"{sample_count}/{len(eval_ods)}",
+                    mean=epoch_eval_mean,
+                    best_metric=monitor.status()["best_metric"],
+                    best_step=monitor.status()["best_step"],
+                    patience_used=monitor.status()["patience_used"],
+                    patience=monitor.status()["patience"],
+                )
+                if should_stop:
+                    logger.log(
+                        "early_stop",
+                        step=f"{epoch + 1}/{epochs}",
+                        metric=epoch_eval_mean,
+                        best_metric=monitor.best_metric,
+                        best_step=monitor.best_step,
+                        patience_used=monitor.stale_steps,
+                        patience=monitor.patience,
+                    )
+                    break
+            else:
+                logger.log("epoch_eval", step=f"{epoch + 1}/{epochs}", sampled=f"0/{len(eval_ods)}")
+
+        trainer.save(last_ckpt_path)
+        logger.log("checkpoint", kind="last", path=last_ckpt_path)
+
+        load_path = best_ckpt_path if monitor.best_step > 0 and os.path.exists(best_ckpt_path) else last_ckpt_path
+        load_source = "best" if load_path == best_ckpt_path else "last"
+        trainer.load(load_path, load_opt=False)
+
+        records = []
+        if eval_ods:
+            for eval_origin, eval_destination in eval_ods:
+                score, env = _eval_one_od(
+                    trainer,
+                    env,
+                    int(eval_origin),
+                    int(eval_destination),
+                    max_steps,
+                    alpha_train,
+                    num_eval,
+                    epi_size,
+                    logger=logger,
+                )
+                records.append({"od": format_od((eval_origin, eval_destination)), "mean_score": score})
+
+            final_mean = mean_score([record["mean_score"] for record in records])
+            logger.log(
+                "final",
+                epochs=epochs,
+                epochs_ran=epochs_ran,
+                eval_ods=len(eval_ods),
+                alpha=alpha_train,
+                source=load_source,
+                best_metric=monitor.status()["best_metric"],
+                best_step=monitor.status()["best_step"],
+                mean=final_mean,
+            )
+
+        result = {
+            "schema_version": "segac_r.v1",
+            "algorithm": "SE-GAC",
+            "mode": "batch",
+            "policy_mode": policy_mode,
+            "run_name": config["run_name"],
+            "scenario": config.get("scenario_name"),
+            "seed": seed,
+            "config_path": config["config_path"],
+            "scenario_path": config["scenario_path"],
+            "preset_path": config["preset_path"],
+            "network": csv_path,
+            "train_od_count": len(train_ods),
+            "eval_od_count": len(eval_ods),
+            "budget_alpha": alpha_train,
+            "mean_score": mean_score([record["mean_score"] for record in records]),
+            "std_score": float(np.std([record["mean_score"] for record in records])) if records else 0.0,
+            "episodes_ran": int(epochs_ran),
+            "stopped_early": bool(monitor.best_step > 0 and monitor.stale_steps >= monitor.patience > 0),
+            "best_metric": float(monitor.status()["best_metric"]),
+            "best_step": int(monitor.status()["best_step"]),
+            "checkpoint_path": load_path,
+            "last_checkpoint_path": last_ckpt_path,
+            "best_checkpoint_path": best_ckpt_path,
+            "log_path": str(logger.log_path),
+            "records": records,
+        }
+        result_file = Path(result_path)
+        result_file.parent.mkdir(parents=True, exist_ok=True)
+        result["result_path"] = result_file.as_posix()
+        result_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        logger.log("result_written", result_path=result_file, log_path=logger.log_path)
+        logger.log(
+            "run_done",
+            mean_score=float(result["mean_score"]),
+            stopped_early=bool(result["stopped_early"]),
+            checkpoint_path=result["checkpoint_path"],
+            log_path=logger.log_path,
+        )
+        return result
+
+
+def run_matrix(config_path: str | dict) -> dict:
+    config = dict(config_path) if isinstance(config_path, dict) else load_matrix_config(config_path)
+    if config["execution_mode"] != "matrix":
+        raise ValueError(f"run_matrix expects execution_mode=matrix, got {config['execution_mode']}")
+
+    output_cfg = dict(config["output"])
+    result_path = Path(str(output_cfg["result_path"]))
+    csv_path = Path(str(output_cfg["csv_path"]))
+
+    with create_run_logger(
+        mode="matrix",
+        run_name=str(config["matrix_name"]),
+        output=output_cfg,
+        name_token=str(config["matrix_name"]),
+    ) as logger:
+        logger.log(
+            "run_start",
+            algorithm="SE-GAC",
+            mode="matrix",
+            matrix_name=config["matrix_name"],
+            config_path=config["config_path"],
+            output_path=result_path,
+            run_count=len(config["run_paths"]),
+        )
+
+        rows: list[dict[str, object]] = []
+        for run_path in config["run_paths"]:
+            run_config = load_run_config(run_path)
+            execution_mode = str(run_config["execution_mode"])
+            logger.log(
+                "matrix_case_start",
+                run_name=run_config["run_name"],
+                execution_mode=execution_mode,
+                config_path=run_config["config_path"],
+            )
+            if execution_mode == "single":
+                row_result = run_single(run_config)
+                metric_value = float(row_result["mean_score"])
+                record_count = len(row_result.get("records", []))
+            elif execution_mode == "batch":
+                row_result = run_batch(run_config)
+                metric_value = float(row_result["mean_score"])
+                record_count = len(row_result.get("records", []))
+            else:
+                raise ValueError(f"unsupported run config in matrix: {execution_mode}")
+
+            row = {
+                "run_name": run_config["run_name"],
+                "execution_mode": execution_mode,
+                "scenario": run_config.get("scenario_name"),
+                "policy_mode": run_config.get("mode"),
+                "result_path": row_result.get("result_path"),
+                "log_path": row_result.get("log_path"),
+                "metric_name": "mean_score",
+                "metric_value": metric_value,
+                "record_count": record_count,
+                "budget_alpha": row_result.get("budget_alpha"),
+                "requested_device": row_result.get("requested_device"),
+                "resolved_device": row_result.get("resolved_device"),
+            }
+            rows.append(row)
+            logger.log(
+                "matrix_case_done",
+                run_name=row["run_name"],
+                execution_mode=execution_mode,
+                metric_name=row["metric_name"],
+                metric_value=row["metric_value"],
+                record_count=row["record_count"],
+            )
+
+        payload = {
+            "schema_version": "segac_r.v1",
+            "algorithm": "SE-GAC",
+            "mode": "matrix",
+            "matrix_name": config["matrix_name"],
+            "config_path": config["config_path"],
+            "log_path": str(logger.log_path),
+            "row_count": len(rows),
+            "rows": rows,
+        }
+        _write_json(result_path, payload)
+        _write_csv(csv_path, rows)
+        logger.log("result_written", result_path=result_path, csv_path=csv_path, log_path=logger.log_path)
+        logger.log("run_done", algorithm="SE-GAC", mode="matrix", row_count=len(rows), log_path=logger.log_path)
+        return payload

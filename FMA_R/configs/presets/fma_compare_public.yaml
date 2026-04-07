@@ -1,0 +1,4 @@
+preset_name: fma_compare_public
+kappa: 0.3
+tf: 1.05
+K: 20

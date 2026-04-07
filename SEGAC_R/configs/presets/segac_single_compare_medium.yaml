@@ -1,0 +1,31 @@
+preset_name: segac_single_compare_medium
+mode: off-policy
+device: auto
+loss_type: bce
+budget:
+  alpha: 1.05
+  eval_alphas: [1.05]
+eval_after_train:
+  num_eval: 20
+  epi_size: 100
+trainer:
+  buffer_size: 2000
+  lr: 0.0007
+  with_critic: true
+warm_start:
+  enable: true
+  epochs: 2
+  num_train: 2
+  batch_size: 128
+  epsilon: 0.05
+train:
+  epochs: 40
+  collect_batch_size: 128
+  update_batch_size: 128
+  with_eval: true
+  int_eval: 5
+early_stop:
+  enable: true
+  patience: 5
+  min_delta: 0.003
+  warmup_steps: 10

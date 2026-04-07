@@ -1,0 +1,11 @@
+﻿scenario_name: sioux_smoke
+map_name: SiouxFalls
+dataset_mode: ge_ddrl_upstream_xlsx
+origin: 1
+destination: 15
+rsp_type: LET
+network_path: GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx
+origin_sampling_mode: explicit
+output:
+  result_path: GE_DDRL_R/artifacts/tuning/sioux_smoke.json
+  log_dir: GE_DDRL_R/artifacts/logs

@@ -1,0 +1,20 @@
+name: chengdu_weekend_peak_stub
+dataset:
+  kind: gp3_source_dataset
+  map_id: 5
+  dataset_name: Weekend_Peak
+  incidence_mat_path: ../../../GP3/chengdu_mapA.mat
+  network_xlsx_path: ../../../DDP/experiment/Chengdu-weekend-peak.xlsx
+  covariance_strategy: diagonal_from_sigma
+od:
+  origin: 1
+  destination: 81
+od_pairs:
+  - [1, 81]
+source_repo: GP3
+source_entrypoints:
+  matlab: main_chengdu_time.m
+  python: func.py::Map.generate_real_map(map_id=5)
+source_alignment_mode: dual_source_approx
+source_map_id: 5
+source_dataset_name: Weekend_Peak

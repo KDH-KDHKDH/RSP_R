@@ -1,0 +1,10 @@
+﻿run_name: ge_ddrl_sioux_batch_smoke
+mode: batch
+scenario: sioux_smoke.yaml
+preset: ge_ddrl_smoke.yaml
+od_pairs:
+  - [1, 15]
+  - [2, 15]
+output:
+  batch_result_path: GE_DDRL_R/artifacts/tuning/sioux_batch_smoke.json
+  log_dir: GE_DDRL_R/artifacts/logs

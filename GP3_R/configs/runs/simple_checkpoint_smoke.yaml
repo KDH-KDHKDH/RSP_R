@@ -1,0 +1,17 @@
+mode: single
+run_name: simple_checkpoint_smoke
+scenario: ../scenarios/simple_parallel_smoke.yaml
+preset: ../presets/gp3_default.yaml
+output_path: ../../artifacts/tuning/simple_checkpoint_smoke.json
+gap_tolerance: 1.0e-12
+max_iterations: 8
+output:
+  log_dir: ../../artifacts/logs
+  event_log_dir: ../../artifacts/logs
+  ckpt_dir: ../../artifacts/checkpoints/simple_checkpoint_smoke
+runtime:
+  checkpoint:
+    enabled: true
+    every_iterations: 1
+    save_latest: true
+    save_best: false

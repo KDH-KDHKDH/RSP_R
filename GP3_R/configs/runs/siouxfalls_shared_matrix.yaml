@@ -1,0 +1,10 @@
+mode: matrix
+matrix_name: siouxfalls_shared_matrix
+preset: ../presets/gp3_default.yaml
+scenarios:
+  - ../scenarios/siouxfalls_shared_v1.yaml
+zetas:
+  - 1.0
+output_root: ../../artifacts/official/siouxfalls_shared_matrix
+output:
+  log_dir: ../../artifacts/logs

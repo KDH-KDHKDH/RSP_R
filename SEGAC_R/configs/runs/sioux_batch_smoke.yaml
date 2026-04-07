@@ -1,0 +1,11 @@
+run_name: sioux_batch_smoke
+execution_mode: batch
+scenario: sioux_batch_smoke.yaml
+preset: segac_batch_smoke.yaml
+seed: 0
+output:
+  result_path: SEGAC_R/artifacts/official/sioux_batch_smoke.json
+  log_dir: SEGAC_R/artifacts/official/logs
+  ckpt_dir: SEGAC_R/artifacts/official/checkpoints
+  log_name_pattern: "{run_name}_{mode}_{ts}.log"
+  ckpt_name_pattern: "{run_name}_{mode}.pt"

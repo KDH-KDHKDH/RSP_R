@@ -1,0 +1,7 @@
+﻿matrix_name: template_matrix_smoke
+runs:
+  - GP4_R/configs/runs/simple_smoke.yaml
+  - GP4_R/configs/runs/simple_batch_smoke.yaml
+output:
+  result_path: GP4_R/artifacts/tuning/template_matrix_smoke.json
+  log_dir: GP4_R/artifacts/logs

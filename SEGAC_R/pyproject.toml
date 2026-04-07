@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "segac-r"
+version = "0.1.0"
+description = "Template-based replication workspace for SE-GAC"
+requires-python = ">=3.9,<3.13"
+dependencies = [
+    "networkx",
+    "numpy",
+    "pandas",
+    "pyyaml",
+    "torch",
+]
+
+[tool.pytest.ini_options]
+pythonpath = [
+    "SEGAC_R/src",
+    "SEGAC_R",
+]

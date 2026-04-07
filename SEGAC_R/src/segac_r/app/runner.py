@@ -1,0 +1,435 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+
+from segac_r.algo.segac_trainer import EarlyStopController, GeneralizedAC
+from segac_r.app.config import load_run_config
+from segac_r.app.runlog import create_run_logger
+from segac_r.eval.env import Env
+from segac_r.eval.map_info import MapInfo
+from utils.reporting import curve_tail, format_od, format_ods, mean_score, pair_summary
+from utils.runtime import checkpoint_paths, parse_early_stop_config, parse_ods_config, resolve_device
+from utils.torch_utils import set_seed
+
+
+def _as_list(value):
+    if value is None:
+        return []
+    if isinstance(value, (int, float, str)):
+        return [value]
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    return []
+
+
+def _get_t_let(env: Env, origin: int) -> float:
+    t_let = float(env.LET_cost[int(origin) - 1])
+    if not (0.0 < t_let < 1e12):
+        raise ValueError(
+            f"Invalid t_LET={t_let:.6f} for OD=({origin}->{env.destination}). "
+            "Please check reachability / map file."
+        )
+    return t_let
+
+
+def _resolve_dataset_csv(config: dict) -> str:
+    dataset_cfg = config["dataset"]
+    csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
+    csv_path = Path(__file__).resolve().parents[3] / "maps" / f"{csv_name}.csv"
+    if not csv_path.exists():
+        raise FileNotFoundError(f"csv not found: {csv_path}")
+    return csv_path.as_posix()
+
+
+def _eval_over_alphas(
+    trainer: GeneralizedAC,
+    t_let: float,
+    alphas,
+    eval_cfg: dict,
+    tag: str,
+    logger=None,
+) -> list[tuple[float, float]]:
+    alpha_values = _as_list(alphas)
+    if not alpha_values:
+        return []
+
+    num_eval = int(eval_cfg.get("num_eval", 5))
+    epi_size = int(eval_cfg.get("epi_size", 50))
+    results = []
+    for alpha in alpha_values:
+        alpha = float(alpha)
+        trainer.modify_time_budget(alpha * float(t_let))
+        scores = trainer.eval(num_eval=num_eval, epi_size=epi_size, tag=f"{tag}:alpha", emit=False)
+        results.append((alpha, mean_score(scores)))
+    if logger is not None:
+        logger.log("eval_alpha", eval_tag=tag, summary=pair_summary(results))
+    return results
+
+
+def _evaluate_loaded_model(
+    trainer_cfg: dict,
+    map_info: MapInfo,
+    load_path: str,
+    eval_ods: list[list[int]],
+    max_steps: int,
+    alpha_train: float,
+    time_budget: float,
+    policy_mode: str,
+    device: str,
+    loss_type: str,
+    eval_cfg: dict,
+    eval_alphas,
+    logger=None,
+) -> list[tuple[str, float]]:
+    load_means: list[tuple[str, float]] = []
+    for eval_origin, eval_destination in eval_ods:
+        eval_env = Env(
+            map_info=map_info,
+            origin=int(eval_origin),
+            destination=int(eval_destination),
+            max_steps=max_steps,
+        )
+        eval_t_let = _get_t_let(eval_env, eval_origin)
+        eval_trainer = GeneralizedAC(
+            env=eval_env,
+            time_budget=time_budget,
+            buffer_size=int(trainer_cfg.get("buffer_size", 80)),
+            lr=float(trainer_cfg.get("lr", 1e-2)),
+            mode=policy_mode,
+            with_critic=bool(trainer_cfg.get("with_critic", True)),
+            device=device,
+            loss_type=loss_type,
+            logger=logger,
+        )
+        eval_trainer.load(load_path, load_opt=False)
+        eval_trainer.modify_time_budget(alpha_train * eval_t_let)
+
+        eval_tag = f"after_load:{eval_origin}->{eval_destination}"
+        eval_scores = eval_trainer.eval(
+            num_eval=int(eval_cfg.get("num_eval", 5)),
+            epi_size=int(eval_cfg.get("epi_size", 50)),
+            tag=eval_tag,
+        )
+        load_means.append((format_od((eval_origin, eval_destination)), mean_score(eval_scores)))
+
+        if eval_alphas is not None:
+            _eval_over_alphas(
+                eval_trainer,
+                t_let=eval_t_let,
+                alphas=eval_alphas,
+                eval_cfg=eval_cfg,
+                tag=f"after_load({eval_origin}->{eval_destination})",
+                logger=logger,
+            )
+    return load_means
+
+
+def execute_run_config(config: dict) -> dict:
+    if config["execution_mode"] != "single":
+        raise ValueError(f"run_single expects execution_mode=single, got {config['execution_mode']}")
+
+    seed = int(config.get("seed", 0))
+    deterministic = bool(config.get("deterministic", False))
+    policy_mode = str(config.get("mode", "on-policy"))
+    loss_type = str(config.get("loss_type", "mse"))
+    requested_device = str(config.get("device", "auto"))
+    device = resolve_device(requested_device)
+    set_seed(seed, deterministic=deterministic)
+
+    dataset_cfg = config["dataset"]
+    train_ods, eval_ods = parse_ods_config(config)
+    if not train_ods:
+        raise ValueError("Single runner requires at least one training OD in ods.train.")
+
+    origin = int(dataset_cfg.get("origin", train_ods[0][0]))
+    destination = int(dataset_cfg.get("destination", train_ods[0][1]))
+    max_steps = int(dataset_cfg.get("max_steps", 0))
+    csv_path = _resolve_dataset_csv(config)
+    csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
+
+    output_cfg = config["output"]
+    log_dir = output_cfg["log_dir"]
+    ckpt_dir = output_cfg["ckpt_dir"]
+    result_path = output_cfg["result_path"]
+    os.makedirs(log_dir, exist_ok=True)
+    os.makedirs(ckpt_dir, exist_ok=True)
+
+    with create_run_logger(
+        mode="single",
+        run_name=str(config["run_name"]),
+        output=output_cfg,
+        name_token=csv_name,
+    ) as logger:
+        logger.log(
+            "run_start",
+            algorithm="SE-GAC",
+            mode="single",
+            policy_mode=policy_mode,
+            run_name=config["run_name"],
+            scenario=config.get("scenario_name"),
+            seed=seed,
+            config_path=config["config_path"],
+            output_path=result_path,
+        )
+        logger.log(
+            "setup",
+            script="scripts/run_single.py",
+            seed=seed,
+            deterministic=deterministic,
+            mode=policy_mode,
+            device=device,
+            loss_type=loss_type,
+            log_path=logger.log_path,
+        )
+
+        map_info = MapInfo(csv_path, is_multi=True)
+        if max_steps <= 0:
+            max_steps = int(2 * map_info.n_node)
+
+        env = Env(map_info=map_info, origin=origin, destination=destination, max_steps=max_steps)
+        budget_cfg = config.get("budget", {})
+        alpha_train = float(budget_cfg.get("alpha", 1.0))
+        eval_alphas = budget_cfg.get("eval_alphas", None)
+        budget_source = "alpha_times_t_let"
+
+        trainer_cfg = config.get("trainer", {})
+        t_let = _get_t_let(env, origin)
+        time_budget = float(trainer_cfg.get("time_budget", 0.0))
+        if time_budget <= 0.0:
+            time_budget = alpha_train * t_let
+
+        if not eval_ods:
+            eval_ods = [[origin, destination], [destination, origin]]
+
+        trainer = GeneralizedAC(
+            env=env,
+            time_budget=time_budget,
+            buffer_size=int(trainer_cfg.get("buffer_size", 80)),
+            lr=float(trainer_cfg.get("lr", 1e-2)),
+            mode=policy_mode,
+            with_critic=bool(trainer_cfg.get("with_critic", True)),
+            device=device,
+            loss_type=loss_type,
+            logger=logger,
+        )
+
+        train_cfg = config.get("train", {})
+        epochs = int(train_cfg.get("epochs", 30))
+        collect_batch_size = int(train_cfg.get("collect_batch_size", 10))
+        update_batch_size = int(train_cfg.get("update_batch_size", collect_batch_size))
+        with_eval = bool(train_cfg.get("with_eval", True))
+        int_eval = int(train_cfg.get("int_eval", 10))
+        eval_cfg = config.get("eval_after_train", {})
+        early_stop_cfg = parse_early_stop_config(config)
+        if early_stop_cfg["enable"] and not with_eval:
+            raise ValueError("Early stop requires `train.with_eval=true` in the single runner.")
+        if early_stop_cfg["enable"] and int_eval <= 0:
+            raise ValueError("Early stop requires `train.int_eval > 0` in the single runner.")
+
+        monitor = EarlyStopController(
+            enabled=bool(early_stop_cfg["enable"]),
+            patience=int(early_stop_cfg["patience"]),
+            min_delta=float(early_stop_cfg["min_delta"]),
+            warmup_steps=int(early_stop_cfg["warmup_steps"]),
+        )
+
+        logger.log(
+            "run",
+            dataset=csv_name,
+            train_od=format_od((origin, destination)),
+            eval_ods=format_ods(eval_ods, limit=4),
+            mode=trainer.mode,
+            with_critic=trainer.critic is not None,
+            time_budget=trainer.time_budget,
+            buffer_size=trainer.buffer_size,
+            lr=float(trainer_cfg.get("lr", 1e-2)),
+            max_steps=max_steps,
+            epochs=epochs,
+            collect_batch=collect_batch_size,
+            update_batch=update_batch_size,
+            early_stop=monitor.enabled,
+        )
+        logger.log(
+            "budget",
+            train_od=format_od((origin, destination)),
+            t_let=t_let,
+            alpha=alpha_train,
+            time_budget=time_budget,
+        )
+
+        warm_cfg = config.get("warm_start", {})
+        warm_start_started = perf_counter()
+        trainer.warm_start(
+            num_train=int(warm_cfg.get("num_train", 10)),
+            batch_size=int(warm_cfg.get("batch_size", 20)),
+            epsilon=float(warm_cfg.get("epsilon", 0.0)),
+        )
+        warm_start_time_s = perf_counter() - warm_start_started
+
+        ckpt_name_pattern = str(output_cfg.get("ckpt_name_pattern", "{run_name}_{mode}.pt"))
+        ckpt_path = os.path.join(
+            ckpt_dir,
+            ckpt_name_pattern.format(
+                run_name=config["run_name"],
+                csv=csv_name,
+                mode=policy_mode,
+                origin=origin,
+                destination=destination,
+            ),
+        )
+        last_ckpt_path, best_ckpt_path = checkpoint_paths(ckpt_path)
+
+        def _train_eval(step: int) -> float:
+            trainer.modify_time_budget(alpha_train * t_let)
+            scores = trainer.eval(
+                num_eval=int(eval_cfg.get("num_eval", 5)),
+                epi_size=int(eval_cfg.get("epi_size", 50)),
+                tag="train_eval",
+            )
+            return mean_score(scores)
+
+        def _save_best(step: int, metric: float) -> None:
+            trainer.save(best_ckpt_path)
+            logger.log("checkpoint", kind="best", step=step, metric=metric, path=best_ckpt_path)
+
+        train_started = perf_counter()
+        train_out = trainer.train(
+            num_train=epochs,
+            collect_batch_size=collect_batch_size,
+            update_batch_size=update_batch_size,
+            with_eval=with_eval,
+            int_eval=int_eval,
+            eval_fn=_train_eval if with_eval else None,
+            early_stop=monitor,
+            on_best=_save_best,
+        )
+        train_time_s = perf_counter() - train_started
+        logger.log(
+            "train_summary",
+            score_mean=float(train_out.get("score_mean", 0.0)),
+            p_loss_mean=float(train_out.get("p_loss_mean", 0.0)),
+            c_loss_mean=float(train_out.get("c_loss_mean", 0.0)),
+            best_metric=float(train_out.get("best_metric", 0.0)),
+            best_step=int(train_out.get("best_step", 0)),
+            epochs_ran=int(train_out.get("epochs_ran", epochs)),
+            stopped_early=bool(train_out.get("stopped_early", False)),
+            last_scores=curve_tail(train_out.get("pi_score", []), tail=5),
+        )
+
+        trainer.modify_time_budget(alpha_train * t_let)
+        after_train_eval_started = perf_counter()
+        after_train_scores = trainer.eval(
+            num_eval=int(eval_cfg.get("num_eval", 5)),
+            epi_size=int(eval_cfg.get("epi_size", 50)),
+            tag="after_train",
+        )
+        alpha_results = []
+        if eval_alphas is not None:
+            alpha_results = _eval_over_alphas(
+                trainer,
+                t_let=t_let,
+                alphas=eval_alphas,
+                eval_cfg=eval_cfg,
+                tag="after_train",
+                logger=logger,
+            )
+        after_train_eval_time_s = perf_counter() - after_train_eval_started
+
+        trainer.save(last_ckpt_path)
+        logger.log("checkpoint", kind="last", path=last_ckpt_path)
+
+        load_path = best_ckpt_path if monitor.best_step > 0 and os.path.exists(best_ckpt_path) else last_ckpt_path
+        load_source = "best" if load_path == best_ckpt_path else "last"
+        after_load_eval_started = perf_counter()
+        load_means = _evaluate_loaded_model(
+            trainer_cfg=trainer_cfg,
+            map_info=map_info,
+            load_path=load_path,
+            eval_ods=eval_ods,
+            max_steps=max_steps,
+            alpha_train=alpha_train,
+            time_budget=time_budget,
+            policy_mode=policy_mode,
+            device=device,
+            loss_type=loss_type,
+            eval_cfg=eval_cfg,
+            eval_alphas=eval_alphas,
+            logger=logger,
+        )
+        after_load_eval_time_s = perf_counter() - after_load_eval_started
+
+        logger.log(
+            "final",
+            train_mean=mean_score(after_train_scores),
+            load_mean=mean_score([score for _od, score in load_means]),
+            load_source=load_source,
+            best_metric=float(train_out.get("best_metric", 0.0)),
+            best_step=int(train_out.get("best_step", 0)),
+            load_ods="[" + ", ".join(f"{od}:{score:.3f}" for od, score in load_means) + "]",
+            alpha_sweep=pair_summary(alpha_results),
+        )
+
+        result = {
+            "schema_version": "segac_r.v1",
+            "algorithm": "SE-GAC",
+            "mode": "single",
+            "policy_mode": policy_mode,
+            "run_name": config["run_name"],
+            "scenario": config.get("scenario_name"),
+            "seed": seed,
+            "requested_device": requested_device,
+            "resolved_device": device,
+            "config_path": config["config_path"],
+            "scenario_path": config["scenario_path"],
+            "preset_path": config["preset_path"],
+            "network": csv_path,
+            "origin": origin,
+            "destination": destination,
+            "budget": time_budget,
+            "budget_alpha": alpha_train,
+            "budget_source": budget_source,
+            "t_let": t_let,
+            "mean_score": mean_score([score for _od, score in load_means]),
+            "std_score": float(np.std([score for _od, score in load_means])) if load_means else 0.0,
+            "train_mean_score": mean_score(after_train_scores),
+            "episodes_ran": int(train_out.get("epochs_ran", 0)),
+            "stopped_early": bool(train_out.get("stopped_early", False)),
+            "best_metric": float(train_out.get("best_metric", 0.0)),
+            "best_step": int(train_out.get("best_step", 0)),
+            "checkpoint_path": load_path,
+            "last_checkpoint_path": last_ckpt_path,
+            "best_checkpoint_path": best_ckpt_path,
+            "log_path": str(logger.log_path),
+            "timing": {
+                "warm_start_time_s": warm_start_time_s,
+                "train_time_s": train_time_s,
+                "after_train_eval_time_s": after_train_eval_time_s,
+                "after_load_eval_time_s": after_load_eval_time_s,
+                "offline_time_s": warm_start_time_s + train_time_s,
+                "online_time_s": after_train_eval_time_s + after_load_eval_time_s,
+                "total_time_s": warm_start_time_s + train_time_s + after_train_eval_time_s + after_load_eval_time_s,
+            },
+            "records": [{"od": od, "mean_score": score} for od, score in load_means],
+        }
+        result_file = Path(result_path)
+        result_file.parent.mkdir(parents=True, exist_ok=True)
+        result_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        logger.log("result_written", result_path=result_file, log_path=logger.log_path)
+        logger.log(
+            "run_done",
+            mean_score=float(result["mean_score"]),
+            stopped_early=bool(result["stopped_early"]),
+            checkpoint_path=result["checkpoint_path"],
+            log_path=logger.log_path,
+        )
+        return result
+
+
+def run_single(config_path: str | dict) -> dict:
+    config = dict(config_path) if isinstance(config_path, dict) else load_run_config(config_path)
+    return execute_run_config(config)

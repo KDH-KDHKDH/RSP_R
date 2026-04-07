@@ -1,0 +1,15 @@
+{
+  "mode": "matrix",
+  "matrix_name": "template_matrix_smoke",
+  "output_path": "../../artifacts/official/template_matrix_smoke.json",
+  "run_refs": [
+    "sioux_zeta_scan_smoke.json",
+    "sioux_lambda_variance_scan_smoke.json"
+  ],
+  "output": {
+    "log_dir": "../../artifacts/logs",
+    "ckpt_dir": "../../artifacts/logs/checkpoints",
+    "log_name_pattern": "{csv}_{mode}_{ts}.log",
+    "ckpt_name_pattern": "{csv}_{mode}_{ts}_{algorithm}_run{run}_{tag}.ckpt.json"
+  }
+}
