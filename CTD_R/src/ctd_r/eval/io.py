@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import random
 import re
 from dataclasses import dataclass
@@ -34,6 +35,8 @@ class TntpTrips:
 
 def load_tntp_network(network_path: Path) -> TntpNetwork:
     resolved_path = network_path.resolve()
+    if resolved_path.suffix.lower() == ".csv":
+        return _load_canonical_network_csv(resolved_path)
     node_count = 0
     link_count = 0
     zone_count = 0
@@ -84,6 +87,8 @@ def load_tntp_network(network_path: Path) -> TntpNetwork:
 
 def load_tntp_trips(trips_path: Path) -> TntpTrips:
     resolved_path = trips_path.resolve()
+    if resolved_path.suffix.lower() == ".csv":
+        return _load_canonical_demand_csv(resolved_path)
     zone_count = 0
     total_od_flow = 0.0
     demand: dict[int, dict[int, float]] = {}
@@ -113,6 +118,76 @@ def load_tntp_trips(trips_path: Path) -> TntpTrips:
         total_od_flow=total_od_flow,
         demand=demand,
         source_path=resolved_path,
+    )
+
+
+def _load_canonical_network_csv(network_path: Path) -> TntpNetwork:
+    edges: list[TntpEdge] = []
+    node_ids: set[int] = set()
+    with network_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None:
+            raise ValueError(f"canonical network csv missing header: {network_path}")
+        required = {"from", "to", "capacity", "length", "free_flow_time"}
+        if not required.issubset(set(reader.fieldnames)):
+            raise ValueError(f"canonical network csv missing required columns {sorted(required)}: {network_path}")
+        for row in reader:
+            init_node = int(str(row["from"]))
+            term_node = int(str(row["to"]))
+            node_ids.add(init_node)
+            node_ids.add(term_node)
+            edges.append(
+                TntpEdge(
+                    init_node=init_node,
+                    term_node=term_node,
+                    capacity=float(str(row["capacity"])),
+                    length=float(str(row["length"])),
+                    free_flow_time=float(str(row["free_flow_time"])),
+                )
+            )
+    if not edges:
+        raise ValueError(f"canonical network csv has no edges: {network_path}")
+    node_count = max(node_ids)
+    return TntpNetwork(
+        node_count=node_count,
+        link_count=len(edges),
+        zone_count=node_count,
+        edges=tuple(edges),
+        source_path=network_path,
+    )
+
+
+def _load_canonical_demand_csv(trips_path: Path) -> TntpTrips:
+    demand: dict[int, dict[int, float]] = {}
+    zone_ids: set[int] = set()
+    total_od_flow = 0.0
+    with trips_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None:
+            raise ValueError(f"canonical demand csv missing header: {trips_path}")
+        required = {"origin", "destination", "demand"}
+        if not required.issubset(set(reader.fieldnames)):
+            raise ValueError(f"canonical demand csv missing required columns {sorted(required)}: {trips_path}")
+        for row in reader:
+            origin = int(str(row["origin"]))
+            destination = int(str(row["destination"]))
+            demand_value = float(str(row["demand"]))
+            demand.setdefault(origin, {})
+            if destination in demand[origin]:
+                raise ValueError(
+                    f"duplicate demand row found for OD pair ({origin}, {destination}) in {trips_path}"
+                )
+            demand[origin][destination] = demand_value
+            zone_ids.add(origin)
+            zone_ids.add(destination)
+            total_od_flow += demand_value
+    if not demand:
+        raise ValueError(f"canonical demand csv has no rows: {trips_path}")
+    return TntpTrips(
+        zone_count=max(zone_ids),
+        total_od_flow=total_od_flow,
+        demand=demand,
+        source_path=trips_path,
     )
 
 

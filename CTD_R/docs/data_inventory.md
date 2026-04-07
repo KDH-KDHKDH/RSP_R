@@ -2,23 +2,25 @@
 
 ## Canonical Source
 
-- Primary data root: [`../data/TransportationNetworks`](/F:/project/RSPPaperReplication/CTD_R/data/TransportationNetworks)
+- Primary runtime data root: [`../data/datasets/siouxfalls`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls)
+- Legacy audit data root: [`../data/TransportationNetworks`](/F:/project/RSPPaperReplication/CTD_R/data/TransportationNetworks)
 
 ## Active Scenario Inputs
 
-- [`SiouxFalls/SiouxFalls_net.tntp`](/F:/project/RSPPaperReplication/CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp)
-- [`SiouxFalls/SiouxFalls_trips.tntp`](/F:/project/RSPPaperReplication/CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp)
+- [`../../data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv)
+- [`../../data/datasets/siouxfalls/demand.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/demand.csv)
 
 These files are referenced by [`configs/scenarios/sioux_falls_smoke.json`](/F:/project/RSPPaperReplication/CTD_R/configs/scenarios/sioux_falls_smoke.json).
 
 ## Format
 
-- Network file: TNTP network text format
-- Trips file: TNTP OD demand text format
-- Additional network folders remain as audit or extension assets for later experiments
+- Runtime network file: canonical edge CSV
+- Runtime demand file: canonical OD demand CSV
+- Legacy audit files remain available in TNTP format for traceability and extension work
 
 ## Notes
 
-- `CTD_R` keeps third-party transportation-network metadata together with the data files.
+- `CTD_R` now consumes the tracked root `siouxfalls` dataset for public runtime entrypoints.
+- `CTD_R/data/TransportationNetworks/` remains an audit asset, not the default runtime source.
 - `configs/legacy/` and `docs/legacy/` are audit assets only; they do not define new data roots.
 - `outputs/` is a legacy result directory, not a dataset directory.

@@ -243,6 +243,22 @@ def _edge_ids_from_path_mapping(path_mapping: object) -> tuple[int, ...] | None:
     return tuple(int(edge_id) for edge_id in raw_edge_ids)
 
 
+def _resolve_sioux_dataset_mode(config: SingleRunConfig) -> str:
+    if config.network_path is None or config.trips_path is None:
+        raise ValueError("sioux run requires network_path and trips_path")
+    network_suffix = config.network_path.suffix.lower()
+    trips_suffix = config.trips_path.suffix.lower()
+    if network_suffix == ".csv" and trips_suffix == ".csv":
+        return "root_siouxfalls_canonical_tables"
+    return "ctd_tntp_public"
+
+
+def _resolve_sioux_source_repo(dataset_mode: str) -> str:
+    if dataset_mode == "root_siouxfalls_canonical_tables":
+        return "repository_root_data"
+    return "TransportationNetworks"
+
+
 def _run_comparison_eval(
     *,
     config: SingleRunConfig,
@@ -325,6 +341,7 @@ def _run_sioux(
     resume_snapshots=None,
 ) -> dict[str, object]:
     reference_prep_started = perf_counter()
+    dataset_mode = _resolve_sioux_dataset_mode(config)
     network = load_tntp_network(Path(config.network_path))
     trips = load_tntp_trips(Path(config.trips_path))
     sigma_values = generate_sigma_values(network=network, nu=float(config.nu), seed=config.seed)
@@ -372,6 +389,9 @@ def _run_sioux(
             "algorithm": "CTD",
             "mode": "single",
             "scenario": config.scenario_name,
+            "dataset_mode": dataset_mode,
+            "evaluation_contract": "training_core_plus_post_train_success_eval",
+            "time_contract": "reference_prep_plus_offline_train_plus_online_eval",
             "nu": config.nu,
             "network_path": str(config.network_path),
             "trips_path": str(config.trips_path),
@@ -395,6 +415,9 @@ def _run_sioux(
     summary["destination"] = config.destination
     summary["seed"] = config.seed
     summary["zeta"] = config.zeta
+    summary["dataset_mode"] = dataset_mode
+    summary["evaluation_contract"] = "training_core_plus_post_train_success_eval"
+    summary["time_contract"] = "reference_prep_plus_offline_train_plus_online_eval"
     summary["let_path"] = {
         "edge_ids": list(let_path.edge_ids),
         "node_path": list(let_path.node_path),
@@ -407,7 +430,7 @@ def _run_sioux(
         "network_links": network.link_count,
         "zones": network.zone_count,
         "total_od_flow": trips.total_od_flow,
-        "source_repo": "TransportationNetworks",
+        "source_repo": _resolve_sioux_source_repo(dataset_mode),
     }
     _run_comparison_eval(
         config=config,

@@ -4,7 +4,7 @@
 
 - Always use it as a lightweight template reference for `*_R` directories.
 - Always keep the `CTD` `toy / small graph / Sioux Falls` assets as runnable examples.
-- Always treat `CTD_R` as the canonical TNTP source for repository benchmark `siouxfalls_shared_v1`.
+- Always treat `CTD_R` as a repository-level consumer of the canonical root `siouxfalls` dataset for benchmark `siouxfalls_shared_v1`.
 - Never treat `outputs/` as the current formal result directory. Write new results under `artifacts/`.
 
 For the consolidated index, read [`../docs/R_PROJECTS_INDEX.md`](/F:/project/RSPPaperReplication/docs/R_PROJECTS_INDEX.md). For the dataset guide, read [`docs/data_inventory.md`](/F:/project/RSPPaperReplication/CTD_R/docs/data_inventory.md).

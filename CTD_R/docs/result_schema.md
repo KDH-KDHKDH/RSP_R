@@ -9,6 +9,7 @@
 ## Comparison Extension
 
 - Graph-backed `single` results now also expose top-level `seed`.
+- Sioux graph-backed `single` results now also expose top-level `dataset_mode`, `evaluation_contract`, and `time_contract`.
 - When `comparison_eval.enabled = true`, graph-backed algorithm results also carry `comparison_eval`.
 - `comparison_eval.metric_name` is fixed as `success_rate`.
 - `comparison_eval.time_budget` is derived from `let_path.mean_cost * budget_alpha`.
@@ -27,6 +28,9 @@
   `destination`
   `zeta`
   `seed`
+  `dataset_mode`
+  `evaluation_contract`
+  `time_contract`
   `final_policy_objective`
   `running_policy_gap_history`
   `episodes_to_within_1pct`

@@ -15,6 +15,7 @@ if str(SRC_ROOT) not in sys.path:
 
 from ctd_r.app.config import load_single_run_config
 from ctd_r.app.runner import run_single
+from ctd_r.eval.io import load_tntp_network, load_tntp_trips
 
 
 def _make_local_tmp_dir() -> Path:
@@ -33,9 +34,28 @@ def test_load_single_run_config_reads_layered_toy_run() -> None:
 def test_load_single_run_config_reads_compare_eval_contract() -> None:
     config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_compare_1_24.json")
     assert config.kind == "sioux_tntp"
+    assert config.network_path is not None
+    assert config.network_path.name == "edges.csv"
+    assert config.trips_path is not None
+    assert config.trips_path.name == "demand.csv"
     assert config.comparison_eval.enabled is True
     assert config.comparison_eval.budget_alpha == 1.05
     assert config.comparison_eval.evaluation_episodes == 2048
+
+
+def test_canonical_sioux_csv_loaders_match_public_contract() -> None:
+    network = load_tntp_network(PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv")
+    trips = load_tntp_trips(PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "demand.csv")
+
+    assert network.node_count == 24
+    assert network.link_count == 76
+    assert network.zone_count == 24
+    assert network.edges[0].init_node == 1
+    assert network.edges[0].term_node == 2
+    assert network.edges[0].free_flow_time == 6.0
+    assert trips.zone_count == 24
+    assert trips.total_od_flow == 360600.0
+    assert trips.demand[1][24] == 100.0
 
 
 def test_run_single_executes_toy_and_small_graph() -> None:
@@ -86,6 +106,10 @@ def test_run_single_executes_short_sioux_override() -> None:
     assert summary["origin"] == 1
     assert summary["destination"] == 15
     assert summary["seed"] == 0
+    assert summary["dataset_mode"] == "root_siouxfalls_canonical_tables"
+    assert summary["evaluation_contract"] == "training_core_plus_post_train_success_eval"
+    assert summary["time_contract"] == "reference_prep_plus_offline_train_plus_online_eval"
+    assert summary["data_audit"]["source_repo"] == "repository_root_data"
     assert summary["timing"]["offline_time_s"] >= 0.0
     assert summary["timing"]["total_time_s"] >= summary["timing"]["offline_time_s"]
     algorithm_summary = summary["algorithms"]["ctd_lambda"]

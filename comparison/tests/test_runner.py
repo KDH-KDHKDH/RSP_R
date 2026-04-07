@@ -136,6 +136,9 @@ def test_project_result_mappers_normalize_rows() -> None:
             "destination": 24,
             "zeta": 1.0,
             "seed": 0,
+            "dataset_mode": "root_siouxfalls_canonical_tables",
+            "evaluation_contract": "training_core_plus_post_train_success_eval",
+            "time_contract": "reference_prep_plus_offline_train_plus_online_eval",
             "config": {"episodes": 2500},
             "timing": {"reference_prep_time_s": 0.2, "offline_time_s": 4.0, "online_time_s": 0.1, "total_time_s": 4.3},
             "algorithms": {
@@ -153,6 +156,8 @@ def test_project_result_mappers_normalize_rows() -> None:
     assert ctd_rows[0]["setup_time_s"] == 0.2
     assert ctd_rows[0]["total_time_s"] == 4.3
     assert ctd_rows[0]["budget_alpha"] == 1.05
+    assert ctd_rows[0]["dataset_mode"] == "root_siouxfalls_canonical_tables"
+    assert ctd_rows[0]["time_contract"] == "reference_prep_plus_offline_train_plus_online_eval"
 
     segac_rows = map_project_result(
         track="learning",
@@ -430,6 +435,9 @@ def test_run_learning_track_config_writes_multi_seed_summary(monkeypatch) -> Non
                 "destination": 24,
                 "zeta": 1.0,
                 "seed": seed,
+                "dataset_mode": "root_siouxfalls_canonical_tables",
+                "evaluation_contract": "training_core_plus_post_train_success_eval",
+                "time_contract": "reference_prep_plus_offline_train_plus_online_eval",
                 "config": {"episodes": 2500},
                 "timing": {
                     "reference_prep_time_s": 0.05,

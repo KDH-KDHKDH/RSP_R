@@ -16,8 +16,8 @@ shared_definitions:
 project_adapters:
   CTD_R:
     scenario_family: sioux_falls_compare_1_24
-    dataset_mode: ctd_tntp_public
-    adaptation: Still reads TNTP topology and trip demand directly while the repository-level canonical CSV and demand tables are phased into project loaders.
+    dataset_mode: root_siouxfalls_canonical_tables
+    adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` and `data/datasets/siouxfalls/demand.csv` through the public CTD_R loader while preserving the legacy `sioux_tntp` scenario kind for backward-compatible config layering.
   SEGAC_R:
     scenario_family: sioux_single_compare_cpu
     dataset_mode: segac_sioux_csv

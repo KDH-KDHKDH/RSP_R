@@ -177,3 +177,7 @@
 - 将 `GP4_R/configs/scenarios/sioux_smoke.yaml` 的 `SiouxFalls` 默认数据入口切换为根级 `data/datasets/siouxfalls/edges.csv`，并将默认 `variance_source` 改为 `canonical_edge_var`，使仓库级 smoke 基线不再依赖未纳入 Git 的本地方差文件。
 - 在 `GP4_R/src/gp4_r/eval/io.py` 增加 root canonical `edges.csv` 解析路径，支持 `canonical_edge_var / segac_csv_var / tntp_surrogate` 三种方差来源，保留 `GP4_R/data/sioux_network.csv` 作为可选审计用 surrogate 输入。
 - 同步更新 `GP4_R` 文档、`comparison/configs/benchmarks/siouxfalls_shared_v1.yaml` 和 `comparison/tests/test_runner.py` 的 `dataset_mode` 与方差口径，并补充 `GP4_R/tests/test_phase0_scaffold.py` 回归测试覆盖根级 canonical loader。
+## 2026-04-07 - CTD_R 切换到根级 SiouxFalls canonical 数据入口
+- 将 `CTD_R/configs/scenarios/sioux_falls_smoke.json` 和 `CTD_R/configs/scenarios/sioux_falls_compare_1_24.json` 的公共 `SiouxFalls` 数据入口切换到根级 `data/datasets/siouxfalls/edges.csv` 与 `data/datasets/siouxfalls/demand.csv`，保留 `kind=sioux_tntp` 作为兼容场景语义，但默认 runtime 已不再依赖项目内 TNTP 数据。
+- 在 `CTD_R/src/ctd_r/eval/io.py` 扩展 `load_tntp_network` 与 `load_tntp_trips`，支持自动识别 canonical CSV 数据；在 `CTD_R/src/ctd_r/app/runner.py` 显式输出 `dataset_mode / evaluation_contract / time_contract`，并把 `data_audit.source_repo` 区分为根级 canonical 数据或 legacy TNTP 审计源。
+- 同步更新 `CTD_R` 文档、comparison benchmark 口径与 comparison mapper/test，使仓库级 `learning track` 能明确识别 `CTD_R` 已迁移到根级 `siouxfalls` 数据合同。

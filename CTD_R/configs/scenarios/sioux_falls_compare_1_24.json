@@ -1,8 +1,8 @@
 {
   "scenario_name": "sioux_falls_compare_1_24",
   "kind": "sioux_tntp",
-  "network_path": "../../data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp",
-  "trips_path": "../../data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp",
+  "network_path": "../../../data/datasets/siouxfalls/edges.csv",
+  "trips_path": "../../../data/datasets/siouxfalls/demand.csv",
   "nu": 0.8,
   "origin": 1,
   "destination": 24,

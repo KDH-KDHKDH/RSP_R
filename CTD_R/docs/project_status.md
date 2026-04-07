@@ -102,6 +102,7 @@ Legacy Phase 3 long scans remain historical material under [`docs/legacy/`](/F:/
 - Paper-level status: `Partial Reproduction`
 - Comparison status: included in the repository-level `learning track`
 - Comparison metric contract: post-train `success_rate` under `LET mean cost * budget_alpha`
+- Sioux runtime data status: public entrypoints now consume root canonical `siouxfalls` CSV assets
 
 ## Reading Path
 

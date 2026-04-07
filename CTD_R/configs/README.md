@@ -20,6 +20,7 @@
 - [`scenarios/toy_smoke.json`](/F:/project/RSPPaperReplication/CTD_R/configs/scenarios/toy_smoke.json)
 - [`scenarios/small_graph_smoke.json`](/F:/project/RSPPaperReplication/CTD_R/configs/scenarios/small_graph_smoke.json)
 - [`scenarios/sioux_falls_smoke.json`](/F:/project/RSPPaperReplication/CTD_R/configs/scenarios/sioux_falls_smoke.json)
+- Public `Sioux Falls` scenarios now resolve `network_path` and `trips_path` to repository-root canonical CSV assets under `data/datasets/siouxfalls/`.
 
 ## Preset Layer
 

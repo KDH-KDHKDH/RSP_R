@@ -182,6 +182,11 @@ def _map_ctd_result(*, track: str, project: str, config_path: Path, result: Mapp
                 best_metric=None,
                 episodes_ran=_int_or_none(result.get("config", {}).get("episodes") if isinstance(result.get("config"), Mapping) else None),
                 budget_alpha=_float_or_none(comparison_eval_mapping.get("budget_alpha")),
+                extra_fields={
+                    "dataset_mode": result.get("dataset_mode"),
+                    "evaluation_contract": result.get("evaluation_contract"),
+                    "time_contract": result.get("time_contract"),
+                },
             )
         )
     return rows

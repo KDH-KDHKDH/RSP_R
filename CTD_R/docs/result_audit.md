@@ -11,6 +11,7 @@
 - `CTD_R` already has the template scaffold, layered config, formal `single / batch / matrix` entrypoints, artifact directories, and structure tests.
 - `toy`, `small graph`, and `Sioux Falls` public examples already run through the template path.
 - The current result schema already keeps stable CTD-facing fields such as `final_policy_objective`, `running_policy_gap_history`, and `episodes_to_within_1pct`.
+- Public `Sioux Falls` entrypoints now run from the tracked root canonical dataset instead of the project-local TNTP files.
 
 ## Current Comparison Gap
 
@@ -23,6 +24,7 @@
 - Always keep `final_policy_objective` and convergence fields stable.
 - Always add a comparison-only post-train Monte Carlo evaluation layer for graph-backed runs.
 - Always expose the comparison result under `algorithm.comparison_eval`.
+- Always expose the active Sioux dataset contract explicitly through `dataset_mode`, `evaluation_contract`, and `time_contract`.
 
 ## Current Rating Impact
 
