@@ -60,12 +60,13 @@ Repository-level implementation completed in the current baseline:
 - `comparison/` now generates both per-track artifacts and repository-wide total-table artifacts.
 - Root `data/` now exists as the canonical dataset registry, schema, and adapter-contract layer for `siouxfalls`, `chengdu`, and `anaheim`.
 - Root `data/datasets/siouxfalls/` is now populated from the public TNTP network and trip table and serves as the first real canonical dataset family.
+- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now prefer repository-level canonical `siouxfalls` data for their public verified runtime paths.
 
 Current migration boundary that is still in progress:
 
 - `data/` is implemented as the canonical target layer; `siouxfalls` is now marked `canonical_ready`, while `chengdu` and `anaheim` remain `scaffold_only` in `data/registry/datasets.yaml`.
-- Most runtime scenarios still read project-local source assets or upstream audit assets rather than `data/datasets/*`.
-- The next data migration step is to switch project loaders to prefer the root `data/datasets/siouxfalls/*` layer, then generate and migrate canonical `chengdu`.
+- `DDP_R` and `GP3_R` still read project-local source assets or upstream audit assets for their main verified routing paths, while the `SiouxFalls` benchmark family has largely switched to `data/datasets/*`.
+- The next data migration step is to finish shared comparison consistency on root `siouxfalls`, then generate and migrate canonical `chengdu`.
 
 ## Repository Boundaries
 

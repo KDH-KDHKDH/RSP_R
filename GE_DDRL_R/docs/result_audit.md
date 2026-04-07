@@ -4,17 +4,18 @@ Current rating: `Upstream Alignment In Progress`.
 
 Current batch includes a template-aligned upstream training-core path:
 
-- upstream Sioux xlsx parsing
-- repo-root-relative upstream network path resolution
+- canonical Sioux root CSV parsing
+- repo-root-relative canonical and upstream network path resolution
 - template-aligned routing environment with LET-only action filtering
 - template-aligned `Path2Vec` smoke path
 - template-aligned `DQNAgent` smoke path
 - training-core rollout and `success_rate` evaluation wired through `run_single.py`
-- deterministic fixed-kappa variance surrogate (`kappa = 0.4`) independent of `rsp_parameter`
+- deterministic fixed-kappa variance surrogate (`kappa = 0.4`) layered on the canonical root edge table and independent of `rsp_parameter`
 - Gaussian Monte Carlo reliability evaluation (`success_rate`) with positive-cost resampling
 - explicit or automatic origin selection with reproducible seeded sampling when `origin` is null
 - simplified default preset for fast smoke validation
 - legacy backends remain available for migration and debugging
+- legacy upstream Sioux xlsx loading remains available as an audit-only compatibility path
 
 It does not claim full upstream parity on every network and does not claim paper-level parity.
 
@@ -29,7 +30,8 @@ Current guarantees:
 
 - folder and entrypoint contracts are in place
 - upstream mapping baseline is explicit
-- upstream xlsx loading no longer depends on the caller's current working directory
+- canonical root CSV loading no longer depends on the caller's current working directory
+- upstream xlsx loading still works as a compatibility path and no longer depends on the caller's current working directory
 - fail-loud config checks cover mode, batch OD format, training-core quantile count, and core hyperparameter ranges
 - fail-loud checks cover unsupported dataset mode and missing network file
 - fail-loud checks cover invalid OD semantics (`origin == destination`, unreachable origin)

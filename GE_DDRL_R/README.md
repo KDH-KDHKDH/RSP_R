@@ -52,7 +52,7 @@ python -V
 pip install -r GE_DDRL_R/requirements.txt
 ```
 
-For the default `training_core` smoke path, `gensim` and `openpyxl` must be installed in the environment.
+For the default `training_core` smoke path, `gensim` must be installed in the environment.
 
 ## Public Entrypoints
 
@@ -65,16 +65,17 @@ python GE_DDRL_R/scripts/run_matrix.py GE_DDRL_R/configs/runs/template_matrix_sm
 ## Data And Artifact Boundary
 
 - Upstream code snapshot lives in `GE_DDRL/` and is read-only audit asset.
-- Default verified scenario references upstream Sioux xlsx: `GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx`.
-- Shared benchmark adaptation: `GE_DDRL_R` currently adapts repository benchmark `siouxfalls_shared_v1` through the upstream Sioux xlsx path above.
-- Relative upstream network paths are resolved against the repository root rather than the current shell working directory.
+- Default verified scenario now reads the repository-level canonical Sioux edge table: `data/datasets/siouxfalls/edges.csv`.
+- Shared benchmark adaptation: `GE_DDRL_R` now adapts repository benchmark `siouxfalls_shared_v1` through the canonical root edge table above.
+- Relative canonical and upstream network paths are resolved against the repository root rather than the current shell working directory.
 - Default run contract uses the upstream-aligned training core with Gaussian Monte Carlo reliability evaluation.
-- Current Sioux variance surrogate is deterministic and fixed-kappa (`kappa = 0.4`) at load time, so it stays independent from `rsp_parameter`.
+- Current Sioux variance surrogate is deterministic and fixed-kappa (`kappa = 0.4`) at load time on top of the canonical root edge table, so it stays independent from `rsp_parameter`.
 - Current Gaussian sampling retries until travel time is positive, which is closer to the upstream positive-cost sampling contract than the old hard clamp.
 - When `origin` is null, the runner samples a reachable origin with seed-controlled reproducibility.
 - Batch and matrix runs emit quantile-based summary stats (`p10/p50/p90`) and enforce contract consistency checks.
 - Default preset is intentionally small and readable: only the parameters needed for the training core smoke path are enabled.
 - Legacy backends remain available for migration and debugging: `shortest_path_surrogate`, `env_loop_shell`, `upstream_fqf_shell`, `upstream_fqf_train_shell`.
+- Legacy upstream Sioux xlsx loading remains available as an audit-only compatibility path.
 - Other upstream network entry names are allowed as future integration points, but only `SiouxFalls` is currently marked verified.
 - Formal outputs go to `artifacts/official/`.
 - Tuning outputs go to `artifacts/tuning/`.

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
@@ -180,21 +181,77 @@ def _parse_sioux_from_xlsx(path: Path, *, rsp_parameter: float) -> NetworkData:
     )
 
 
+def _parse_sioux_from_canonical_csv(path: Path, *, rsp_parameter: float) -> NetworkData:
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        required_columns = {"edge_id", "from", "to", "cost_mean"}
+        header = set(reader.fieldnames or [])
+        missing = sorted(required_columns - header)
+        if missing:
+            raise ValueError(f"canonical csv missing required columns: {missing}")
+
+        edges: list[Edge] = []
+        edge_ids: set[int] = set()
+        max_node = 0
+        for row in reader:
+            if not row:
+                continue
+            edge_id = _safe_int(row.get("edge_id", ""), field="edge_id")
+            origin = _safe_int(row.get("from", ""), field="origin")
+            destination = _safe_int(row.get("to", ""), field="destination")
+            mean_cost = _safe_float(row.get("cost_mean", ""), field="mean_cost")
+            if edge_id in edge_ids:
+                raise ValueError(f"duplicate edge_id detected: {edge_id}")
+            if origin <= 0 or destination <= 0:
+                raise ValueError(f"node ids must be positive, got ({origin}, {destination})")
+            if mean_cost <= 0:
+                raise ValueError(f"mean_cost must be > 0, got {mean_cost}")
+
+            std_cost = max(
+                mean_cost * _deterministic_sigma_ratio(edge_id, kappa=UPSTREAM_SIGMA_KAPPA),
+                1e-6,
+            )
+            edges.append(
+                Edge(
+                    edge_id=edge_id,
+                    origin=origin,
+                    destination=destination,
+                    mean_cost=mean_cost,
+                    std_cost=std_cost,
+                )
+            )
+            edge_ids.add(edge_id)
+            max_node = max(max_node, origin, destination)
+
+    if not edges:
+        raise ValueError("canonical csv contains no edges")
+    return NetworkData(
+        network_path=path.as_posix(),
+        node_count=max_node,
+        edge_count=len(edges),
+        edges=tuple(edges),
+    )
+
+
 def load_network_data(
     *,
     network_path: str,
     dataset_mode: str,
     rsp_parameter: float,
 ) -> NetworkData:
-    if dataset_mode != "ge_ddrl_upstream_xlsx":
-        raise ValueError(f"unsupported dataset_mode: {dataset_mode}")
     resolved = _resolve_network_path(network_path)
     if not resolved.is_file():
         raise FileNotFoundError(f"network file not found: {resolved.as_posix()}")
     suffix = resolved.suffix.lower()
-    if suffix != ".xlsx":
-        raise ValueError(f"unsupported network file format: {suffix}")
-    return _parse_sioux_from_xlsx(resolved, rsp_parameter=rsp_parameter)
+    if dataset_mode == "root_siouxfalls_canonical_edges":
+        if suffix != ".csv":
+            raise ValueError(f"unsupported network file format for {dataset_mode}: {suffix}")
+        return _parse_sioux_from_canonical_csv(resolved, rsp_parameter=rsp_parameter)
+    if dataset_mode == "ge_ddrl_upstream_xlsx":
+        if suffix != ".xlsx":
+            raise ValueError(f"unsupported network file format for {dataset_mode}: {suffix}")
+        return _parse_sioux_from_xlsx(resolved, rsp_parameter=rsp_parameter)
+    raise ValueError(f"unsupported dataset_mode: {dataset_mode}")
 
 
 def sample_total_travel_time(

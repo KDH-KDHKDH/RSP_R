@@ -59,6 +59,7 @@ Current backend contracts:
   - `evaluation_contract = phase4_upstream_fqf_train_shell_with_gaussian_monte_carlo_reliability`
   - `time_contract = offline_equals_total_phase4_train_shell_cpu_only`
 - `metric_name = success_rate`
+- `dataset_mode` currently supports `root_siouxfalls_canonical_edges` for the default verified runtime path and `ge_ddrl_upstream_xlsx` for audit-only compatibility
 - `policy_backend` currently supports `training_core`, `shortest_path_surrogate`, `env_loop_shell`, `upstream_fqf_shell`, and `upstream_fqf_train_shell`
 - `training_core` uses `embedding_backend = upstream_path2vec`
 - legacy migration shells remain opt-in and are not the default claim surface

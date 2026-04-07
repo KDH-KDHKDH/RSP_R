@@ -28,8 +28,9 @@ Current implementation snapshot:
 - The canonical registry, adapter registry, schema docs, and dataset-family directories are implemented.
 - `siouxfalls` is now a populated canonical dataset family with real `edges.csv`, `odlists.yaml`, `demand.csv`, and metadata generated from the public TNTP source files.
 - `chengdu` and `anaheim` remain scaffolded families in the current baseline.
-- Current runtime comparison still uses mixed source paths while the repository converges on one canonical semantic contract first.
-- The next migration order is now to switch project loaders onto canonical `siouxfalls`, then generate and migrate `chengdu`, and keep `anaheim` as the third maintained family after the first two are stable.
+- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now prefer canonical `siouxfalls` root data for their public verified runtime paths.
+- `DDP_R` and `GP3_R` still remain transitional on project-local or upstream-backed adapters while `chengdu` migration is pending.
+- The next migration order is now to finish repository-level comparison consistency on canonical `siouxfalls`, then generate and migrate `chengdu`, and keep `anaheim` as the third maintained family after the first two are stable.
 
 Design rule:
 

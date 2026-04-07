@@ -32,8 +32,8 @@ project_adapters:
     adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and mean values. Default smoke runs use `variance_source=canonical_edge_var` from the tracked root CSV, while `GP4_R/data/sioux_network.csv` remains an optional surrogate variance input for audit-only comparisons.
   GE_DDRL_R:
     scenario_family: sioux_smoke
-    dataset_mode: ge_ddrl_upstream_xlsx
-    adaptation: Reads upstream Sioux xlsx from `GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx` through the repository-baseline loader.
+    dataset_mode: root_siouxfalls_canonical_edges
+    adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and mean costs while preserving the GE-DDRL fixed-kappa deterministic sigma surrogate inside the repository-baseline loader.
   DDP_R:
     scenario_family: siouxfalls_shared_v1
     dataset_mode: siouxfalls_shared_tntp_adapter

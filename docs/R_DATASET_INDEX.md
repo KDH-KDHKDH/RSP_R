@@ -53,7 +53,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - Canonical root files now live under `data/datasets/siouxfalls/`.
   - Root canonical files were generated from `CTD_R/data/TransportationNetworks/SiouxFalls/`.
   - Projects may adapt the shared benchmark into project-local formats, but the benchmark name and OD definitions stay repository-level.
-  - Root `data/` is now the canonical source for the `SiouxFalls` family, but it is not yet the dominant runtime path for the current baseline.
+  - Root `data/` is now the canonical source for the `SiouxFalls` family, and the public verified runtime paths of `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` already consume it.
 
 ## DDP_R
 
@@ -126,8 +126,9 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 ## GE_DDRL_R
 
 - Canonical data roots:
+  - `data/datasets/siouxfalls/edges.csv` as the default verified runtime input
   - `GE_DDRL/` upstream reference code snapshot
-  - `GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx` as the phase1 runtime input
+  - `GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx` as an audit-only legacy compatibility input
 - Repository-level canonical target:
   - `data/datasets/siouxfalls/`
   - `data/datasets/anaheim/`
@@ -135,7 +136,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `GE_DDRL_R/configs/scenarios/*.yaml`
   - `GE_DDRL_R/src/ge_ddrl_r/eval/io.py`
 - Shared benchmark adaptation:
-  - `siouxfalls_shared_v1` is adapted through the upstream Sioux xlsx path `GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx`
+  - `siouxfalls_shared_v1` is adapted through the canonical root edge table `data/datasets/siouxfalls/edges.csv`
 - Notes:
   - `GE_DDRL/` is read-only audit/reference code, not a formal runtime entrypoint.
   - `GE_DDRL_R` formal runs and outputs should stay inside its own `scripts/` and `artifacts/`.

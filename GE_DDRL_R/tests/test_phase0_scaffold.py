@@ -170,6 +170,7 @@ def test_runner_smoke_paths() -> None:
         single = run_single(single_run)
         assert single["mode"] == "single"
         assert single["algorithm"] == "GE-DDRL"
+        assert single["dataset_mode"] == "root_siouxfalls_canonical_edges"
         assert single["metric_name"] == "success_rate"
         assert single["evaluation_contract"] == "upstream_training_core_with_gaussian_monte_carlo_reliability"
         assert single["time_contract"] == "train_plus_eval_cpu_only"
@@ -260,7 +261,7 @@ def test_missing_network_file_fails_loud() -> None:
         run_path = _write_light_single_run(
             tmp_path,
             "missing_network",
-            network_path="GE_DDRL/Maps/SiouxFalls/not_exists.xlsx",
+            network_path="data/datasets/siouxfalls/not_exists.csv",
         )
         with pytest.raises(FileNotFoundError, match="network file not found"):
             run_single(run_path)
@@ -293,22 +294,48 @@ def test_run_single_is_cwd_independent() -> None:
         os.chdir(original_cwd)
         shutil.rmtree(tmp_path, ignore_errors=True)
     assert result["policy_backend"] == "training_core"
-    assert result["network_path"].endswith("GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx")
+    assert result["network_path"].endswith("data/datasets/siouxfalls/edges.csv")
+
+
+def test_root_canonical_network_loader_is_cwd_independent() -> None:
+    network = load_network_data(
+        network_path="data/datasets/siouxfalls/edges.csv",
+        dataset_mode="root_siouxfalls_canonical_edges",
+        rsp_parameter=1.0,
+    )
+    assert network.network_path.endswith("data/datasets/siouxfalls/edges.csv")
+    assert network.node_count == 24
+    assert network.edge_count == 76
+    assert network.edges[0].edge_id == 1
+    assert network.edges[0].origin == 1
+    assert network.edges[0].destination == 2
+    assert network.edges[0].mean_cost == 6.0
+    assert network.edges[0].std_cost > 0.0
 
 
 def test_network_std_surrogate_is_independent_of_rsp_parameter() -> None:
     low_rsp = load_network_data(
-        network_path="GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx",
-        dataset_mode="ge_ddrl_upstream_xlsx",
+        network_path="data/datasets/siouxfalls/edges.csv",
+        dataset_mode="root_siouxfalls_canonical_edges",
         rsp_parameter=1.0,
     )
     high_rsp = load_network_data(
-        network_path="GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx",
-        dataset_mode="ge_ddrl_upstream_xlsx",
+        network_path="data/datasets/siouxfalls/edges.csv",
+        dataset_mode="root_siouxfalls_canonical_edges",
         rsp_parameter=3.0,
     )
     assert low_rsp.edge_count == high_rsp.edge_count
     assert low_rsp.edges[0].std_cost == high_rsp.edges[0].std_cost
+
+
+def test_legacy_upstream_xlsx_loader_remains_supported() -> None:
+    network = load_network_data(
+        network_path="GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx",
+        dataset_mode="ge_ddrl_upstream_xlsx",
+        rsp_parameter=1.0,
+    )
+    assert network.edge_count > 0
+    assert network.node_count > 0
 
 
 def test_negative_gaussian_draws_are_resampled_until_positive() -> None:

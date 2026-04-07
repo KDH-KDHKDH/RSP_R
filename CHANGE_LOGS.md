@@ -189,3 +189,7 @@
 - 将 `FMA_R/configs/scenarios/sioux_compare_public.yaml` 的 migrated RFMA `SiouxFalls` reproduction 图入口切换到根级 `data/datasets/siouxfalls/edges.csv`，使 `FMA` track 的公共运行不再依赖项目内 `Networks/SiouxFalls_network.csv` 作为默认拓扑来源。
 - 在 `FMA_R/src/fma_r/eval/io.py` 增加 canonical 边表列适配，并在 `FMA_R/src/fma_r/algo/fma.py` 与 `FMA_R/src/fma_r/app/runner.py` 增加可选 `network_csv_path` 解析，使 migrated RFMA reproduction 能读取根级 canonical 边数据，同时保留 upstream `FMA/Networks` baseline 参考链。
 - 同步更新 `FMA_R` 文档、comparison benchmark 口径与回归测试，将公共 `SiouxFalls` compare 场景的 `dataset_mode` 明确为 `root_siouxfalls_canonical_edges`。
+## 2026-04-07 - GE_DDRL_R 切换 SiouxFalls 根级 canonical 数据
+- 将 `GE_DDRL_R` 默认 `SiouxFalls` smoke/runtime 场景从上游 `GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx` 切换为仓库根 `data/datasets/siouxfalls/edges.csv`，并在 `eval/io.py` 中新增 canonical CSV loader，同时保留 upstream xlsx 作为审计兼容路径。
+- 同步更新 `GE_DDRL_R` 的 README、project status、result audit、result schema、upstream mapping、configs 文档，以及仓库级 `README.md`、`data/README.md`、`docs/R_DATASET_INDEX.md`、`comparison/README.md` 和 `comparison/configs/benchmarks/siouxfalls_shared_v1.yaml`，明确 `GE_DDRL_R` 已加入根级 `siouxfalls` 数据迁移批次。
+- 补充 `GE_DDRL_R/tests/test_phase0_scaffold.py` 和 `comparison/tests/test_runner.py` 回归测试，覆盖 canonical CSV loader、cwd 无关路径解析、deterministic sigma surrogate 以及 comparison `dataset_mode` 更新。

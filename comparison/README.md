@@ -39,6 +39,7 @@ Current public tracks:
 - `GP4_R` rows expose `on_time_arrival_probability`, `dataset_mode`, `distribution_mode`, `evaluation_contract`, and `graph_name`.
 - `configs/ge_ddrl_track.yaml`: `GE_DDRL_R` on shared `siouxfalls_shared_v1`, OD list `siouxfalls_shared_smoke_v1` with fixed OD pairs and the repository-default `rsp_parameter=1.0`.
 - `GE_DDRL_R` rows expose `success_rate`, `rsp_type`, `rsp_parameter`, `policy_backend`, `sample_count`, `decision_step_count`, `evaluation_contract`, and `time_contract`.
+- `GE_DDRL_R` now reads the repository-level canonical Sioux edge table for the public shared benchmark while keeping its deterministic fixed-kappa sigma surrogate contract.
 - `DDP_R` and `GP3_R` also expose repository-level `siouxfalls_shared_v1` adapters for project-local smoke, batch, and matrix runs, even though the current public routing track remains on Chengdu.
 
 Current implementation snapshot:
@@ -46,7 +47,7 @@ Current implementation snapshot:
 - All seven `*_R` projects are now comparison-admitted through `comparison/runner.py`.
 - `SEGAC_R`, `GP4_R`, and `GE_DDRL_R` no longer sit outside formal comparison coverage.
 - Repository-wide total-table artifacts are generated alongside track-specific artifacts.
-- Shared benchmark naming is repository-level, but most project runtimes still adapt that benchmark through transitional project-local or upstream source assets until root `data/` migration completes.
+- Shared benchmark naming is repository-level, and the public `SiouxFalls` consumers `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now run against canonical root data while `DDP_R` and `GP3_R` remain transitional.
 - The current public routing track remains on Chengdu; shared `SiouxFalls` routing adapters exist at the project level but are not yet the main public routing comparison contract.
 
 Track meaning:
