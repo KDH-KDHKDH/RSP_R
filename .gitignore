@@ -45,3 +45,25 @@ comparison/outputs/**
 
 # Nested generated artifact trees
 **/configs/artifacts/**
+
+# Upstream audit repositories are kept outside the default Git baseline
+/CTD/
+/DDP/
+/FMA/
+/GE_DDRL/
+/GP3/
+/GP4/
+/SEGAC/
+
+# Project-local raw data assets stay opt-in; root data/ is the tracked canonical layer
+/CTD_R/data/
+/FMA_R/Networks/
+/GP4_R/data/
+/SEGAC_R/maps/
+/SEGAC_R/origin_maps/
+
+# SEGAC_R legacy root entrypoints and flat configs stay outside the maintained baseline
+/SEGAC_R/algo/
+/SEGAC_R/run.py
+/SEGAC_R/test.py
+/SEGAC_R/config*.yaml
