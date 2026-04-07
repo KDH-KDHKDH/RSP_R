@@ -21,7 +21,7 @@
 - phase1 minimal single-run GP4-style decision loop on simple network
 - phase1.5 upstream-style PLM backbone interface and Sioux public smoke loader
 - fail-loud run config validation for `zeta`, `sampling_count`, and batch `od_pairs`
-- explicit Sioux variance source contract (`segac_csv_var` vs `tntp_surrogate`)
+- explicit Sioux variance source contract (`canonical_edge_var` default, optional `segac_csv_var`, fallback `tntp_surrogate`)
 - batch run output path contract with optional `output.result_path_pattern`
 - repository-level comparison mapping and public `gp4 track` admission
 

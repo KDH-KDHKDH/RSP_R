@@ -173,3 +173,7 @@
 - 将 `data/datasets/siouxfalls/` 从空 scaffold 填实为真实 canonical 数据集，基于 `CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp` 与 `SiouxFalls_trips.tntp` 生成 `edges.csv`、`demand.csv`、扩展后的 `odlists.yaml` 与更新后的 `meta.yaml`。
 - 将 `data/registry/datasets.yaml` 中 `siouxfalls` 的状态提升为 `canonical_ready`，并在根 `README.md`、`data/README.md`、`docs/R_DATASET_INDEX.md`、`comparison/configs/benchmarks/siouxfalls_shared_v1.yaml` 中同步记录“SiouxFalls 已完成 canonical 化、项目 runtime 仍在迁移中”的边界。
 - 在 `test_replication_layout.py` 中新增仓库级回归测试，校验 `SiouxFalls` canonical 数据集的边数、节点数、非零 OD 数量、总需求量和 canonical OD 列表，避免根数据层再次退回空 scaffold。
+## 2026-04-07 - GP4_R 切换到根级 SiouxFalls canonical 数据合同
+- 将 `GP4_R/configs/scenarios/sioux_smoke.yaml` 的 `SiouxFalls` 默认数据入口切换为根级 `data/datasets/siouxfalls/edges.csv`，并将默认 `variance_source` 改为 `canonical_edge_var`，使仓库级 smoke 基线不再依赖未纳入 Git 的本地方差文件。
+- 在 `GP4_R/src/gp4_r/eval/io.py` 增加 root canonical `edges.csv` 解析路径，支持 `canonical_edge_var / segac_csv_var / tntp_surrogate` 三种方差来源，保留 `GP4_R/data/sioux_network.csv` 作为可选审计用 surrogate 输入。
+- 同步更新 `GP4_R` 文档、`comparison/configs/benchmarks/siouxfalls_shared_v1.yaml` 和 `comparison/tests/test_runner.py` 的 `dataset_mode` 与方差口径，并补充 `GP4_R/tests/test_phase0_scaffold.py` 回归测试覆盖根级 canonical loader。

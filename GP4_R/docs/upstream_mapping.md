@@ -28,10 +28,11 @@
   - expected-backbone value from shortest-path Gaussian approximation
   This is an intentional temporary simplification before full posterior-update parity.
 - Sioux variance boundary:
-  - topology + mean: `CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp`
-  - variance input (default): `GP4_R/data/sioux_network.csv` `Var` column (`variance_source = segac_csv_var`)
+  - topology + mean (default): `data/datasets/siouxfalls/edges.csv`
+  - variance input (default): `variance_source = canonical_edge_var` from tracked `cost_var`
+  - optional surrogate: `GP4_R/data/sioux_network.csv` `Var` column (`variance_source = segac_csv_var`)
   - fallback: `variance_source = tntp_surrogate` with `var = 0.1 * mean`
-  - this is a repository-level surrogate boundary, not full upstream covariance evidence.
+  - this keeps the default benchmark runnable from tracked repository assets while preserving the surrogate variance path for audit-only comparisons.
 - PLM contract boundary:
   - `run_plm_surrogate_backbone` is an interface-compatible surrogate for phase1/phase1.5
   - naming keeps this explicit to avoid over-claiming upstream parity.

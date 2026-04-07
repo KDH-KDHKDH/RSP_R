@@ -8,7 +8,8 @@ Current batch now adds an upstream-style PLM backbone interface and a Sioux publ
 Current batch uses an explicit variance source contract:
 
 - `simple`: fixed toy variance (`variance_source = simple_fixed`)
-- `sioux`: default `variance_source = segac_csv_var`, reading `Var` from `GP4_R/data/sioux_network.csv`
+- `sioux`: default `variance_source = canonical_edge_var`, reading tracked `cost_var` from `data/datasets/siouxfalls/edges.csv`
+- `sioux` optional surrogate: `variance_source = segac_csv_var`, reading `Var` from `GP4_R/data/sioux_network.csv`
 - fallback is available as `variance_source = tntp_surrogate` (`var = 0.1 * mean`)
 
 Known gaps:
@@ -26,5 +27,6 @@ Current guarantees:
 - upstream mapping baseline is explicit
 - single-run now emits non-placeholder probability and decision fields on simple network
 - public `single / batch / matrix` smoke paths are runnable
+- default Sioux smoke path now runs from tracked root canonical data without requiring ignored local data assets
 - repository-level comparison mapping is in place for the current `gp4 track`
 - tests protect scaffold, config boundaries, phase1 single-run contract, and Sioux smoke path

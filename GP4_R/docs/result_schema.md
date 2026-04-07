@@ -29,4 +29,6 @@ For `single` results, decision-audit related fields should include:
 - `graph_name`
 - `graph_variance_source`
 
+For `sioux` runs, `variance_source` currently supports `canonical_edge_var`, `segac_csv_var`, and `tntp_surrogate`.
+
 This schema is a phase0 contract and can be extended with explicit version bumps.

@@ -193,9 +193,9 @@ def test_project_result_mappers_normalize_rows() -> None:
             "offline_time_s": 0.25,
             "online_time_s": 0.0,
             "total_time_s": 0.25,
-            "dataset_mode": "ctd_tntp_public",
+            "dataset_mode": "root_siouxfalls_canonical_edges",
             "distribution_mode": "gaussian_mean_var_link_model",
-            "variance_source": "segac_csv_var",
+            "variance_source": "canonical_edge_var",
             "evaluation_contract": "upstream_aligned_proactive_sampling_with_plm_surrogate_backbone",
             "time_contract": "offline_equals_total_phase1_single",
             "graph_name": "sioux",
@@ -210,7 +210,7 @@ def test_project_result_mappers_normalize_rows() -> None:
     assert gp4_rows[0]["graph_name"] == "sioux"
     assert gp4_rows[0]["selected_edge_id"] == 12
     assert gp4_rows[0]["time_budget"] == 35.0
-    assert gp4_rows[0]["variance_source"] == "segac_csv_var"
+    assert gp4_rows[0]["variance_source"] == "canonical_edge_var"
 
     ge_ddrl_rows = map_project_result(
         track="ge_ddrl",
@@ -631,9 +631,9 @@ def test_run_gp4_track_config_writes_summary(monkeypatch) -> None:
             "offline_time_s": 0.2,
             "online_time_s": 0.0,
             "total_time_s": 0.2,
-            "dataset_mode": "ctd_tntp_public",
+            "dataset_mode": "root_siouxfalls_canonical_edges",
             "distribution_mode": "gaussian_mean_var_link_model",
-            "variance_source": "segac_csv_var",
+            "variance_source": "canonical_edge_var",
             "evaluation_contract": "upstream_aligned_proactive_sampling_with_plm_surrogate_backbone",
             "time_contract": "offline_equals_total_phase1_single",
             "graph_name": "sioux",

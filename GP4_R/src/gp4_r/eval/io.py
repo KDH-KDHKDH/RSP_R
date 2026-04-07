@@ -65,6 +65,59 @@ def _parse_tntp_net_file(path: Path, *, variance_source: str) -> List[Edge]:
     return edges
 
 
+def _parse_canonical_edges_csv(path: Path, *, variance_source: str) -> List[Edge]:
+    if not path.is_file():
+        raise ValueError(f"missing network file: {path}")
+    variance_from_csv: Dict[Tuple[int, int], float] = {}
+    if variance_source == "segac_csv_var":
+        variance_from_csv = _load_variance_from_csv(
+            _repo_path("GP4_R/data/sioux_network.csv"),
+        )
+    edges: List[Edge] = []
+    seen_edge_ids: set[int] = set()
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None:
+            raise ValueError(f"canonical edges csv missing header: {path}")
+        required = {"edge_id", "from", "to", "cost_mean", "cost_var"}
+        if not required.issubset(set(reader.fieldnames)):
+            raise ValueError(
+                f"canonical edges csv missing required columns {sorted(required)}: {path}"
+            )
+        for row in reader:
+            edge_id_raw = int(str(row["edge_id"]))
+            if edge_id_raw in seen_edge_ids:
+                raise ValueError(f"duplicate edge_id found in canonical edges csv: {edge_id_raw}")
+            seen_edge_ids.add(edge_id_raw)
+            src = int(str(row["from"]))
+            dst = int(str(row["to"]))
+            mean = max(float(str(row["cost_mean"])), 1e-6)
+            if variance_source == "canonical_edge_var":
+                var = max(float(str(row["cost_var"])), 1e-6)
+            elif variance_source == "segac_csv_var":
+                if (src, dst) not in variance_from_csv:
+                    raise ValueError(
+                        f"variance missing in GP4_R/data/sioux_network.csv for edge ({src}, {dst})"
+                    )
+                var = max(float(variance_from_csv[(src, dst)]), 1e-6)
+            elif variance_source == "tntp_surrogate":
+                var = max(0.1 * mean, 1e-6)
+            else:
+                raise ValueError(f"unsupported variance_source: {variance_source}")
+            edges.append(
+                Edge(
+                    edge_id=edge_id_raw - 1,
+                    src=src,
+                    dst=dst,
+                    mean=mean,
+                    var=var,
+                )
+            )
+    if not edges:
+        raise ValueError(f"no edges parsed from canonical edges csv: {path}")
+    return edges
+
+
 def _load_variance_from_csv(path: Path) -> Dict[Tuple[int, int], float]:
     if not path.is_file():
         raise ValueError(f"missing sioux variance csv file: {path}")
@@ -108,13 +161,16 @@ def load_graph(config: Mapping[str, object]) -> RoutingGraph:
         if not net_path_text:
             raise ValueError("sioux scenario missing network_path")
         variance_source = str(config.get("variance_source", "tntp_surrogate")).strip()
-        if variance_source not in {"segac_csv_var", "tntp_surrogate"}:
+        if variance_source not in {"canonical_edge_var", "segac_csv_var", "tntp_surrogate"}:
             raise ValueError(
                 f"unsupported variance_source for sioux: {variance_source}. "
-                "expected one of {segac_csv_var, tntp_surrogate}"
+                "expected one of {canonical_edge_var, segac_csv_var, tntp_surrogate}"
             )
         net_path = _repo_path(net_path_text)
-        edges = _parse_tntp_net_file(net_path, variance_source=variance_source)
+        if net_path.suffix.lower() == ".csv":
+            edges = _parse_canonical_edges_csv(net_path, variance_source=variance_source)
+        else:
+            edges = _parse_tntp_net_file(net_path, variance_source=variance_source)
         graph = RoutingGraph(
             origin=origin,
             destination=destination,

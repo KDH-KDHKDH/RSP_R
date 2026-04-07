@@ -14,7 +14,7 @@ Current boundary:
 - Current rating: `Upstream Alignment In Progress`
 - Public entrypoints: `single / batch / matrix` (upstream-aligned phase1 in progress)
 - Upstream reference pin: `GP4` commit `cf7126dbf439f2eda05ac3808f546936d49676d7`
-- Sioux variance source: `segac_csv_var` by default (read from `GP4_R/data/sioux_network.csv`)
+- Sioux variance source: `canonical_edge_var` by default (read from tracked root `data/datasets/siouxfalls/edges.csv`)
 
 See [docs/project_status.md](/F:/project/RSPPaperReplication/GP4_R/docs/project_status.md) and [docs/upstream_mapping.md](/F:/project/RSPPaperReplication/GP4_R/docs/upstream_mapping.md).
 
@@ -63,9 +63,9 @@ python GP4_R/scripts/run_matrix.py GP4_R/configs/runs/template_matrix_smoke.yaml
 ## Data And Artifact Boundary
 
 - Upstream code snapshot lives in `GP4/` and is read-only audit asset.
-- `CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp` provides Sioux topology and mean travel time.
-- `GP4_R/data/sioux_network.csv` provides `Var` used by `variance_source=segac_csv_var` for smoke-level variance input.
-- Shared benchmark adaptation: `GP4_R` currently adapts repository benchmark `siouxfalls_shared_v1` by combining the canonical Sioux TNTP topology with the project-local variance surrogate CSV.
+- `data/datasets/siouxfalls/edges.csv` provides tracked repository-level Sioux topology, mean travel time, and canonical variance fallback.
+- `GP4_R/data/sioux_network.csv` remains an optional audit-only surrogate when `variance_source=segac_csv_var`.
+- Shared benchmark adaptation: `GP4_R` now adapts repository benchmark `siouxfalls_shared_v1` from the tracked root canonical Sioux edges contract.
 - This `Var` source is a repository-level surrogate and does not claim full upstream covariance parity.
 - Formal outputs go to `artifacts/official/`.
 - Tuning outputs go to `artifacts/tuning/`.

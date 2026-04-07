@@ -28,8 +28,8 @@ project_adapters:
     adaptation: Uses project-local RFMA network CSV assets on the same SiouxFalls map family.
   GP4_R:
     scenario_family: sioux_smoke
-    dataset_mode: ctd_tntp_public
-    adaptation: Still reads TNTP topology and mean values from CTD_R plus `GP4_R/data/sioux_network.csv` for variance surrogate input while root data migration remains in progress.
+    dataset_mode: root_siouxfalls_canonical_edges
+    adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and mean values. Default smoke runs use `variance_source=canonical_edge_var` from the tracked root CSV, while `GP4_R/data/sioux_network.csv` remains an optional surrogate variance input for audit-only comparisons.
   GE_DDRL_R:
     scenario_family: sioux_smoke
     dataset_mode: ge_ddrl_upstream_xlsx

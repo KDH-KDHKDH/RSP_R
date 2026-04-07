@@ -15,6 +15,7 @@ if str(SRC_ROOT) not in sys.path:
 
 from gp4_r.app.config import load_matrix_config, load_run_config
 from gp4_r.app.runner import run_batch, run_matrix, run_single
+from gp4_r.eval.io import load_graph
 from gp4_r.paper_inventory import PAPER_INVENTORY
 
 
@@ -93,8 +94,9 @@ def test_loaders_parse_expected_defaults() -> None:
 
     sioux = load_run_config(PROJECT_ROOT / "configs/runs/sioux_smoke.yaml")
     assert sioux["map_name"] == "sioux"
-    assert "SiouxFalls_net.tntp" in sioux["network_path"]
-    assert sioux["variance_source"] == "segac_csv_var"
+    assert sioux["network_path"] == "data/datasets/siouxfalls/edges.csv"
+    assert sioux["dataset_mode"] == "root_siouxfalls_canonical_edges"
+    assert sioux["variance_source"] == "canonical_edge_var"
 
     sioux_batch = load_run_config(PROJECT_ROOT / "configs/runs/sioux_batch_smoke.yaml")
     assert sioux_batch["mode"] == "batch"
@@ -123,8 +125,8 @@ def test_runner_smoke_paths() -> None:
 
     sioux = run_single(PROJECT_ROOT / "configs/runs/sioux_smoke.yaml")
     assert sioux["graph_name"] == "sioux"
-    assert sioux["variance_source"] == "segac_csv_var"
-    assert sioux["graph_variance_source"] == "segac_csv_var"
+    assert sioux["variance_source"] == "canonical_edge_var"
+    assert sioux["graph_variance_source"] == "canonical_edge_var"
     assert 0.0 <= sioux["on_time_arrival_probability"] <= 1.0
 
     sioux_batch = run_batch(PROJECT_ROOT / "configs/runs/sioux_batch_smoke.yaml")
@@ -248,6 +250,20 @@ def test_sioux_duplicate_variance_rows_fail_loud() -> None:
             _load_variance_from_csv(fake_csv)
     finally:
         shutil.rmtree(tmp_path, ignore_errors=True)
+
+
+def test_sioux_root_canonical_loader_uses_tracked_edges() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/sioux_smoke.yaml")
+    graph = load_graph(config)
+
+    assert graph.graph_name == "sioux"
+    assert graph.variance_source == "canonical_edge_var"
+    assert len(graph.edges) == 76
+    assert graph.edges[0].edge_id == 0
+    assert graph.edges[0].src == 1
+    assert graph.edges[0].dst == 2
+    assert graph.edges[0].mean == pytest.approx(6.0)
+    assert graph.edges[0].var == pytest.approx(1e-6)
 
 
 def test_invalid_zeta_fails_loud() -> None:
