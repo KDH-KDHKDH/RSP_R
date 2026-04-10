@@ -1,0 +1,10 @@
+scenario_name: sioux_shared_benchmark
+benchmark:
+  name: siouxfalls_shared_v1
+  family: siouxfalls_shared
+  metric_name: on_time_rate
+map_name: SiouxFalls
+network_csv_path: data/datasets/siouxfalls/edges.csv
+od_mode: multi
+train_ods_ref: shared_eval
+eval_ods_ref: shared_eval

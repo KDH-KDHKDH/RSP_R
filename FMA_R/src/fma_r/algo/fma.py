@@ -17,12 +17,6 @@ MAP_NAMES = {
     "Winnipeg": 3,
     "Chicago_Sketch": 4,
 }
-
-
-def _network_csv_path(project_root: Path, map_name: str) -> Path:
-    return project_root / "Networks" / map_name / "{}_network.csv".format(map_name)
-
-
 def _variance_path(project_root: Path, map_name: str) -> Optional[Path]:
     candidate = project_root / "Networks" / map_name / "variance.npy"
     return candidate if candidate.exists() else None
@@ -51,13 +45,13 @@ def build_rfma_graph(
     project_root: Path,
     map_name: str,
     kappa: float,
+    network_csv_path: Path,
     variance=None,
     rng=None,
-    network_csv_path: Optional[Path] = None,
 ):
     variance_path = _variance_path(project_root, map_name)
     return build_network(
-        csv_path=network_csv_path or _network_csv_path(project_root, map_name),
+        csv_path=network_csv_path,
         kappa=kappa,
         variance_path=variance_path,
         variance=variance,
@@ -113,18 +107,18 @@ def run_rfma_reproduction(
     budget: float,
     kappa: float,
     K: int,
+    network_csv_path: Path,
     variance=None,
     rng=None,
     logger=None,
-    network_csv_path: Optional[Path] = None,
 ):
     graph = build_rfma_graph(
         project_root,
         map_name,
         kappa,
+        network_csv_path=network_csv_path,
         variance=variance,
         rng=rng,
-        network_csv_path=network_csv_path,
     )
     policy, metrics, time_s, node_path = run_policy_iteration_paper_like(
         graph,
@@ -151,10 +145,10 @@ def run_fma(
     kappa: float,
     tf: float,
     K: int,
+    network_csv_path: Path,
     baseline_module=None,
     rng=None,
     logger=None,
-    network_csv_path: Optional[Path] = None,
 ):
     baseline = run_baseline_fma(
         project_root=project_root,

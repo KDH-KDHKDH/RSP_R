@@ -1,100 +1,52 @@
 # FMA_R
 
-`FMA_R` is the templated replication workspace for the paper *Navigation with Time Limits in Transportation Networks: A Fourth Moment Approach*.
+`FMA_R` is the maintained workspace for the paper *Navigation with Time Limits in Transportation Networks: A Fourth Moment Approach*. The formal path now keeps only shared-dataset `SiouxFalls` entrypoints plus the standardized benchmark report contract.
 
-Current status:
+## Core Idea
 
-- completed the three-layer YAML stack `scenario < preset < run`
-- completed formal entrypoints `scripts/run_single.py`, `scripts/run_batch.py`, and `scripts/run_matrix.py`
-- migrated the `RFMA` main path into `src/fma_r/algo|eval|app`
-- archived the old compare-wrapper prototype under [`legacy/`](/F:/project/RSPPaperReplication/FMA_R/legacy)
-- included the project in repository-level comparison as the dedicated `FMA` probability track
+`FMA_R` compares the upstream reference `FMA` behavior with the maintained RFMA reproduction. The maintained surface does not pretend this is a training algorithm. It keeps the paper's reference/reproduction split, but simplifies formal configs, output structure, and shared-dataset loading.
 
-For the consolidated index, read [`../docs/R_PROJECTS_INDEX.md`](/F:/project/RSPPaperReplication/docs/R_PROJECTS_INDEX.md). For the dataset guide, read [`docs/data_inventory.md`](/F:/project/RSPPaperReplication/FMA_R/docs/data_inventory.md).
+## Dataset
 
-## Directory
+- Formal runs require [`data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv).
+- Shared ODs come from [`data/datasets/siouxfalls/odlists.yaml`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/odlists.yaml).
+- Project-local `simple` configs and project-local network fallback have been removed from the maintained path.
+- The upstream reference module is still loaded from [`FMA/`](/F:/project/RSPPaperReplication/FMA), while the maintained reproduction graph is built from the shared root dataset.
+- The maintained batch sample is aligned to the canonical non-zero-variance SiouxFalls contract, but the RFMA reproduction still keeps its upstream variance sidecar in the current baseline instead of claiming a fully direct canonical variance path.
 
-```text
-FMA_R/
-  Networks/
-  legacy/
-  outputs/
-  artifacts/
-  configs/
-  docs/
-  scripts/
-  src/fma_r/
-  tests/
-```
+## Data Flow
 
-## Environment
-
-```bash
-conda activate wangdao
-python -V
-pip install -r FMA_R/requirements.txt
-```
-
-Current public runs prefer the installed `networkx` package. When the environment does not provide it, `FMA_R` falls back to the repository's minimal compatibility shim so the current benchmark stays runnable.
+1. [`scripts/run_single.py`](/F:/project/RSPPaperReplication/FMA_R/scripts/run_single.py), [`scripts/run_batch.py`](/F:/project/RSPPaperReplication/FMA_R/scripts/run_batch.py), and [`scripts/run_matrix.py`](/F:/project/RSPPaperReplication/FMA_R/scripts/run_matrix.py) load layered YAML from `configs/runs/`.
+2. [`src/fma_r/app/config.py`](/F:/project/RSPPaperReplication/FMA_R/src/fma_r/app/config.py) resolves shared OD references and artifact paths.
+3. [`src/fma_r/app/runner.py`](/F:/project/RSPPaperReplication/FMA_R/src/fma_r/app/runner.py) runs the baseline/reference split, standardizes timing fields, and writes the project benchmark report.
+4. [`src/fma_r/algo/fma.py`](/F:/project/RSPPaperReplication/FMA_R/src/fma_r/algo/fma.py) builds the maintained reproduction graph from the shared dataset.
 
 ## Formal Entrypoints
 
 ```bash
-python FMA_R/scripts/run_single.py FMA_R/configs/runs/simple_smoke.yaml
-python FMA_R/scripts/run_batch.py FMA_R/configs/runs/sioux_compare_public_batch.yaml
-python FMA_R/scripts/run_matrix.py FMA_R/configs/runs/sioux_compare_public_matrix.yaml
+conda run -n wangdao python FMA_R/scripts/run_single.py FMA_R/configs/runs/sioux_shared_smoke.yaml
+conda run -n wangdao python FMA_R/scripts/run_batch.py FMA_R/configs/runs/sioux_shared_benchmark_batch.yaml
+conda run -n wangdao python FMA_R/scripts/run_matrix.py FMA_R/configs/runs/sioux_shared_benchmark_matrix.yaml
 ```
 
-Current formal entrypoints:
+The formal shared comparison entry is `sioux_shared_benchmark_batch`, which evaluates the shared `shared_eval` OD set and writes one project-side batch benchmark report.
+This batch path does not add a training stage; it runs the maintained reference-plus-reproduction audit flow over the shared OD set and summarizes the public benchmark row.
 
-- read layered YAML configs
-- call the current RFMA main path in `src/fma_r/algo/fma.py`
-- write structured JSON results to `artifacts/official/`
-- write structured CSV outputs for `batch`
-- write file logs to `artifacts/logs/`
+## Outputs
 
-## Data and Legacy
+- Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
+- Each formal run writes `result.json`, `benchmark_report.json`, and `logs/`.
+- Tuning outputs go to `artifacts/tuning/`.
+- On the shared repository comparison surface, `FMA_R` is treated as one of the four maintained sample projects together with `CTD_R`, `SEGAC_R`, and `GP4_R`.
+- The shared public benchmark metric is `on_time_rate`, with shared public timing fields `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
+- Native RFMA metrics remain in `native_metrics`, including `prob_true`, `g_delay_bound`, and `on_time_lower`.
+- `train_time_s` and `online_time_s` stay empty on this public surface.
+- `decision_time_s` is the reproduction solve time.
+- `offline_time_s` and `total_time_s` both keep the full reference-plus-reproduction audit path.
 
-- Formal reproduction data defaults to [`Networks/`](/F:/project/RSPPaperReplication/FMA_R/Networks), but the public `SiouxFalls` compare scenario now points its migrated RFMA path to root [`../data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv).
-- Shared benchmark adaptation: `FMA_R` now adapts repository benchmark `siouxfalls_shared_v1` with root canonical Sioux edges for the migrated RFMA reproduction path while keeping the upstream `FMA/Networks` baseline reference chain for audit.
-- Baseline reference code comes from [`../FMA`](/F:/project/RSPPaperReplication/FMA)
-- `outputs/` keeps historical text reports only
-- [`legacy/`](/F:/project/RSPPaperReplication/FMA_R/legacy) keeps only the pre-template compare-wrapper prototype
-
-## Comparison
-
-`FMA_R` enters repository-level comparison as the dedicated `FMA` track instead of joining the `routing track`:
-
-- the public comparison primary metric is `prob_true`
-- `offline_time_s` means RFMA reproduction solve time
-- `total_time_s` means the full audit time of `baseline reference + reproduction solve`
-- baseline config: [`configs/runs/sioux_compare_public.yaml`](/F:/project/RSPPaperReplication/FMA_R/configs/runs/sioux_compare_public.yaml)
-- repository-level entrypoint: [`../comparison/configs/fma_track.yaml`](/F:/project/RSPPaperReplication/comparison/configs/fma_track.yaml)
-
-## Tests
+## Validation
 
 ```bash
-pytest -q FMA_R/tests/test_phase0_scaffold.py
-pytest -q FMA_R/tests/test_phase1_single_run.py
-pytest -q FMA_R/tests/test_batch_run.py
-pytest -q FMA_R/tests/test_matrix_run.py
-pytest -q FMA_R/tests/test_phase2_migrated_modules.py
-pytest -q test_replication_layout.py
+conda run -n wangdao python -m pytest -q FMA_R/tests/test_phase1_single_run.py FMA_R/tests/test_batch_run.py FMA_R/tests/test_matrix_run.py
+conda run -n wangdao python -m pytest -q test_replication_layout.py
 ```
-
-## Docs
-
-- `docs/project_status.md`
-- `docs/review_standard.md`
-- `docs/result_schema.md`
-- `docs/result_audit.md`
-- `docs/comparison_plan.md`
-- `docs/comparison_review_standard.md`
-- `docs/data_inventory.md`
-
-## Structured Logging
-
-- Formal entrypoint `scripts/run_single.py` writes logs through `src/fma_r/app/runlog.py`
-- Log format follows `DDP_R`: `[YYYY-MM-DD HH:MM:SS] event key=value ...`
-- Formal logs record `run_start`, `baseline_*`, `reproduction_*`, `result_written`, and `run_done`
-- `log_path` in the result JSON points to the log file for that run

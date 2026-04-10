@@ -3,18 +3,17 @@ PAPER_INVENTORY = {
     "baseline_repo": "FMA",
     "replication_repo": "FMA_R",
     "current_rating": "Partial Reproduction",
-    "legacy_files": [
-        "legacy/main.py",
-        "legacy/calculator.py",
-        "legacy/estimator.py",
-        "legacy/GPI.py",
-    ],
     "migrated_modules": [
         "src/fma_r/eval/io.py",
         "src/fma_r/eval/network.py",
         "src/fma_r/eval/metrics.py",
         "src/fma_r/algo/policy.py",
         "src/fma_r/algo/fma.py",
+    ],
+    "maintained_runs": [
+        "configs/runs/sioux_shared_smoke.yaml",
+        "configs/runs/sioux_shared_benchmark_batch.yaml",
+        "configs/runs/sioux_shared_benchmark_matrix.yaml",
     ],
     "baseline_modules": [
         "fma.py",

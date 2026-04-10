@@ -1,9 +1,0 @@
-run_name: sioux_compare_public
-mode: single
-scenario: sioux_compare_public.yaml
-preset: fma_compare_public.yaml
-seed: 808
-output:
-  result_path: FMA_R/artifacts/official/sioux_compare_public.json
-  log_dir: FMA_R/artifacts/logs
-  log_name_pattern: "{run_name}_{mode}_{ts}.log"

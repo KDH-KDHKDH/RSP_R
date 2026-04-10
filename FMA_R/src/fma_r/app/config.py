@@ -7,6 +7,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 REPO_ROOT = PROJECT_ROOT.parent
 CONFIG_ROOT = PROJECT_ROOT / "configs"
+SHARED_SIOUX_ODLISTS_PATH = REPO_ROOT / "data" / "datasets" / "siouxfalls" / "odlists.yaml"
 
 
 def _read_yaml(path: Path) -> dict:
@@ -72,6 +73,49 @@ def _normalize_od_pairs(raw_pairs: object, *, config_path: Path) -> list[list[in
     return normalized_pairs
 
 
+def _materialize_shared_od_contract(merged: dict) -> dict:
+    train_ods_ref = merged.get("train_ods_ref")
+    eval_ods_ref = merged.get("eval_ods_ref")
+    od_mode = merged.get("od_mode")
+    if train_ods_ref is None and eval_ods_ref is None and od_mode is None:
+        return dict(merged)
+    if not isinstance(train_ods_ref, str) or not train_ods_ref:
+        raise ValueError("shared SiouxFalls config requires non-empty train_ods_ref")
+    if not isinstance(eval_ods_ref, str) or not eval_ods_ref:
+        raise ValueError("shared SiouxFalls config requires non-empty eval_ods_ref")
+    normalized_od_mode = str(od_mode or "").strip().lower()
+    if normalized_od_mode not in {"single", "multi"}:
+        raise ValueError("shared SiouxFalls config requires od_mode=single|multi")
+
+    odlists_payload = _read_yaml(SHARED_SIOUX_ODLISTS_PATH)
+    od_lists = odlists_payload.get("od_lists")
+    if not isinstance(od_lists, dict):
+        raise ValueError(f"shared SiouxFalls odlists missing `od_lists`: {SHARED_SIOUX_ODLISTS_PATH}")
+    if train_ods_ref not in od_lists:
+        raise KeyError(f"unknown train_ods_ref '{train_ods_ref}' in {SHARED_SIOUX_ODLISTS_PATH}")
+    if eval_ods_ref not in od_lists:
+        raise KeyError(f"unknown eval_ods_ref '{eval_ods_ref}' in {SHARED_SIOUX_ODLISTS_PATH}")
+
+    train_ods = _normalize_od_pairs(od_lists[train_ods_ref], config_path=SHARED_SIOUX_ODLISTS_PATH)
+    eval_ods = _normalize_od_pairs(od_lists[eval_ods_ref], config_path=SHARED_SIOUX_ODLISTS_PATH)
+    if normalized_od_mode == "single":
+        train_ods = train_ods[:1]
+        eval_ods = eval_ods[:1]
+
+    updated = dict(merged)
+    updated["od_mode"] = normalized_od_mode
+    updated["train_ods_ref"] = train_ods_ref
+    updated["eval_ods_ref"] = eval_ods_ref
+    updated["train_ods"] = train_ods
+    updated["eval_ods"] = eval_ods
+    if ("origin" not in updated or "destination" not in updated) and train_ods:
+        updated["origin"] = int(train_ods[0][0])
+        updated["destination"] = int(train_ods[0][1])
+    if "od_pairs" not in updated and str(updated.get("mode", "single")) == "batch":
+        updated["od_pairs"] = [list(pair) for pair in eval_ods]
+    return updated
+
+
 def _resolve_output_mapping(output: dict, *, run_name: str, mode: str) -> dict:
     resolved_output = dict(output)
     resolved_output.setdefault("result_path", f"artifacts/official/{run_name}.json")
@@ -103,6 +147,8 @@ def _validate_run_config(merged: dict, *, config_path: Path) -> dict:
         normalized_pairs = _normalize_od_pairs(merged.get("od_pairs"), config_path=config_path)
         if normalized_pairs:
             merged["od_pairs"] = normalized_pairs
+        elif isinstance(merged.get("eval_ods"), list) and merged["eval_ods"]:
+            merged["od_pairs"] = _normalize_od_pairs(merged.get("eval_ods"), config_path=config_path)
         elif "origin" in merged and "destination" in merged:
             merged["od_pairs"] = [[int(merged["origin"]), int(merged["destination"])]]
         else:
@@ -145,6 +191,7 @@ def load_run_config(config_path: Union[str, Path]) -> dict:
 
     merged = _deep_merge(scenario_config, preset_config)
     merged = _deep_merge(merged, run_config)
+    merged = _materialize_shared_od_contract(merged)
 
     merged["config_path"] = config_path.as_posix()
     merged["scenario_path"] = scenario_path.resolve().as_posix()
@@ -154,6 +201,7 @@ def load_run_config(config_path: Union[str, Path]) -> dict:
 
 def merge_run_config_with_overrides(config: Mapping[str, object], overrides: Mapping[str, object]) -> dict:
     merged = _deep_merge(dict(config), dict(overrides))
+    merged = _materialize_shared_od_contract(merged)
     config_path = Path(str(merged.get("config_path", PROJECT_ROOT / "configs" / "runs" / "in_memory.yaml")))
     return _validate_run_config(merged, config_path=config_path)
 

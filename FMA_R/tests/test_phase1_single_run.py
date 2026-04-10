@@ -23,7 +23,7 @@ class FakeBaselineMap:
         self.updated_od = None
 
     def generate_real_map(self, map_id, map_dir, nu):
-        assert map_id == 0
+        assert map_id == 1
         assert map_dir.endswith("/FMA/Networks/")
         assert nu == 0.3
 
@@ -33,12 +33,12 @@ class FakeBaselineMap:
 
 class FakeBaselineSolver:
     def __init__(self, map_obj, budget, K):
-        assert map_obj.updated_od == [1, 6]
+        assert map_obj.updated_od == [1, 24]
         assert budget == 10.5
         assert K == 20
 
     def policy_iteration(self):
-        return 0.61, 0.47, 0.12, [0, 2, 3, 5], [1, 2, 3]
+        return 0.61, 0.47, 0.12, [0, 1, 2, 23], [1, 2, 3]
 
 
 class FakeBaselineModule:
@@ -54,14 +54,15 @@ class FixedChoiceRng:
         return 0
 
 
-def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budget, kappa, K, variance, rng=None):
+def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budget, kappa, K, network_csv_path, variance, rng=None):
     assert Path(project_root) == PROJECT_ROOT
-    assert map_name == "Simple"
+    assert map_name == "SiouxFalls"
     assert origin == 1
-    assert destination == 6
+    assert destination == 24
     assert budget == 10.5
     assert kappa == 0.3
     assert K == 20
+    assert Path(network_csv_path) == (PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv")
     assert np.array_equal(variance, np.array([1.0, 2.0, 3.0]))
     assert rng is not None
     return {
@@ -72,28 +73,32 @@ def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budg
             "on_time_lower": 0.56,
         },
         "time_s": 0.08,
-        "node_path": [1, 3, 4, 6],
+        "node_path": [1, 2, 3, 24],
     }
 
 
 def test_load_run_config_merges_layers() -> None:
-    config = load_run_config("FMA_R/configs/runs/simple_smoke.yaml")
-    assert config["run_name"] == "simple_smoke"
-    assert config["scenario_name"] == "simple_smoke"
-    assert config["map_name"] == "Simple"
+    config = load_run_config("FMA_R/configs/runs/sioux_shared_smoke.yaml")
+    assert config["run_name"] == "sioux_shared_smoke"
+    assert config["scenario_name"] == "sioux_shared_smoke"
+    assert config["map_name"] == "SiouxFalls"
     assert config["origin"] == 1
-    assert config["destination"] == 6
+    assert config["destination"] == 24
     assert config["kappa"] == 0.3
     assert config["tf"] == 1.05
     assert config["K"] == 20
     assert config["seed"] == 808
-    assert config["output"]["result_path"].endswith("FMA_R/artifacts/official/simple_smoke.json")
-
+    assert config["train_ods_ref"] == "shared_eval"
+    assert config["eval_ods_ref"] == "shared_eval"
+    assert config["network_csv_path"] == "data/datasets/siouxfalls/edges.csv"
+    assert config["output"]["result_path"].endswith(
+        "FMA_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_smoke/result.json"
+    )
 
 def test_run_single_writes_result_and_log(monkeypatch) -> None:
     monkeypatch.setattr("fma_r.app.runner.run_rfma_reproduction", fake_run_rfma_reproduction)
     result = run_single(
-        "FMA_R/configs/runs/simple_smoke.yaml",
+        "FMA_R/configs/runs/sioux_shared_smoke.yaml",
         baseline_module=FakeBaselineModule(),
         rng=FixedChoiceRng(),
     )
@@ -104,20 +109,47 @@ def test_run_single_writes_result_and_log(monkeypatch) -> None:
     assert result["algorithm"] == "FMA_COMPARE"
     assert result["metric_name"] == "prob_true"
     assert result["metric_value"] == pytest.approx(0.63)
-    assert result["dataset_mode"] == "fma_network_csv"
+    assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
     assert result["evaluation_contract"] == "baseline_reference_plus_reproduction_recompute"
     assert result["time_contract"] == "offline_is_reproduction_total_includes_reference"
+    assert result["timing"]["setup_time_s"] is None
+    assert result["timing"]["train_time_s"] is None
+    assert result["timing"]["decision_time_s"] >= 0.0
+    assert result["timing"]["online_time_s"] is None
+    assert result["timing"]["offline_time_s"] == pytest.approx(result["timing"]["total_time_s"])
     assert result["baseline"]["prob_true"] == 0.61
     assert result["reproduction"]["metrics"]["prob_true"] == 0.63
     assert result["diff"]["prob_true_diff"] == pytest.approx(0.02)
+    assert result["benchmark_name"] == "siouxfalls_shared_v1"
+    assert Path(result["benchmark_report_path"]).is_file()
     assert result["timing"]["reference_time_s"] >= 0.0
     assert result["timing"]["reproduction_time_s"] >= 0.0
     assert result_path.is_file()
     assert log_path.is_file()
 
+    benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
+    assert benchmark_report["project"] == "FMA_R"
+    assert benchmark_report["report_kind"] == "single"
+    assert benchmark_report["is_aggregate"] is False
+    assert benchmark_report["metric_name"] == "on_time_rate"
+    assert benchmark_report["benchmark_rows"][0]["metric_name"] == "on_time_rate"
+    assert benchmark_report["benchmark_rows"][0]["metric_value"] == pytest.approx(0.63)
+    assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
+    assert benchmark_report["benchmark_rows"][0]["train_time_s"] is None
+    assert benchmark_report["benchmark_rows"][0]["decision_time_s"] >= 0.0
+    assert benchmark_report["benchmark_rows"][0]["online_time_s"] is None
+    assert benchmark_report["benchmark_rows"][0]["offline_time_s"] == pytest.approx(
+        benchmark_report["benchmark_rows"][0]["total_time_s"]
+    )
+    assert benchmark_report["benchmark_rows"][0]["total_time_s"] >= benchmark_report["benchmark_rows"][0]["decision_time_s"]
+    assert benchmark_report["benchmark_rows"][0]["dataset_mode"] == "root_siouxfalls_canonical_edges"
+    assert benchmark_report["benchmark_rows"][0]["evaluation_contract"] == "baseline_reference_plus_reproduction_recompute"
+    assert benchmark_report["benchmark_rows"][0]["time_contract"] == "offline_is_reproduction_total_includes_reference"
+
     saved = json.loads(result_path.read_text(encoding="utf-8"))
-    assert saved["run_name"] == "simple_smoke"
-    assert saved["baseline"]["node_path"] == [1, 3, 4, 6]
+    assert saved["run_name"] == "sioux_shared_smoke"
+    assert saved["train_ods_ref"] == "shared_eval"
+    assert saved["baseline"]["node_path"] == [1, 2, 3, 24]
     assert saved["reproduction"]["metrics"]["g_delay_bound"] == 0.44
 
     log_text = log_path.read_text(encoding="utf-8")

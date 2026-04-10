@@ -15,6 +15,136 @@ from fma_r.app.config import PROJECT_ROOT, load_matrix_config, load_run_config, 
 from fma_r.app.runlog import create_run_logger
 
 
+def _benchmark_report_path(result_path: Path) -> Path:
+    return result_path.parent / "benchmark_report.json"
+
+
+def _optional_float(value: object) -> float | None:
+    if value is None:
+        return None
+    return float(value)
+
+
+def _standardize_timing(timing: Mapping[str, object]) -> dict[str, float | None]:
+    reference_time_s = float(timing.get("reference_time_s", 0.0) or 0.0)
+    reproduction_time_s = float(timing.get("reproduction_time_s", 0.0) or 0.0)
+    decision_time_s = _optional_float(timing.get("decision_time_s"))
+    if decision_time_s is None:
+        decision_time_s = reproduction_time_s
+    total_time_s = float(timing.get("total_time_s", reference_time_s + reproduction_time_s) or 0.0)
+    offline_time_s = _optional_float(timing.get("offline_time_s"))
+    if offline_time_s is None:
+        offline_time_s = total_time_s
+    return {
+        "setup_time_s": _optional_float(timing.get("setup_time_s")),
+        "reference_time_s": reference_time_s,
+        "reproduction_time_s": reproduction_time_s,
+        "train_time_s": _optional_float(timing.get("train_time_s")),
+        "decision_time_s": decision_time_s,
+        "offline_time_s": offline_time_s,
+        "online_time_s": _optional_float(timing.get("online_time_s")),
+        "total_time_s": total_time_s,
+    }
+
+
+def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[str, object] | None) -> list[dict[str, object]]:
+    if not isinstance(benchmark, Mapping) or not benchmark.get("name"):
+        return []
+    timing = _standardize_timing(dict(result.get("timing") or {}))
+    is_batch = str(result.get("mode")) == "batch"
+    summary = dict(result.get("summary") or {})
+    metric_value = result.get("metric_value")
+    if metric_value is None and summary.get("mean_metric_value") is not None:
+        metric_value = summary.get("mean_metric_value")
+    return [
+        {
+            "schema_version": "benchmark_row.v1",
+            "track": str(benchmark["name"]),
+            "benchmark_name": str(benchmark["name"]),
+            "benchmark_family": benchmark.get("family"),
+            "environment_name": "wangdao",
+            "track_group": "benchmark",
+            "paper_role": "project_report",
+            "maturity_level": "project_side",
+            "algorithm": str(result.get("algorithm", "FMA_COMPARE")),
+            "project": "FMA_R",
+            "variant": "RFMA",
+            "run_name": result.get("run_name"),
+            "scenario": result.get("scenario"),
+            "origin": None if is_batch else result.get("origin"),
+            "destination": None if is_batch else result.get("destination"),
+            "seed": result.get("seed"),
+            "requested_device": "cpu",
+            "resolved_device": "cpu",
+            "setup_time_s": timing.get("setup_time_s"),
+            "offline_time_s": timing.get("offline_time_s"),
+            "online_time_s": timing.get("online_time_s"),
+            "train_time_s": timing.get("train_time_s"),
+            "decision_time_s": timing.get("decision_time_s"),
+            "total_time_s": timing.get("total_time_s"),
+            "status": str(result.get("status", "completed")),
+            "metric_name": str(benchmark.get("metric_name", "metric")),
+            "metric_value": float(metric_value if metric_value is not None else 0.0),
+            "metric_std": summary.get("std_metric_value"),
+            "record_count": result.get("record_count"),
+            "od_pair_count": summary.get("od_pair_count", result.get("record_count")),
+            "episodes_to_within_1pct": None,
+            "best_metric": None,
+            "episodes_ran": None,
+            "budget_alpha": result.get("tf"),
+            "config_path": result.get("config_path"),
+            "dataset_mode": result.get("dataset_mode"),
+            "evaluation_contract": result.get("evaluation_contract"),
+            "time_contract": result.get("time_contract"),
+        }
+    ]
+
+
+def _attach_benchmark_report(
+    result: dict[str, object],
+    *,
+    benchmark: Mapping[str, object] | None,
+    result_path: Path,
+    log_path: str,
+) -> None:
+    if not isinstance(benchmark, Mapping) or not benchmark.get("name"):
+        return
+    benchmark_rows = _build_benchmark_rows(result, benchmark=benchmark)
+    report_path = _benchmark_report_path(result_path)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "project_benchmark.v1",
+                "report_kind": str(result.get("mode", "single")),
+                "is_aggregate": bool(result.get("mode") in {"batch", "matrix"}),
+                "project": "FMA_R",
+                "benchmark_name": benchmark.get("name"),
+                "benchmark_family": benchmark.get("family"),
+                "metric_name": benchmark.get("metric_name", "metric"),
+                "run_name": result.get("run_name"),
+                "scenario": result.get("scenario"),
+                "result_path": result_path.as_posix(),
+                "log_path": log_path,
+                "benchmark_rows": benchmark_rows,
+                "native_metrics": {
+                    "baseline": result.get("baseline"),
+                    "reproduction": result.get("reproduction"),
+                    "diff": result.get("diff"),
+                },
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    result["benchmark_name"] = benchmark.get("name")
+    result["benchmark_family"] = benchmark.get("family")
+    result["benchmark_metric_name"] = benchmark.get("metric_name", "metric")
+    result["benchmark_rows"] = benchmark_rows
+    result["benchmark_report_path"] = report_path.as_posix()
+
+
 def execute_single_config(
     config: Mapping[str, object],
     *,
@@ -59,8 +189,15 @@ def execute_single_config(
             rng=rng,
             logger=logger,
         )
+        result["timing"] = _standardize_timing(dict(result.get("timing") or {}))
         result["result_path"] = result_path.as_posix()
         result["log_path"] = logger.log_path.as_posix()
+        _attach_benchmark_report(
+            result,
+            benchmark=resolved_config.get("benchmark") if isinstance(resolved_config.get("benchmark"), Mapping) else None,
+            result_path=result_path,
+            log_path=logger.log_path.as_posix(),
+        )
         with result_path.open("w", encoding="utf-8") as result_fp:
             json.dump(result, result_fp, ensure_ascii=False, indent=2)
         logger.log("result_written", result_path=result_path, log_path=logger.log_path)
@@ -99,6 +236,7 @@ def run_batch(
     result_path = Path(str(output["result_path"]))
     csv_path = Path(str(output["csv_path"] or result_path.with_suffix(".csv")))
     log_dir = Path(str(output["log_dir"]))
+    network_csv_path = _resolve_network_csv_path(resolved_config)
     result_path.parent.mkdir(parents=True, exist_ok=True)
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -165,6 +303,9 @@ def run_batch(
                 "destination": destination,
                 "seed": effective_seed,
                 "map_name": single_result["map_name"],
+                "od_mode": single_result.get("od_mode"),
+                "train_ods_ref": single_result.get("train_ods_ref"),
+                "eval_ods_ref": single_result.get("eval_ods_ref"),
                 "kappa": single_result["kappa"],
                 "tf": single_result["tf"],
                 "K": single_result["K"],
@@ -173,7 +314,11 @@ def run_batch(
                 "baseline_metric_value": single_result["baseline"]["prob_true"],
                 "reference_time_s": single_result["timing"]["reference_time_s"],
                 "reproduction_time_s": single_result["timing"]["reproduction_time_s"],
+                "setup_time_s": single_result["timing"]["setup_time_s"],
                 "offline_time_s": single_result["timing"]["offline_time_s"],
+                "online_time_s": single_result["timing"]["online_time_s"],
+                "train_time_s": single_result["timing"]["train_time_s"],
+                "decision_time_s": single_result["timing"]["decision_time_s"],
                 "total_time_s": single_result["timing"]["total_time_s"],
                 "status": single_result["status"],
                 "dataset_mode": single_result["dataset_mode"],
@@ -211,16 +356,25 @@ def run_batch(
             "K": int(resolved_config["K"]),
             "seed": int(resolved_config["seed"]),
             "seed_stride": int(resolved_config["seed_stride"]),
+            "od_mode": resolved_config.get("od_mode"),
+            "train_ods_ref": resolved_config.get("train_ods_ref"),
+            "eval_ods_ref": resolved_config.get("eval_ods_ref"),
             "config_path": resolved_config["config_path"],
             "scenario_path": resolved_config["scenario_path"],
             "preset_path": resolved_config["preset_path"],
-            **_comparison_contract_payload(resolved_config),
+            **_comparison_contract_payload(resolved_config, network_csv_path=network_csv_path),
+            "variance_mode": _infer_variance_mode(str(resolved_config["map_name"])),
             "record_count": len(records),
+            "metric_name": summary["metric_name"],
+            "metric_value": summary["mean_metric_value"],
+            "metric_std": summary["std_metric_value"],
             "timing": {
-                "setup_time_s": 0.0,
+                "setup_time_s": None,
                 "reference_time_s": summary["total_reference_time_s"],
                 "reproduction_time_s": summary["total_reproduction_time_s"],
-                "offline_time_s": summary["total_reproduction_time_s"],
+                "train_time_s": None,
+                "decision_time_s": summary["total_reproduction_time_s"],
+                "offline_time_s": summary["total_time_s"],
                 "online_time_s": None,
                 "total_time_s": summary["total_time_s"],
             },
@@ -230,6 +384,13 @@ def run_batch(
             "csv_path": csv_path.as_posix(),
             "log_path": logger.log_path.as_posix(),
         }
+        result["timing"] = _standardize_timing(dict(result.get("timing") or {}))
+        _attach_benchmark_report(
+            result,
+            benchmark=resolved_config.get("benchmark") if isinstance(resolved_config.get("benchmark"), Mapping) else None,
+            result_path=result_path,
+            log_path=logger.log_path.as_posix(),
+        )
         _write_json(result_path, result)
         _write_csv(csv_path, records)
         logger.log("result_written", result_path=result_path, csv_path=csv_path, log_path=logger.log_path)
@@ -280,6 +441,9 @@ def run_matrix(config: Union[str, Path, Mapping[str, object]]) -> dict[str, obje
                 "run_name": batch_result["run_name"],
                 "scenario": batch_result["scenario"],
                 "map_name": batch_result["map_name"],
+                "od_mode": batch_result.get("od_mode"),
+                "train_ods_ref": batch_result.get("train_ods_ref"),
+                "eval_ods_ref": batch_result.get("eval_ods_ref"),
                 "kappa": batch_result["kappa"],
                 "tf": batch_result["tf"],
                 "K": batch_result["K"],
@@ -314,6 +478,51 @@ def run_matrix(config: Union[str, Path, Mapping[str, object]]) -> dict[str, obje
             "result_path": result_path.as_posix(),
             "log_path": logger.log_path.as_posix(),
         }
+        benchmark_rows: list[dict[str, object]] = []
+        benchmark_name = None
+        benchmark_family = None
+        benchmark_metric_name = None
+        for row in rows:
+            batch_result_path = row.get("batch_result_path")
+            if not isinstance(batch_result_path, str):
+                continue
+            report_path = _benchmark_report_path(Path(batch_result_path))
+            if not report_path.is_file():
+                continue
+            report_payload = json.loads(report_path.read_text(encoding="utf-8"))
+            benchmark_name = report_payload.get("benchmark_name", benchmark_name)
+            benchmark_family = report_payload.get("benchmark_family", benchmark_family)
+            benchmark_metric_name = report_payload.get("metric_name", benchmark_metric_name)
+            benchmark_rows.extend(list(report_payload.get("benchmark_rows") or []))
+        if benchmark_name is not None:
+            result["benchmark_name"] = benchmark_name
+            result["benchmark_family"] = benchmark_family
+            result["benchmark_metric_name"] = benchmark_metric_name
+            result["benchmark_rows"] = benchmark_rows
+            report_path = _benchmark_report_path(result_path)
+            report_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "project_benchmark.v1",
+                        "report_kind": "matrix",
+                        "is_aggregate": True,
+                        "project": "FMA_R",
+                        "benchmark_name": benchmark_name,
+                        "benchmark_family": benchmark_family,
+                        "metric_name": benchmark_metric_name,
+                        "run_name": resolved_config["matrix_name"],
+                        "scenario": resolved_config["matrix_name"],
+                        "result_path": result_path.as_posix(),
+                        "log_path": logger.log_path.as_posix(),
+                        "benchmark_rows": benchmark_rows,
+                        "native_metrics": {"rows": rows},
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            result["benchmark_report_path"] = report_path.as_posix()
         _write_json(result_path, result)
         logger.log("result_written", result_path=result_path, log_path=logger.log_path)
         logger.log(
@@ -404,6 +613,9 @@ def _run_single_case(
         "map_name": config["map_name"],
         "origin": int(config["origin"]),
         "destination": int(config["destination"]),
+        "od_mode": config.get("od_mode"),
+        "train_ods_ref": config.get("train_ods_ref"),
+        "eval_ods_ref": config.get("eval_ods_ref"),
         "kappa": float(config["kappa"]),
         "tf": float(config["tf"]),
         "K": int(config["K"]),
@@ -417,10 +629,12 @@ def _run_single_case(
         "metric_value": float(reproduction["metrics"]["on_time_true"]),
         "status": "completed",
         "timing": {
-            "setup_time_s": 0.0,
+            "setup_time_s": None,
             "reference_time_s": baseline_time_s,
             "reproduction_time_s": reproduction_time_s,
-            "offline_time_s": reproduction_time_s,
+            "train_time_s": None,
+            "decision_time_s": reproduction_time_s,
+            "offline_time_s": baseline_time_s + reproduction_time_s,
             "online_time_s": None,
             "total_time_s": baseline_time_s + reproduction_time_s,
         },
@@ -451,10 +665,10 @@ def _run_single_case(
 def _comparison_contract_payload(
     config: Mapping[str, object],
     *,
-    network_csv_path: Path | None = None,
+    network_csv_path: Path,
 ) -> dict[str, object]:
-    dataset_mode = "fma_network_csv"
-    if network_csv_path is not None and network_csv_path == (PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
+    dataset_mode = "root_shared_dataset_edges"
+    if network_csv_path == (PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
         dataset_mode = "root_siouxfalls_canonical_edges"
     return {
         "dataset_mode": dataset_mode,
@@ -463,17 +677,21 @@ def _comparison_contract_payload(
     }
 
 
-def _resolve_network_csv_path(config: Mapping[str, object]) -> Path | None:
+def _resolve_network_csv_path(config: Mapping[str, object]) -> Path:
     raw_path = config.get("network_csv_path")
     if raw_path in (None, ""):
-        return None
+        raise ValueError("FMA_R formal runs require network_csv_path from repository root data; project-local network fallback has been removed")
     candidate = Path(str(raw_path))
     if candidate.is_absolute():
-        return candidate
-    repo_relative = (PROJECT_ROOT.parent / candidate).resolve()
-    if repo_relative.exists():
-        return repo_relative
-    return (PROJECT_ROOT / candidate).resolve()
+        resolved = candidate.resolve()
+    else:
+        resolved = (PROJECT_ROOT.parent / candidate).resolve()
+    if not resolved.exists():
+        raise FileNotFoundError(f"network csv not found: {resolved}")
+    datasets_root = (PROJECT_ROOT.parent / "data" / "datasets").resolve()
+    if datasets_root not in resolved.parents:
+        raise ValueError(f"FMA_R formal runs only accept repository root datasets under {datasets_root}: {resolved}")
+    return resolved
 
 
 def _infer_variance_mode(map_name: str) -> str:
@@ -502,15 +720,22 @@ def _write_csv(output_path: Path, records: list[dict[str, object]]) -> None:
         "destination",
         "seed",
         "map_name",
+        "od_mode",
+        "train_ods_ref",
+        "eval_ods_ref",
         "kappa",
         "tf",
         "K",
         "metric_name",
         "metric_value",
         "baseline_metric_value",
+        "setup_time_s",
         "reference_time_s",
         "reproduction_time_s",
         "offline_time_s",
+        "online_time_s",
+        "train_time_s",
+        "decision_time_s",
         "total_time_s",
         "status",
         "dataset_mode",

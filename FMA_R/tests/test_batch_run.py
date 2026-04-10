@@ -22,7 +22,7 @@ class FakeBaselineMap:
         self.updated_od = None
 
     def generate_real_map(self, map_id, map_dir, nu):
-        assert map_id == 0
+        assert map_id == 1
         assert map_dir.endswith("/FMA/Networks/")
         assert nu == 0.3
 
@@ -46,12 +46,13 @@ class FakeBaselineModule:
     FMA = FakeBaselineSolver
 
 
-def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budget, kappa, K, variance, rng=None):
+def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budget, kappa, K, network_csv_path, variance, rng=None):
     assert Path(project_root) == PROJECT_ROOT
-    assert map_name == "Simple"
+    assert map_name == "SiouxFalls"
     assert budget == 10.5
     assert kappa == 0.3
     assert K == 20
+    assert Path(network_csv_path) == (PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv")
     assert np.array_equal(variance, np.array([1.0, 2.0, 3.0]))
     return {
         "policy": {origin: destination},
@@ -68,7 +69,7 @@ def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budg
 def test_run_batch_writes_result_and_csv(monkeypatch) -> None:
     monkeypatch.setattr("fma_r.app.runner.run_rfma_reproduction", fake_run_rfma_reproduction)
     result = run_batch(
-        "FMA_R/configs/runs/simple_batch_smoke.yaml",
+        "FMA_R/configs/runs/sioux_shared_benchmark_batch.yaml",
         baseline_module=FakeBaselineModule(),
     )
     result_path = Path(result["result_path"])
@@ -77,18 +78,41 @@ def test_run_batch_writes_result_and_csv(monkeypatch) -> None:
 
     assert result["schema_version"] == "fma_r.v1"
     assert result["mode"] == "batch"
-    assert result["dataset_mode"] == "fma_network_csv"
-    assert result["record_count"] == 1
+    assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
+    assert result["record_count"] == 2
     assert result["summary"]["metric_name"] == "prob_true"
-    assert result["summary"]["mean_metric_value"] == pytest.approx(0.66)
+    assert result["summary"]["mean_metric_value"] == pytest.approx((0.84 + 0.73) / 2)
+    assert result["timing"]["setup_time_s"] is None
+    assert result["timing"]["train_time_s"] is None
+    assert result["timing"]["decision_time_s"] >= 0.0
+    assert result["timing"]["online_time_s"] is None
+    assert result["timing"]["offline_time_s"] == pytest.approx(result["timing"]["total_time_s"])
+    assert Path(result["benchmark_report_path"]).is_file()
     assert result_path.is_file()
     assert csv_path.is_file()
     assert log_path.is_file()
 
     saved = json.loads(result_path.read_text(encoding="utf-8"))
     assert saved["records"][0]["origin"] == 1
-    assert saved["records"][0]["destination"] == 6
-    assert saved["records"][0]["metric_value"] == pytest.approx(0.66)
+    assert saved["records"][0]["destination"] == 24
+    assert saved["records"][0]["metric_value"] == pytest.approx(0.84)
+    assert saved["records"][1]["destination"] == 13
+    assert saved["records"][0]["train_time_s"] is None
+    assert saved["records"][0]["online_time_s"] is None
+
+    benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
+    assert benchmark_report["project"] == "FMA_R"
+    assert benchmark_report["report_kind"] == "batch"
+    assert benchmark_report["is_aggregate"] is True
+    assert benchmark_report["metric_name"] == "on_time_rate"
+    assert benchmark_report["benchmark_rows"][0]["metric_name"] == "on_time_rate"
+    assert benchmark_report["benchmark_rows"][0]["dataset_mode"] == "root_siouxfalls_canonical_edges"
+    assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
+    assert benchmark_report["benchmark_rows"][0]["train_time_s"] is None
+    assert benchmark_report["benchmark_rows"][0]["online_time_s"] is None
+    assert benchmark_report["benchmark_rows"][0]["offline_time_s"] == pytest.approx(
+        benchmark_report["benchmark_rows"][0]["total_time_s"]
+    )
 
     csv_text = csv_path.read_text(encoding="utf-8")
     assert "metric_name" in csv_text
