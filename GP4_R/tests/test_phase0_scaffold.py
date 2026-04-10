@@ -189,6 +189,10 @@ def test_matrix_run_wraps_formal_batch_only() -> None:
         assert result["rows"][0]["mode"] == "batch"
         assert result["rows"][0]["benchmark_report_path"].endswith("benchmark_report.json")
         assert result_path.is_file()
+        assert Path(result["benchmark_report_path"]).is_file()
+        benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
+        assert benchmark_report["report_kind"] == "matrix"
+        assert benchmark_report["is_aggregate"] is True
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 

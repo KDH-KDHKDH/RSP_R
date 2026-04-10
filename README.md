@@ -91,17 +91,17 @@ Current comparison behavior:
 - `comparison` is now a read-only aggregator over project-side `benchmark_report.json`.
 - The default shared comparison surface currently treats `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the five maintained sample projects.
 - The default shared comparison surface now reads five explicit shared batch benchmark reports across those five projects, aligned to the same `shared_eval` OD set where applicable.
-- The latest generated shared batch comparison snapshot is recorded in `comparison/outputs/`, with one batch row per main sample project, but it should be treated as a pre-audit baseline until the five projects are rerun under the new primary-metric contract.
+- The latest generated shared batch comparison snapshot was regenerated on `2026-04-10` from fresh project-side reports and is now the maintained audited baseline in `comparison/outputs/`.
 - Shared comparison timing now keeps one public field set across those five projects: `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`, with non-applicable phases left empty.
 - Shared comparison rows now also keep a unified metric label `comparison_metric_name = project_primary_metric` while preserving `task_family`, `primary_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics`.
 
 Current shared batch snapshot:
 
-- `CTD_R`: per-OD shared-eval aggregation benchmark; public primary metric is now `empirical_mean_std_objective`
-- `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is now `empirical_sota_at_T`
-- `FMA_R`: non-learning multi-OD batch summary benchmark; public primary metric is now `sota_lower_bound`, with `empirical_sota_at_T` kept as the empirical companion field
-- `GP4_R`: Gaussian GP4 online-rollout batch benchmark; public primary metric is now `empirical_sota_at_T`
-- `GE_DDRL_R`: training-core shared-eval aggregate benchmark; `task_family = Universal` and the public anchor metric is `empirical_sota_at_T`
+- `CTD_R`: per-OD shared-eval aggregation benchmark; public primary metric is `empirical_mean_std_objective = 0.7431640625`
+- `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is `empirical_sota_at_T = 0.273333340883255`
+- `FMA_R`: non-learning multi-OD batch summary benchmark; public primary metric is `sota_lower_bound = 0.9219237669255471`, with `empirical_sota_at_T = 0.9950524795913955` kept as the empirical companion field
+- `GP4_R`: Gaussian GP4 online-rollout batch benchmark; public primary metric is `empirical_sota_at_T = 0.71875`
+- `GE_DDRL_R`: training-core shared-eval aggregate benchmark; `task_family = Universal` and the public anchor metric is `empirical_sota_at_T = 0.7734375`
 
 Interpret those rows with care:
 

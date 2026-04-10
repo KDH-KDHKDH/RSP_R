@@ -63,11 +63,13 @@ def test_load_run_config_reads_shared_benchmark_batch_run() -> None:
 
 
 def test_load_matrix_config_reads_run_list() -> None:
-    config = load_matrix_config("SEGAC_R/configs/runs/template_matrix_smoke.yaml")
+    config = load_matrix_config("SEGAC_R/configs/runs/sioux_shared_benchmark_matrix.yaml")
     assert config["execution_mode"] == "matrix"
-    assert config["matrix_name"] == "template_matrix_smoke"
-    assert len(config["run_paths"]) == 2
-    assert config["output"]["result_path"].endswith("SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/template_matrix_smoke/result.json")
+    assert config["matrix_name"] == "sioux_shared_benchmark_matrix"
+    assert len(config["run_paths"]) == 1
+    assert config["output"]["result_path"].endswith(
+        "SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_matrix/result.json"
+    )
 
 
 def test_run_single_writes_structured_result() -> None:

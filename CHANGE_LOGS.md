@@ -411,3 +411,9 @@
 - 更新根 `PLAN.md`，将当前近程计划切换为“串行重跑 `CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 的 `single / batch / matrix`，再以新结果重建并审计 `comparison`”。
 - 更新根 `README.md`、`docs/IMPLEMENTATION_BASELINE.md` 与 `comparison/outputs/README.md`，明确仓库级比较面已经使用 `task_family`、`primary_metric_name`、`primary_metric_value` 与统一 timing 字段，且当前 checked-in comparison 产物应视为待重跑审计前的快照。
 - 修正 `FMA_R/README.md` 与 `GP4_R/README.md` 对 shared sample 项目数量和 comparison 角色的描述，避免继续保留“四个样板项目”这一过期说法。
+## 2026-04-10 - 完成五个样板项目全量重跑并更新 comparison 基线
+- 串行重跑 `CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 的正式 `single / batch / matrix` 路径，并用新的项目侧正式报告重建 `comparison/outputs/` 基线文件。
+- 为 `CTD_R` 新增正式 `sioux_shared_benchmark_matrix.json` 配置，并让 `CTD_R` 的 matrix 正式路径补写 `benchmark_report.json`，保持与其他样板项目一致的 formal contract。
+- 为 `SEGAC_R` 新增正式 `sioux_shared_benchmark_matrix.yaml` 配置，将 README 中的 formal matrix 入口从模板 smoke 路径切换到共享 benchmark matrix 路径。
+- 为 `GP4_R` 的 matrix 正式路径补写 `benchmark_report.json`，并补充对应测试，消除 matrix 合同缺口。
+- 更新仓库级 `README.md`、`PLAN.md`、`comparison/README.md` 与 `comparison/outputs/README.md`，将五项目 `SiouxFalls` shared comparison 状态从 pre-audit baseline 改为 `2026-04-10` 的当前审计基线。

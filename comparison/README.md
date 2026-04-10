@@ -36,7 +36,7 @@ Repository-level comparison rows keep these stable fields:
 - Current main sample projects for this path: `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, `GE_DDRL_R`
 - The formal comparison surface reads five explicit shared batch benchmark reports, one from each main sample project over the same `shared_eval` OD set where applicable.
 - The current generated snapshot is stored in [`outputs/comparison_total_table.json`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_total_table.json) and [`outputs/comparison_review.md`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_review.md).
-- Until the five maintained sample projects are rerun after the primary-metric refactor, treat the checked-in generated snapshot as a pre-audit baseline rather than the final reviewed result.
+- The checked-in generated snapshot was rebuilt on `2026-04-10` from fresh project-side reruns and is now the maintained audited baseline for the five-project shared sample surface.
 
 Default read-only entrypoint:
 

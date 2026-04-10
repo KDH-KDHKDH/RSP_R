@@ -179,6 +179,10 @@ def run_matrix(config: str | Path | MatrixRunConfig) -> dict[str, object]:
     try:
         runtime_session.logger.log("run_start", mode="matrix", matrix_name=resolved_config.matrix_name, output_path=resolved_config.output_path)
         rows = []
+        benchmark_name: str | None = None
+        benchmark_family: str | None = None
+        benchmark_metric_name: str | None = None
+        benchmark_rows: list[dict[str, object]] = []
         for run_ref in resolved_config.run_refs:
             batch_summary = run_batch(run_ref)
             rows.append(
@@ -193,8 +197,17 @@ def run_matrix(config: str | Path | MatrixRunConfig) -> dict[str, object]:
                     "sweep_axis": batch_summary.get("sweep_axis"),
                     "output_path": batch_summary["output_path"],
                     "log_path": batch_summary["log_path"],
+                    "benchmark_report_path": batch_summary.get("benchmark_report_path"),
                 }
             )
+            benchmark_name = str(batch_summary.get("benchmark_name")) if batch_summary.get("benchmark_name") is not None else benchmark_name
+            benchmark_family = str(batch_summary.get("benchmark_family")) if batch_summary.get("benchmark_family") is not None else benchmark_family
+            benchmark_metric_name = (
+                str(batch_summary.get("benchmark_metric_name"))
+                if batch_summary.get("benchmark_metric_name") is not None
+                else benchmark_metric_name
+            )
+            benchmark_rows.extend(list(batch_summary.get("benchmark_rows") or []))
         summary = {
             "schema_version": "ctd_r.v1",
             "algorithm": "CTD",
@@ -203,6 +216,35 @@ def run_matrix(config: str | Path | MatrixRunConfig) -> dict[str, object]:
             "rows": rows,
             "log_path": str(runtime_session.logger.log_path),
         }
+        if benchmark_name is not None:
+            summary["benchmark_name"] = benchmark_name
+            summary["benchmark_family"] = benchmark_family
+            summary["benchmark_metric_name"] = benchmark_metric_name
+            summary["benchmark_rows"] = benchmark_rows
+            report_path = _benchmark_report_path(resolved_config.output_path)
+            report_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "project_benchmark.v1",
+                        "report_kind": "matrix",
+                        "is_aggregate": True,
+                        "project": "CTD_R",
+                        "benchmark_name": benchmark_name,
+                        "benchmark_family": benchmark_family,
+                        "metric_name": benchmark_metric_name,
+                        "run_name": resolved_config.matrix_name,
+                        "scenario": resolved_config.matrix_name,
+                        "result_path": str(resolved_config.output_path),
+                        "log_path": str(runtime_session.logger.log_path),
+                        "benchmark_rows": benchmark_rows,
+                        "native_metrics": {"rows": rows},
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            summary["benchmark_report_path"] = str(report_path)
         write_json_summary(summary, resolved_config.output_path)
         runtime_session.logger.log("run_done", mode="matrix", matrix_name=resolved_config.matrix_name, row_count=len(rows))
         return summary

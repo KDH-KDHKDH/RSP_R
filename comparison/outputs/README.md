@@ -21,7 +21,7 @@ Current maintained default meaning:
 - Those rows are generated from project-side batch benchmark reports over the shared `shared_eval` OD set.
 - Those rows now keep `task_family`, `primary_metric_name`, `primary_metric_value`, and unified timing fields directly in the generated public surface.
 - Only the latest generated `siouxfalls_shared_v1` artifact set should be retained in this directory for the maintained shared sample surface.
-- Until the five projects are rerun after the primary-metric refactor, treat the checked-in files here as generated snapshots pending the next full audit.
+- The checked-in files here were regenerated on `2026-04-10` from fresh five-project reruns and now serve as the maintained audited baseline for the current shared sample surface.
 
 Rules:
 

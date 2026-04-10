@@ -463,6 +463,26 @@ def run_matrix(config: Union[str, Path, Mapping[str, object]]) -> dict[str, Any]
     }
     if child_benchmark_rows:
         matrix_result["benchmark_rows"] = child_benchmark_rows
+        report_path = _benchmark_report_path(result_path)
+        _write_json(
+            report_path,
+            {
+                "schema_version": "project_benchmark.v1",
+                "report_kind": "matrix",
+                "is_aggregate": True,
+                "project": "GP4_R",
+                "benchmark_name": matrix_result["benchmark_rows"][0].get("benchmark_name"),
+                "benchmark_family": matrix_result["benchmark_rows"][0].get("benchmark_family"),
+                "metric_name": "empirical_sota_at_T",
+                "run_name": matrix_result["run_name"],
+                "scenario": matrix_result["scenario"],
+                "result_path": result_path.as_posix(),
+                "log_path": logger.log_path.as_posix(),
+                "benchmark_rows": child_benchmark_rows,
+                "native_metrics": matrix_result["native_metrics"],
+            },
+        )
+        matrix_result["benchmark_report_path"] = report_path.as_posix()
     _write_json(result_path, matrix_result)
     logger.log("run_done", result_path=result_path.as_posix(), row_count=len(rows))
     return matrix_result

@@ -28,7 +28,7 @@
 conda run -n wangdao python CTD_R/scripts/run_single.py CTD_R/configs/runs/sioux_smoke.json
 conda run -n wangdao python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_shared_benchmark_batch.json
 conda run -n wangdao python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_zeta_scan_smoke.json
-conda run -n wangdao python CTD_R/scripts/run_matrix.py CTD_R/configs/runs/template_matrix_smoke.json
+conda run -n wangdao python CTD_R/scripts/run_matrix.py CTD_R/configs/runs/sioux_shared_benchmark_matrix.json
 ```
 
 The formal shared comparison entry is `sioux_shared_benchmark_batch`, which aggregates the shared `shared_eval` OD set into one project-side batch benchmark report.

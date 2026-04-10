@@ -27,7 +27,7 @@
 conda run -n wangdao python SEGAC_R/scripts/run_single.py SEGAC_R/configs/runs/sioux_single_smoke.yaml
 conda run -n wangdao python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml
 conda run -n wangdao python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/sioux_batch_smoke.yaml
-conda run -n wangdao python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/runs/template_matrix_smoke.yaml
+conda run -n wangdao python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/runs/sioux_shared_benchmark_matrix.yaml
 ```
 
 The formal shared comparison entry is `sioux_shared_benchmark_batch`, which trains and evaluates on the shared `shared_eval` OD set and writes one batch benchmark report for repository-level comparison.
