@@ -131,5 +131,22 @@ def test_run_batch_executes_short_shared_od_benchmark() -> None:
     assert summary["benchmark_rows"][0]["task_family"] == "Mean-Std"
     assert summary["benchmark_rows"][0]["primary_metric_name"] == "empirical_mean_std_objective"
     assert summary["benchmark_rows"][0]["edge_variance_source"] == "canonical_cost_std"
+    assert summary["evaluation_contract"] == "shared_eval_equal_weight_mean_of_single_od_empirical_mean_plus_zeta_std"
+    assert summary["primary_evaluation_contract"] == "shared_eval_equal_weight_mean_of_single_od_empirical_mean_plus_zeta_std"
+    assert (
+        summary["supplementary_success_eval_contract"]
+        == "shared_eval_equal_weight_mean_of_single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha"
+    )
+    benchmark_row = summary["benchmark_rows"][0]
+    assert benchmark_row["zeta"] == 1.0
+    assert benchmark_row["primary_metric_value"] > 1.0
+    assert 0.0 <= benchmark_row["empirical_sota_at_T"] <= 1.0
+    child_metric_values = [float(record["metric_value"]) for record in summary["records"] if record["metric_value"] is not None]
+    assert abs(benchmark_row["primary_metric_value"] - (sum(child_metric_values) / len(child_metric_values))) < 1e-9
+    recomputed_from_published_fields = benchmark_row["empirical_mean"] + benchmark_row["zeta"] * benchmark_row["empirical_std"]
+    assert abs(benchmark_row["aggregate_recomputed_mean_std_objective"] - recomputed_from_published_fields) < 1e-9
+    assert benchmark_row["empirical_mean_std_objective"] == benchmark_row["primary_metric_value"]
+    assert benchmark_row["primary_evaluation_contract"] == summary["primary_evaluation_contract"]
+    assert benchmark_row["supplementary_success_eval_contract"] == summary["supplementary_success_eval_contract"]
     assert Path(summary["benchmark_report_path"]).is_file()
     shutil.rmtree(tmp_dir)

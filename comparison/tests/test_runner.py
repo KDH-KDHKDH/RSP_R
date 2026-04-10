@@ -116,6 +116,14 @@ def test_run_track_config_reads_project_reports_only() -> None:
             metric_value=8.71,
             metric_name="empirical_mean_std_objective",
             task_family="Mean-Std",
+            extra_row_fields={
+                "empirical_mean": 8.0,
+                "empirical_std": 0.71,
+                "empirical_sota_at_T": 0.63,
+                "zeta": 1.0,
+                "primary_evaluation_contract": "single_od_empirical_mean_plus_zeta_std_from_post_train_policy_rollouts",
+                "supplementary_success_eval_contract": "single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha",
+            },
         )
         _write_report(
             report_root / "SEGAC_R" / "run_b" / "benchmark_report.json",
@@ -196,6 +204,13 @@ def test_run_track_config_reads_project_reports_only() -> None:
         assert ctd_row["metric_direction"] == "lower_is_better"
         assert ctd_row["metric_semantics"] == "empirical_mean_plus_risk_std_objective"
         assert ctd_row["primary_metric_name"] == "empirical_mean_std_objective"
+        assert ctd_row["primary_metric_value"] == 8.71
+        assert ctd_row["empirical_sota_at_T"] == 0.63
+        assert ctd_row["primary_evaluation_contract"] == "single_od_empirical_mean_plus_zeta_std_from_post_train_policy_rollouts"
+        assert (
+            ctd_row["supplementary_success_eval_contract"]
+            == "single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha"
+        )
         assert all("report_path" in row for row in payload["rows"])
         assert Path(payload["json_path"]).is_file()
         assert Path(payload["csv_path"]).is_file()

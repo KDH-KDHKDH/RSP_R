@@ -10,6 +10,9 @@ from ctd_r.app.runlog import annotate_runtime_summary, close_runtime_session, cr
 from ctd_r.eval.graph import build_graph, enumerate_path_metrics, estimate_path_success_rate, shortest_path_by_edge_cost
 from ctd_r.eval.io import generate_sigma_values, load_canonical_sigma_values, load_tntp_network, load_tntp_trips
 
+SINGLE_PRIMARY_EVALUATION_CONTRACT = "single_od_empirical_mean_plus_zeta_std_from_post_train_policy_rollouts"
+SINGLE_SUPPLEMENTARY_SUCCESS_EVAL_CONTRACT = "single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha"
+
 
 def _lognormal_params(mean_value: float, std_value: float) -> dict[str, float]:
     variance = std_value * std_value
@@ -72,6 +75,31 @@ def _benchmark_report_path(output_path: Path) -> Path:
     return output_path.parent / "benchmark_report.json"
 
 
+def _empirical_mean_std_objective(*, empirical_mean: object, empirical_std: object, zeta: object) -> float | None:
+    if empirical_mean is None or empirical_std is None or zeta is None:
+        return None
+    return float(empirical_mean) + float(zeta) * float(empirical_std)
+
+
+def _resolve_formal_mean_std_objective(
+    *,
+    empirical_mean: object,
+    empirical_std: object,
+    zeta: object,
+    fallback_objective: object,
+) -> tuple[float | None, str | None]:
+    empirical_objective = _empirical_mean_std_objective(
+        empirical_mean=empirical_mean,
+        empirical_std=empirical_std,
+        zeta=zeta,
+    )
+    if empirical_objective is not None:
+        return empirical_objective, "empirical_policy_rollout_mean_plus_zeta_std"
+    if fallback_objective is None:
+        return None, None
+    return float(fallback_objective), "exact_policy_path_objective_fallback"
+
+
 def _apply_standard_timing(summary: dict[str, object]) -> None:
     timing = dict(summary.get("timing") or {})
     training_time_s = float(timing.get("training_time_s", 0.0) or 0.0)
@@ -102,9 +130,13 @@ def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig
         comparison_eval = dict(algorithm_summary.get("comparison_eval") or {})
         empirical_mean = comparison_eval.get("policy_path_sample_mean_cost")
         empirical_std = comparison_eval.get("policy_path_sample_std_cost")
-        metric_value = algorithm_summary.get("final_policy_objective")
-        if metric_value is None and empirical_mean is not None and empirical_std is not None:
-            metric_value = float(empirical_mean) + float(summary.get("zeta", 0.0) or 0.0) * float(empirical_std)
+        zeta = summary.get("zeta")
+        metric_value, metric_source = _resolve_formal_mean_std_objective(
+            empirical_mean=empirical_mean,
+            empirical_std=empirical_std,
+            zeta=zeta,
+            fallback_objective=algorithm_summary.get("final_policy_objective"),
+        )
         convergence = dict(algorithm_summary.get("convergence") or {})
         rows.append(
             {
@@ -123,6 +155,7 @@ def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig
                 "scenario": summary.get("scenario"),
                 "origin": summary.get("origin"),
                 "destination": summary.get("destination"),
+                "zeta": None if zeta is None else float(zeta),
                 "seed": summary.get("seed"),
                 "requested_device": "cpu",
                 "resolved_device": "cpu",
@@ -157,7 +190,10 @@ def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig
                 "budget_alpha": comparison_eval.get("budget_alpha"),
                 "config_path": str(config.output_path),
                 "dataset_mode": summary.get("dataset_mode"),
+                "mean_std_objective_source": metric_source,
                 "evaluation_contract": summary.get("evaluation_contract"),
+                "primary_evaluation_contract": summary.get("primary_evaluation_contract"),
+                "supplementary_success_eval_contract": summary.get("supplementary_success_eval_contract"),
                 "time_contract": summary.get("time_contract"),
             }
         )
@@ -183,6 +219,9 @@ def _write_benchmark_report(summary: dict[str, object], *, config: SingleRunConf
         "log_path": summary.get("log_path"),
         "task_family": "Mean-Std",
         "primary_metric_name": config.benchmark.metric_name,
+        "evaluation_contract": summary.get("evaluation_contract"),
+        "primary_evaluation_contract": summary.get("primary_evaluation_contract"),
+        "supplementary_success_eval_contract": summary.get("supplementary_success_eval_contract"),
         "benchmark_rows": benchmark_rows,
         "native_metrics": {
             "algorithms": summary.get("algorithms"),
@@ -333,7 +372,9 @@ def _run_sioux(
             "train_ods_ref": config.train_ods_ref,
             "eval_ods_ref": config.eval_ods_ref,
             "dataset_mode": dataset_mode,
-            "evaluation_contract": "training_core_plus_post_train_success_eval",
+            "evaluation_contract": SINGLE_PRIMARY_EVALUATION_CONTRACT,
+            "primary_evaluation_contract": SINGLE_PRIMARY_EVALUATION_CONTRACT,
+            "supplementary_success_eval_contract": SINGLE_SUPPLEMENTARY_SUCCESS_EVAL_CONTRACT,
             "time_contract": "reference_prep_plus_offline_train_plus_online_eval",
             "edge_variance_source": edge_variance_source,
             "nu": config.nu,
@@ -363,7 +404,9 @@ def _run_sioux(
     summary["train_ods_ref"] = config.train_ods_ref
     summary["eval_ods_ref"] = config.eval_ods_ref
     summary["dataset_mode"] = dataset_mode
-    summary["evaluation_contract"] = "training_core_plus_post_train_success_eval"
+    summary["evaluation_contract"] = SINGLE_PRIMARY_EVALUATION_CONTRACT
+    summary["primary_evaluation_contract"] = SINGLE_PRIMARY_EVALUATION_CONTRACT
+    summary["supplementary_success_eval_contract"] = SINGLE_SUPPLEMENTARY_SUCCESS_EVAL_CONTRACT
     summary["time_contract"] = "reference_prep_plus_offline_train_plus_online_eval"
     summary["let_path"] = {
         "edge_ids": list(let_path.edge_ids),

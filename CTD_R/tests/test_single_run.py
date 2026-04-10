@@ -100,7 +100,12 @@ def test_run_single_executes_short_sioux_override() -> None:
     assert summary["eval_ods_ref"] == "shared_eval"
     assert summary["seed"] == 0
     assert summary["dataset_mode"] == "root_siouxfalls_canonical_tables"
-    assert summary["evaluation_contract"] == "training_core_plus_post_train_success_eval"
+    assert summary["evaluation_contract"] == "single_od_empirical_mean_plus_zeta_std_from_post_train_policy_rollouts"
+    assert summary["primary_evaluation_contract"] == "single_od_empirical_mean_plus_zeta_std_from_post_train_policy_rollouts"
+    assert (
+        summary["supplementary_success_eval_contract"]
+        == "single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha"
+    )
     assert summary["time_contract"] == "reference_prep_plus_offline_train_plus_online_eval"
     assert summary["data_audit"]["edge_variance_source"] == "canonical_cost_std"
     assert summary["benchmark_name"] == "siouxfalls_shared_v1"
@@ -120,6 +125,18 @@ def test_run_single_executes_short_sioux_override() -> None:
     assert benchmark_report["metric_name"] == "empirical_mean_std_objective"
     assert benchmark_report["benchmark_rows"][0]["task_family"] == "Mean-Std"
     assert benchmark_report["benchmark_rows"][0]["primary_metric_name"] == "empirical_mean_std_objective"
+    assert benchmark_report["benchmark_rows"][0]["zeta"] == summary["zeta"]
     assert benchmark_report["benchmark_rows"][0]["empirical_sota_at_T"] is not None
+    expected_objective = (
+        benchmark_report["benchmark_rows"][0]["empirical_mean"]
+        + benchmark_report["benchmark_rows"][0]["zeta"] * benchmark_report["benchmark_rows"][0]["empirical_std"]
+    )
+    assert abs(benchmark_report["benchmark_rows"][0]["primary_metric_value"] - expected_objective) < 1e-9
+    assert benchmark_report["benchmark_rows"][0]["empirical_mean_std_objective"] == benchmark_report["benchmark_rows"][0]["primary_metric_value"]
+    assert benchmark_report["benchmark_rows"][0]["primary_evaluation_contract"] == summary["primary_evaluation_contract"]
+    assert (
+        benchmark_report["benchmark_rows"][0]["supplementary_success_eval_contract"]
+        == summary["supplementary_success_eval_contract"]
+    )
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] >= 0.0
     shutil.rmtree(tmp_dir)

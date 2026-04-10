@@ -33,6 +33,8 @@ conda run -n wangdao python CTD_R/scripts/run_matrix.py CTD_R/configs/runs/sioux
 
 The formal shared comparison entry is `sioux_shared_benchmark_batch`, which aggregates the shared `shared_eval` OD set into one project-side batch benchmark report.
 This batch path is not a joint multi-OD learner; it reruns the maintained CTD single-run core over each shared OD pair and then writes one aggregate public benchmark row.
+The formal public primary metric on this path is `empirical_mean_std_objective = empirical_mean + zeta * empirical_std` computed per OD from post-train policy rollouts and then averaged equally across the shared OD set.
+`empirical_sota_at_T` remains available as a supplementary cross-project success-rate field, but it is not the `Mean-Std` primary metric on the maintained shared surface.
 
 ## Outputs
 
@@ -40,6 +42,8 @@ This batch path is not a joint multi-OD learner; it reruns the maintained CTD si
 - Each formal run writes `result.json`, `benchmark_report.json`, and `logs/`.
 - Tuning outputs go to `artifacts/tuning/`.
 - Public benchmark rows keep `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
+- Public benchmark rows now split CTD evaluation semantics into `primary_evaluation_contract` and `supplementary_success_eval_contract`, while `evaluation_contract` keeps the primary metric contract for comparison compatibility.
+- Shared batch aggregate rows now also expose `aggregate_recomputed_mean_std_objective` as an audit-only field; it must not replace the formal equal-weight mean over child OD objectives.
 - Native CTD convergence metrics stay in `native_metrics`.
 
 ## Validation

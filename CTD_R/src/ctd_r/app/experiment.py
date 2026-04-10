@@ -6,7 +6,20 @@ from pathlib import Path
 from ctd_r.algo.td_learning import write_json_summary
 from ctd_r.app.config import BatchRunConfig, MatrixRunConfig, load_batch_run_config, load_matrix_run_config
 from ctd_r.app.runlog import CheckpointConfig, EarlyStopConfig, ResumeConfig, close_runtime_session, create_runtime_session
-from ctd_r.app.runner import _benchmark_report_path, execute_single_config, single_config_from_batch
+from ctd_r.app.runner import (
+    SINGLE_PRIMARY_EVALUATION_CONTRACT,
+    SINGLE_SUPPLEMENTARY_SUCCESS_EVAL_CONTRACT,
+    _benchmark_report_path,
+    _empirical_mean_std_objective,
+    execute_single_config,
+    single_config_from_batch,
+)
+
+
+BATCH_PRIMARY_EVALUATION_CONTRACT = "shared_eval_equal_weight_mean_of_single_od_empirical_mean_plus_zeta_std"
+BATCH_SUPPLEMENTARY_SUCCESS_EVAL_CONTRACT = (
+    "shared_eval_equal_weight_mean_of_single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha"
+)
 
 
 def run_batch(config: str | Path | BatchRunConfig) -> dict[str, object]:
@@ -320,7 +333,11 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             algorithm_summary = single_summary["algorithms"][resolved_config.algorithms[0]]
             comparison_eval = dict(algorithm_summary.get("comparison_eval") or {})
             timing = dict(single_summary.get("timing") or {})
-            metric_value = comparison_eval.get("metric_value")
+            child_benchmark_rows = list(single_summary.get("benchmark_rows") or [])
+            if len(child_benchmark_rows) != 1:
+                raise ValueError("shared_od_benchmark batch expects exactly one benchmark row per child single run")
+            child_row = dict(child_benchmark_rows[0])
+            metric_value = child_row.get("primary_metric_value", child_row.get("empirical_mean_std_objective"))
             pair_result = {
                 "pair_index": pair_index,
                 "origin": int(origin),
@@ -328,6 +345,13 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
                 "run_name": pair_run_name,
                 "metric_name": resolved_config.benchmark.metric_name,
                 "metric_value": None if metric_value is None else float(metric_value),
+                "primary_metric_name": child_row.get("primary_metric_name"),
+                "primary_metric_value": None if metric_value is None else float(metric_value),
+                "empirical_mean": child_row.get("empirical_mean"),
+                "empirical_std": child_row.get("empirical_std"),
+                "empirical_sota_at_T": child_row.get("empirical_sota_at_T"),
+                "empirical_mean_std_objective": child_row.get("empirical_mean_std_objective"),
+                "zeta": child_row.get("zeta", resolved_config.zeta),
                 "result_path": str(single_config.output_path),
                 "benchmark_report_path": single_summary.get("benchmark_report_path"),
                 "setup_time_s": timing.get("setup_time_s"),
@@ -338,10 +362,12 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
                 "total_time_s": timing.get("total_time_s"),
                 "data_audit": dict(single_summary.get("data_audit") or {}),
                 "comparison_eval": comparison_eval,
+                "primary_evaluation_contract": child_row.get("primary_evaluation_contract"),
+                "supplementary_success_eval_contract": child_row.get("supplementary_success_eval_contract"),
                 "algorithm_summary": algorithm_summary,
             }
             pair_results.append(pair_result)
-            benchmark_child_rows.extend(list(single_summary.get("benchmark_rows") or []))
+            benchmark_child_rows.extend(child_benchmark_rows)
             setup_time_total += float(timing.get("setup_time_s") or 0.0)
             offline_time_total += float(timing.get("offline_time_s") or 0.0)
             online_time_total += float(timing.get("online_time_s") or 0.0)
@@ -358,17 +384,9 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             )
 
         metric_values = [float(result["metric_value"]) for result in pair_results if result["metric_value"] is not None]
-        empirical_mean_values = [
-            float(row["empirical_mean"]) for row in benchmark_child_rows if isinstance(row, dict) and row.get("empirical_mean") is not None
-        ]
-        empirical_std_values = [
-            float(row["empirical_std"]) for row in benchmark_child_rows if isinstance(row, dict) and row.get("empirical_std") is not None
-        ]
-        empirical_sota_values = [
-            float(row["empirical_sota_at_T"])
-            for row in benchmark_child_rows
-            if isinstance(row, dict) and row.get("empirical_sota_at_T") is not None
-        ]
+        empirical_mean_values = [float(result["empirical_mean"]) for result in pair_results if result.get("empirical_mean") is not None]
+        empirical_std_values = [float(result["empirical_std"]) for result in pair_results if result.get("empirical_std") is not None]
+        empirical_sota_values = [float(result["empirical_sota_at_T"]) for result in pair_results if result.get("empirical_sota_at_T") is not None]
         if not metric_values:
             raise ValueError("shared_od_benchmark batch produced no comparable metric values")
         edge_variance_sources = {
@@ -379,6 +397,13 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
         if len(edge_variance_sources) != 1:
             raise ValueError("shared_od_benchmark batch requires one consistent edge_variance_source across child runs")
         edge_variance_source = edge_variance_sources.pop()
+        empirical_mean_average = _mean(empirical_mean_values) if empirical_mean_values else None
+        empirical_std_average = _mean(empirical_std_values) if empirical_std_values else None
+        aggregate_recomputed_mean_std_objective = _empirical_mean_std_objective(
+            empirical_mean=empirical_mean_average,
+            empirical_std=empirical_std_average,
+            zeta=resolved_config.zeta,
+        )
         summary_row = {
             "schema_version": "benchmark_row.v1",
             "track": resolved_config.benchmark.name,
@@ -395,6 +420,7 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             "scenario": resolved_config.scenario_name,
             "origin": None,
             "destination": None,
+            "zeta": resolved_config.zeta,
             "seed": resolved_config.seed,
             "requested_device": "cpu",
             "resolved_device": "cpu",
@@ -410,8 +436,8 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             "task_family": "Mean-Std",
             "primary_metric_name": resolved_config.benchmark.metric_name,
             "primary_metric_value": _mean(metric_values),
-            "empirical_mean": _mean(empirical_mean_values) if empirical_mean_values else None,
-            "empirical_std": _mean(empirical_std_values) if empirical_std_values else None,
+            "empirical_mean": empirical_mean_average,
+            "empirical_std": empirical_std_average,
             "empirical_t_alpha": None,
             "empirical_sota_at_T": _mean(empirical_sota_values) if empirical_sota_values else None,
             "empirical_mean_std_objective": _mean(metric_values),
@@ -431,7 +457,11 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             "config_path": str(resolved_config.output_path),
             "dataset_mode": "root_siouxfalls_canonical_tables",
             "edge_variance_source": edge_variance_source,
-            "evaluation_contract": "shared_eval_mean_of_training_core_plus_post_train_success_eval",
+            "mean_std_objective_source": "equal_weight_mean_of_child_empirical_rollout_mean_plus_zeta_std",
+            "aggregate_recomputed_mean_std_objective": aggregate_recomputed_mean_std_objective,
+            "evaluation_contract": BATCH_PRIMARY_EVALUATION_CONTRACT,
+            "primary_evaluation_contract": BATCH_PRIMARY_EVALUATION_CONTRACT,
+            "supplementary_success_eval_contract": BATCH_SUPPLEMENTARY_SUCCESS_EVAL_CONTRACT,
             "time_contract": "batch_sum_of_reference_prep_plus_offline_train_plus_online_eval",
         }
         summary = {
@@ -478,7 +508,10 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
                 "edge_variance_source": edge_variance_source,
             },
             "evaluation_contract": summary_row["evaluation_contract"],
+            "primary_evaluation_contract": summary_row["primary_evaluation_contract"],
+            "supplementary_success_eval_contract": summary_row["supplementary_success_eval_contract"],
             "time_contract": summary_row["time_contract"],
+            "aggregate_recomputed_mean_std_objective": aggregate_recomputed_mean_std_objective,
             "requested_device": "cpu",
             "resolved_device": "cpu",
             "timing": {
@@ -513,9 +546,13 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
                     "log_path": str(runtime_session.logger.log_path),
                     "task_family": "Mean-Std",
                     "primary_metric_name": resolved_config.benchmark.metric_name,
+                    "evaluation_contract": summary["evaluation_contract"],
+                    "primary_evaluation_contract": summary["primary_evaluation_contract"],
+                    "supplementary_success_eval_contract": summary["supplementary_success_eval_contract"],
                     "benchmark_rows": [summary_row],
                     "native_metrics": {
                         "data_audit": summary["data_audit"],
+                        "aggregate_recomputed_mean_std_objective": aggregate_recomputed_mean_std_objective,
                         "records": pair_results,
                         "child_benchmark_rows": benchmark_child_rows,
                     },

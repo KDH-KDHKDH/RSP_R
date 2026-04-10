@@ -1,3 +1,10 @@
+## 2026-04-10 - 修正 CTD_R Mean-Std 主指标落表语义
+
+- 修正 `CTD_R` 的 shared benchmark report 生成链路：`empirical_mean_std_objective` 与 `primary_metric_value` 现在明确使用 post-train policy rollout 的 `empirical_mean + zeta * empirical_std` 语义，不再误用补充成功率字段。
+- 修正 `CTD_R` shared batch 聚合逻辑：正式主指标改为“先逐 OD 计算 empirical mean-std objective，再做等权平均”，并新增仅供审计的 `aggregate_recomputed_mean_std_objective` 字段。
+- 为 `CTD_R` public row 拆分 `primary_evaluation_contract` 与 `supplementary_success_eval_contract`，同时保留 `evaluation_contract` 指向主任务 contract，避免 `Mean-Std` 主任务与 `success_rate` 补充评估继续混用。
+- 重建 `CTD_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_batch/benchmark_report.json` 与仓库级 `comparison/outputs/`，使当前共享对比面上的 `CTD_R` 主指标更新为 `17.350817526243347`，并同步更新相关 README、PLAN 与回归测试。
+
 ## 2026-04-10 - 补充 MyPaper 学校模板约束与只读边界
 
 - 阅读 `MyPaper/docs/` 中的学校格式模板与管理办法原始文件，并在 `MyPaper/README.md` 中补充学校模板要求、使用方式和正文结构示例。

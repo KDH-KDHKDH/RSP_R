@@ -11,6 +11,7 @@
 - `comparison` now carries `task_family` and `primary_metric_name` directly into JSON, CSV, and review outputs instead of flattening every row into one fake `on_time_rate` surface.
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` have now been rerun end to end on the maintained `single / batch / matrix` paths under the current primary-metric contract.
 - The checked-in generated comparison snapshot was rebuilt on `2026-04-10` from those regenerated project-side reports and is now the maintained audited baseline for the five-project shared sample surface.
+- `CTD_R` now keeps its `Mean-Std` shared batch primary metric on the formal `empirical_mean + zeta * empirical_std` surface, exposes `empirical_sota_at_T` only as a supplementary field, and splits primary versus supplementary evaluation contracts in the public row.
 - `CTD_R` and `GP4_R` matrix paths now also write matrix-level `benchmark_report.json`, and `CTD_R` plus `SEGAC_R` now expose maintained shared-benchmark matrix configs instead of only template smoke wrappers.
 - `DDP_R` already exposes a maintained shared `SiouxFalls` batch entry at the project level, but the repository-level shared sample surface and its benchmark metadata still admit only the five current sample projects.
 - `GP3_R` still remains outside the default shared sample surface and currently stays on its public routing and approximate Chengdu contracts.
@@ -55,6 +56,7 @@
 
 - Keep the paper-facing schema intentionally small and comparison-oriented; never turn project-side benchmark reports into a large diagnostic dump.
 - Always expose these shared public fields for maintained paper-facing rows: `task_family`, `primary_metric_name`, `primary_metric_value`, `empirical_mean`, `empirical_std`, `offline_time_s`, `online_time_s`, `decision_time_s`, `prior_knowledge`, `output_type`, `supports_unseen_destination`, and `supports_dynamic_policy`.
+- Always keep the primary task metric contract separate from any supplementary evaluation contract when one project row exposes more than one public evaluation surface; `evaluation_contract` should keep the primary task contract and supplementary public fields should expose their own explicit contract labels.
 - Always keep exactly one project-specific public metric pair on each row: `project_specific_metric_name` plus `project_specific_metric_value`; never expose multiple project-specific metric pairs in the paper-facing row contract.
 - Always keep family-specific required fields minimal:
   - `SOTA`: `budget_type`, `budget_value`, `on_time_rate`

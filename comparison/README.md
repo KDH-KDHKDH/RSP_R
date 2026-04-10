@@ -24,7 +24,7 @@ Repository-level comparison rows keep these stable fields:
 - `project_specific_metric_name`, `project_specific_metric_value`
 - `setup_time_s`, `offline_time_s`, `online_time_s`
 - `train_time_s`, `decision_time_s`, `total_time_s`
-- `evaluation_contract`, `time_contract`
+- `evaluation_contract`, `primary_evaluation_contract`, `supplementary_success_eval_contract`, `time_contract`
 - `config_path`, `report_path`
 
 `comparison` now keeps one unified label `comparison_metric_name = project_primary_metric` and preserves each row's actual metric under `native_metric_name`. `task_family` and `primary_metric_name` are the first fields to read when comparing rows. `metric_direction` and `metric_semantics` make the numeric meaning explicit without flattening project-native evaluation contracts. Every shared benchmark row keeps the same public timing keys; phases that do not apply stay `null` in JSON and empty in CSV. Only one public `project_specific_metric_name/value` pair is exposed on each row; remaining diagnostics stay inside each child project's `native_metrics`.
@@ -64,7 +64,7 @@ Current shared batch snapshot:
 
 Interpret those rows with their contracts:
 
-- `CTD_R` batch is an aggregate over repeated single-OD runs on the shared eval set.
+- `CTD_R` batch is an aggregate over repeated single-OD runs on the shared eval set. Its formal primary metric is the equal-weight mean of child `empirical_mean + zeta * empirical_std`, while `empirical_sota_at_T` stays supplementary.
 - `SEGAC_R` batch is a true multi-OD training and evaluation run.
 - `FMA_R` batch keeps `sota_lower_bound` as its public primary metric and also exposes `empirical_sota_at_T` plus one public bound-gap field.
 - `GP4_R` batch keeps `empirical_sota_at_T` as its public primary metric and also exposes `empirical_mean`, `empirical_std`, and `backbone_sample_count`.

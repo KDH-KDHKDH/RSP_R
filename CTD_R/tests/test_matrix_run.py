@@ -136,4 +136,7 @@ def test_run_matrix_writes_benchmark_report_for_benchmark_rows() -> None:
     assert benchmark_report["report_kind"] == "matrix"
     assert benchmark_report["is_aggregate"] is True
     assert benchmark_report["benchmark_rows"][0]["task_family"] == "Mean-Std"
+    assert benchmark_report["benchmark_rows"][0]["primary_evaluation_contract"] == (
+        "shared_eval_equal_weight_mean_of_single_od_empirical_mean_plus_zeta_std"
+    )
     shutil.rmtree(tmp_dir)

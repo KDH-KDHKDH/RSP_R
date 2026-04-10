@@ -97,7 +97,7 @@ Current comparison behavior:
 
 Current shared batch snapshot:
 
-- `CTD_R`: per-OD shared-eval aggregation benchmark; public primary metric is `empirical_mean_std_objective = 0.7431640625`
+- `CTD_R`: per-OD shared-eval aggregation benchmark; public primary metric is `empirical_mean_std_objective = 17.350817526243347`, with `empirical_sota_at_T = 0.7431640625` kept as the supplementary success-rate field
 - `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is `empirical_sota_at_T = 0.273333340883255`
 - `FMA_R`: non-learning multi-OD batch summary benchmark; public primary metric is `sota_lower_bound = 0.9219237669255471`, with `empirical_sota_at_T = 0.9950524795913955` kept as the empirical companion field
 - `GP4_R`: Gaussian GP4 online-rollout batch benchmark; public primary metric is `empirical_sota_at_T = 0.71875`
@@ -106,6 +106,7 @@ Current shared batch snapshot:
 Interpret those rows with care:
 
 - `CTD_R` remains a shared-eval aggregate over repeated single-OD runs.
+- `CTD_R` now keeps its `Mean-Std` primary metric separate from the supplementary post-train success-rate field, and its public row also exposes split primary versus supplementary evaluation contracts.
 - `SEGAC_R` remains a true multi-OD training and evaluation run.
 - `FMA_R` remains a non-learning multi-OD summary benchmark.
 - `GP4_R` remains framework-aligned on the current formal shared path; current child traces still remain close to shortest-path behavior rather than showing a clearly different GP4 routing policy.
