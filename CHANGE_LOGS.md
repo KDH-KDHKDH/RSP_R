@@ -1,3 +1,17 @@
+## 2026-04-10 - 同步 GP4_R 当前 shared batch 状态到仓库文档
+
+- 更新仓库级 `README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`comparison/README.md`、`comparison/outputs/README.md`，显式写出当前四个 shared batch 主样板项目的最新指标：`CTD_R = 0.646240234375`、`SEGAC_R = 0.41333335638046265`、`FMA_R = 0.9950524795913955`、`GP4_R = 1.0`。
+- 修正文档中遗留的旧 `GP4_R = 0.437500` 快照表述，使仓库主文档、comparison 文档与当前生成产物 `comparison/outputs/comparison_total_table.json` 保持一致。
+- 更新 `GP4_R/README.md` 与 `GP4_R/PLAN.md`，明确当前 formal 默认参数、`evaluation_samples` 与 `backbone_sample_count` 的语义，以及当前 shared batch 虽然达到 `on_time_rate = 1.0`，但公开 child trace 仍主要接近 shortest path、改进主要来自 `zeta = 1.05` 的预算放宽。
+- 保持 `comparison/outputs/` 继续作为只读生成产物目录，只在文档中引用当前生成结果，不引入第二套手写对比真相。
+
+## 2026-04-09 - GP4_R 补充 backbone_sample_count formal 默认参数
+
+- 在 `GP4_R/configs/presets/gp4_shared_default.yaml` 中补充 `backbone_sample_count: 2`，并将其作为共享 formal path 的默认参数，与 `zeta: 1.05`、`sampling_count: 16`、`evaluation_samples: 32` 一起集中维护。
+- 在 `GP4_R/src/gp4_r/app/config.py`、`GP4_R/src/gp4_r/algo/gp4.py`、`GP4_R/src/gp4_r/algo/benchmarks.py`、`GP4_R/src/gp4_r/app/runner.py` 中接入该参数，将上游 GP4 的 backbone sample 层 `S` 映射为轻量级 backbone 搜索预算，而不是引入新的训练阶段。
+- 明确 `GP4_R` formal path 不存在训练轮次；`evaluation_samples` 继续表示在线 rollout 的重复评测次数，`train_time_s` 保持为空。
+- 补充 `GP4_R/tests/test_phase0_scaffold.py` 对 `backbone_sample_count` 默认继承与 fail-loud 边界的覆盖，并保持 shared batch formal 结果 `on_time_rate = 1.0`。
+
 ## 2026-04-06 - 统一清理 RSPPaperReplication Markdown 编码与英文正文
 
 - 将 `RSPPaperReplication/` 下除 `CHANGE_LOGS.md` 之外仍含中文的 Markdown 全部改为英文正文。
@@ -105,6 +119,12 @@
 - 调整 `GE_DDRL_R` 单次、批量、矩阵结果中的 evaluation/time contract，使 `phase1 surrogate`、`phase3 upstream_fqf_shell`、`phase4 upstream_fqf_train_shell` 使用不同合同标签，避免 comparison 解释混淆。
 - 补充 `GE_DDRL_R/tests/test_phase0_scaffold.py` 回归测试，覆盖 `cwd` 无关性、方差与 `rsp_parameter` 解耦、正值重采样，以及 phase3 shell contract 标注。
 - 同步更新 `GE_DDRL_R/README.md`、`docs/project_status.md`、`docs/result_audit.md`、`docs/result_schema.md`、`docs/upstream_mapping.md`。
+## 2026-04-08 - comparison resume 与 7算法 smoke/full 预设
+- 为 `comparison/runner.py` 增加 track 级 `resume` 能力：当 generated entry 的 `output_path` 已存在且结果状态为 `completed/converged` 时，直接复用缓存结果，不再重复执行对应项目。
+- 为每条 comparison track 增加 `*_manifest.json` 生成，记录 entry 的 `run_name`、`output_path`、`cache_hit`、`status` 与 `row_count`，便于中断后继续跑。
+- 重写 `comparison/scripts/run_all_tracks.py`，增加 `--resume` 与 `--preset {default,full-seven,smoke-seven}`；其中 `full-seven` 显式覆盖 7 算法全量 tracks，`smoke-seven` 使用轻量 routing/learning smoke 配置做端到端联调。
+- 新增 `comparison/configs/routing_track_smoke.yaml`、`comparison/configs/learning_track_smoke.yaml`、`comparison/configs/od_lists/chengdu_weekday_peak_smoke_v1.yaml`、`comparison/configs/seed_lists/learning_track_smoke_v1.yaml`，将高耗时正式 benchmark 与快速联调 benchmark 分离。
+- 同步更新 `comparison/README.md`、`comparison/configs/README.md`、`comparison/outputs/README.md` 和相关测试，明确长跑 comparison 应使用 resume，7 算法联调优先使用 smoke-seven 预设。
 ## 2026-04-07 - GE_DDRL_R 训练主链路模板化重构
 - 将 `GE_DDRL_R` 默认入口切到基于上游 `Env.py / GE.py / FQF.py / main.py` 主链路整理后的 `training_core`，并拆分为更短的 `env.py`、`embedding.py`、`fqf_models.py`、`agent.py`、`training_core.py` 模块。
 - 简化 `GE_DDRL_R/configs/presets/ge_ddrl_smoke.yaml`，只保留 `SiouxFalls` 已验证 smoke 路径所需的核心训练参数，同时保留 legacy backend 作为显式迁移/调试入口。
@@ -199,3 +219,149 @@
 - 将 `run_all_tracks.py` 的默认列表收敛为当前已完成根级 `siouxfalls` 数据迁移的四条轨道：`learning / fma / gp4 / ge_ddrl`；`routing_track.yaml` 继续保留为显式可运行入口，但暂不纳入当前默认批次。
 - 新增 `comparison/tests/test_run_all_tracks.py` 集成回归测试，覆盖默认全轨道入口、index 轨道顺序与条目数一致性。
 - 同步更新 `comparison/README.md` 与根 `README.md`，明确默认 comparison 入口现在会校验 index 与请求轨道列表的一致性，并说明默认批次与显式 `routing` 批次的边界。
+## 2026-04-08 - comparison 核心 schema 与 track 分层基线
+
+- 统一 `comparison` 核心行级字段，新增并固化 `benchmark_name`、`environment_name`、`track_group`、`paper_role`、`maturity_level`、`algorithm` 与标准化 `status`，并将 comparison schema 版本提升到 `comparison.v2`。
+- 收紧 `comparison/runner.py` 的 fail-loud 校验：每条 compare row 现在必须满足仓库级核心字段合同；manifest 状态改为基于映射后行结果归一化生成，不再回退到原始项目结果导致的 `unknown`。
+- 为各 track config 补充分层元数据，明确 `routing` / `learning` 为 thesis-main，`fma` 为 thesis-support，`gp4` / `ge_ddrl` 为 staged alignment，smoke 配置只用于 pipeline validation。
+- 新增 `comparison/docs/core_schema_review_standard.md` 与 `comparison/docs/track_layering_plan.md`，并同步更新 `comparison/README.md`、`comparison/configs/README.md`、`comparison/outputs/README.md`、`comparison/docs/README.md`、`GE_DDRL_R/docs/project_status.md`、`GP4_R/docs/project_status.md`。
+- 补充 comparison 回归测试，覆盖核心字段注入、manifest 状态归一化、resume 缓存状态和核心 schema 缺失时的 fail-loud 行为。
+## 2026-04-08 - comparison resume 复用兼容归一化状态别名
+
+- 修正 `comparison/runner.py` 的 resume 缓存复用判定，改为按归一化后的终态判断是否可复用，避免 `success`、`done` 等项目侧状态别名被误判为需要重跑。
+- 为 `comparison/tests/test_runner.py` 增加回归测试，覆盖 `status = success` 的缓存结果在 `--resume` 下被直接复用且 manifest 标记为 `skipped_cached`。
+- 同步更新 `comparison/docs/core_schema_review_standard.md`，明确 resume 复用必须遵循统一状态归一化规则。
+## 2026-04-08 - 仓库文档硬减重与项目 README 收口
+
+- 重写根 `README.md`、`comparison/docs/README.md`、`docs/DOC_CLEANUP_PLAN.md`、`docs/DOC_REVIEW_STANDARD.md`、`docs/DOC_DELETE_CANDIDATES.md`、`docs/legacy/README.md`，把仓库文档 spine 收缩到实现基线、项目索引、数据索引、comparison 入口与少量清理规则。
+- 删除已并入主入口的仓库级计划/评审文档、comparison 轨道阶段性计划文档，以及各项目 `docs/` 下重复的状态、规范、审计、比较说明文档，仅保留 `CTD_R/docs/legacy/phase3_metric_audit.md` 作为仍有独立审计价值的项目遗留记录。
+- 重写 `CTD_R`、`DDP_R`、`FMA_R`、`GP3_R`、`SEGAC_R`、`GP4_R`、`GE_DDRL_R` 的主 `README.md`，把运行方式、数据边界、输出位置、阅读路径和测试命令合并到单一教学化入口。
+- 更新 `test_replication_layout.py`，将结构测试从旧的多文档边界收缩为新的最小文档边界，避免为了迁就历史 README/docs 碎片继续保留冗余文件。
+## 2026-04-08 - CTD_R 与 SEGAC_R 默认 SiouxFalls 样板收敛
+- 将 `CTD_R` 与 `SEGAC_R` 的默认 `SiouxFalls` 公共入口收敛到同一教学合同：根级 canonical 数据、默认 OD `1 -> 24`、默认评估预算 `alpha = 1.05`。
+- 调整 `CTD_R/configs/scenarios/sioux_falls_smoke.json`、`CTD_R/configs/presets/sioux_default.json` 与 `SEGAC_R/configs/scenarios/sioux_*_smoke.yaml`，让默认 single/batch/matrix 路径围绕同一组共享样本工作。
+- 同步更新 `CTD_R`、`SEGAC_R`、`data/datasets/siouxfalls` 与仓库索引文档，明确这两个项目已作为第二阶段的清理样板。
+- 新增跨项目结构断言，并更新 `CTD_R/tests`、`SEGAC_R/tests`，验证默认共享合同与默认 smoke 结果没有漂移。
+## 2026-04-08 - CTD_R 与 SEGAC_R 切换到共享 od_ref 读取
+- 将 `CTD_R` 与 `SEGAC_R` 的正式 `SiouxFalls` scenario 直接改为 `od_mode + train_ods_ref + eval_ods_ref`，不再在 formal scenario 中写死 OD 对。
+- 根级 `data/datasets/siouxfalls/odlists.yaml` 新增 `shared_eval`，并明确单 OD 读取首项、多 OD 读取全量的最小规则。
+
+## 2026-04-08 - 更新 AGENTS 与阶段目标交接信息
+- 将用户当前的工作习惯补充到根级 `AGENTS.md`：优先简洁、教学风、直接修改、减少兼容层、保留各子项目算法本体。
+- 将当前阶段目标补充到 `AGENTS.md` 与主入口文档，明确 `SiouxFalls` 是默认共享 benchmark，`CTD_R` 与 `SEGAC_R` 是当前最终样板，下一步优先整理 `FMA_R` 与 `GP4_R`。
+- `CTD_R` 正式 loader 直接从共享 od list 解析出训练 OD；`SEGAC_R` 正式 loader 直接物化 `ods.train / ods.eval`，分别供 `single` 与 `batch` 路径消费。
+- 同步更新样板 README、配置说明、仓库结构断言与相关回归测试，确保这套最简方案可运行且不引入双轨兼容层。
+## 2026-04-08 - 清理 2026-04-07 之前的历史日志与输出产物
+- 清理仓库内遗留 `outputs/`、运行日志目录 `artifacts/logs/`、`CTD_R/configs/artifacts/logs/` 与 `SEGAC_R/logs/` 中最后修改时间早于 `2026-04-07 00:00:00` 的历史文件，保留 `README.md` 与 `.gitkeep` 占位文件。
+- 追加审查并清理各项目 `artifacts/` 下早于阈值的历史产物，覆盖 `official`、`tuning` 与 `checkpoints` 内的 `.log`、`.json`、`.csv` 等生成文件，不触碰源码、配置与说明文档。
+- 本次共删除 889 个旧文件，总计 11124414 字节，保留目录骨架以避免破坏既有路径约定。
+- 验证：执行仓库结构检查，确认清理后核心目录与文档脊柱仍满足基线约束。
+## 2026-04-08 - FMA_R 共享 SiouxFalls 合同收敛与横向对比骨架
+- 将 `FMA_R` 的正式 `SiouxFalls` 路径收敛到共享根数据与共享 OD 合同：新增 `sioux_shared_smoke` 与 `sioux_shared_benchmark` 场景，使用 `od_mode + train_ods_ref + eval_ods_ref` 对齐 `CTD_R`、`SEGAC_R`，删除旧的 `sioux_compare_public` formal config 命名。
+- 扩展 `FMA_R` 配置加载与结果合同：共享 OD 会在 formal config 中物化为 `origin/destination` 或 `od_pairs`，并在 single / batch / matrix 结果中显式写出 `od_mode`、`train_ods_ref`、`eval_ods_ref`；同时修复 `run_matrix()` 依赖但 `run_batch()` 未导出的 `variance_mode` 缺口。
+- 重整 comparison 的共享 benchmark 元数据：为共享 `SiouxFalls` tracks 增加 `benchmark_family = siouxfalls_shared`，新增 `shared_benchmark_smoke_track` 用于 `CTD_R`、`SEGAC_R`、`FMA_R` 的三项目 smoke 对齐视图，并将 `FMA_R` 正式 track 切到共享 eval OD 列表。
+- 扩展仓库级横评总表：`comparison_total_table` / `comparison_total_review` 现按 `benchmark_family` 聚合跨 track 结果，输出 benchmark family 摘要与跨项目视图，便于后续新增项目持续并入同一共享 benchmark 程序而不伪造统一分数。
+- 同步更新 `FMA_R`、comparison、根 README、`R_PROJECTS_INDEX` 与 `AGENTS.md`，明确共享 benchmark、共享总表和 track 维护要求。
+- 验证通过：
+  - `conda run -n wangdao python -m pytest -q FMA_R/tests`
+  - `conda run -n wangdao python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py`
+  - `conda run -n wangdao python -m pytest -q test_replication_layout.py`
+  - `conda run -n wangdao python FMA_R/scripts/run_single.py FMA_R/configs/runs/sioux_shared_smoke.yaml`
+  - `conda run -n wangdao python FMA_R/scripts/run_batch.py FMA_R/configs/runs/sioux_shared_benchmark_batch.yaml`
+  - `conda run -n wangdao python FMA_R/scripts/run_matrix.py FMA_R/configs/runs/sioux_shared_benchmark_matrix.yaml`
+  - `conda run -n wangdao python comparison/scripts/run_all_tracks.py --resume comparison/configs/shared_benchmark_smoke_track.yaml comparison/configs/learning_track_smoke.yaml comparison/configs/fma_track.yaml`
+## 2026-04-08 - 子项目 benchmark report 标准化与 comparison 只读聚合落地
+
+- 统一 `CTD_R`、`SEGAC_R`、`FMA_R` 的 shared benchmark 输出目录到各自 `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`，并要求正式 benchmark 结果、日志和 `benchmark_report.json` 全部留在子项目内部。
+- 为三个子项目补齐标准 benchmark report 字段，统一公开比较指标为 `metric_name + metric_value`，统一时间字段为 `train_time_s`、`decision_time_s`、`total_time_s`，同时保留各项目原生指标到 `native_metrics`。
+- `comparison/runner.py` 改为只读聚合器，只扫描项目侧 `benchmark_report.json`，不再执行任何项目 runner；缺失报告时直接失败。
+- 为项目侧 report 增加 `report_kind` 和 `is_aggregate`，并让 comparison 默认跳过 batch/matrix 这类 aggregate report，避免 matrix 汇总再次把 leaf rows 重复计入总表。
+- 新增并启用 `comparison/configs/siouxfalls_shared_v1.yaml`，默认聚合 `CTD_R`、`SEGAC_R`、`FMA_R` 的 shared SiouxFalls benchmark report。
+- 更新 `comparison/README.md`、`comparison/configs/README.md`、`comparison/outputs/README.md`、仓库根 README，以及 `CTD_R`、`SEGAC_R`、`FMA_R` README，明确“子项目独立运行，comparison 只读汇总”的正式架构。
+
+## 2026-04-08 - CTD_R SEGAC_R FMA_R 瘦身清理旧入口与旧产物
+
+- 清理 `SEGAC_R` 已退出 formal path 的平铺根入口与平铺根配置，移除旧的 `run.py`、`test.py` 与 `config*.yaml`，并同步更新 `SEGAC_R` README、`paper_inventory`、`artifacts/README` 与项目索引说明。
+- 清理 `SEGAC_R` 顶层 legacy `logs/`、`checkpoints/`、测试缓存目录，以及 `artifacts/official/` 下已被 benchmark 目录替代的旧根结果文件。
+- 清理 `CTD_R/outputs/` 下不再使用的旧 `logs/`、`checkpoints/` 与占位文件，只保留 legacy 说明文档和当前仍被引用的审计边界。
+- 清理 `FMA_R` 的测试缓存目录，以及 `artifacts/official/` 下已被 `artifacts/official/benchmarks/` 替代的旧根结果文件。
+## 2026-04-08 - CTD_R SEGAC_R FMA_R 收敛 README PLAN 与共享数据正式路径
+
+- 将 `CTD_R`、`SEGAC_R`、`FMA_R` 的项目文档面收敛到根 `README.md` 与 `PLAN.md`，删除子目录 `README.md`、旧 `docs/` 树、旧 `outputs/` 说明和 legacy 文档。
+- 删除 `CTD_R` 的 `toy` / `small_graph` 正式配置、`configs/legacy`、`scripts/legacy`、`src/ctd_r/legacy` 与 `src/ctd_r/eval/toy.py`，正式运行面只保留共享 `SiouxFalls`。
+- 删除 `FMA_R` 的 `simple_*` 配置与 `legacy/` 原型目录，正式运行面只保留 `sioux_shared_*` 配置。
+- 删除 `SEGAC_R` 的非必要单元测试与结构脚手架测试，只保留正式 `single / batch / matrix` 集成测试。
+- 更新 `CTD_R/src/ctd_r/app/config.py`、`CTD_R/src/ctd_r/app/runner.py`、`SEGAC_R/src/segac_r/app/runner.py`、`SEGAC_R/src/segac_r/app/experiment.py`、`FMA_R/src/fma_r/algo/fma.py`、`FMA_R/src/fma_r/app/runner.py`，让维护中的正式代码只接受仓库根 `data/datasets/` 共享数据输入，不再回退到项目内本地数据。
+- 更新 `CTD_R/README.md`、`SEGAC_R/README.md`、`FMA_R/README.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`、`test_replication_layout.py`，同步说明三项目已收敛到共享数据和精简文档边界。
+## 2026-04-09 - 清理根目录临时输出与缓存
+
+- 删除仓库根目录下无正式引用的临时输出与缓存：`index.json`、`tmp_test_write.txt`、`.pytest_cache/`、`__pycache__/`。
+- 保留 `.paper/`、`.trae/`、`.vscode/`，不纳入本轮清理。
+## 2026-04-09 - 新增仓库级 PLAN 并纳入正式规则
+- 新增根目录 [PLAN.md](/F:/project/RSPPaperReplication/PLAN.md)，作为仓库级项目状态、当前目标和当前方案的唯一正式文档，后续仓库级 plan 统一持续维护在该文件中。
+- 更新 [AGENTS.md](/F:/project/RSPPaperReplication/AGENTS.md)，把根级 `PLAN.md` 纳入 repository doc spine、handoff 读取清单和正式维护规则。
+- 更新 [README.md](/F:/project/RSPPaperReplication/README.md) 与 [test_replication_layout.py](/F:/project/RSPPaperReplication/test_replication_layout.py)，让根级 `PLAN.md` 成为可见且可校验的正式仓库文档边界。
+## 2026-04-09 - 固化 FMA_R 主样板 comparison 并清理旧轨道
+- 将 `CTD_R`、`SEGAC_R`、`FMA_R` 明确收敛为当前共享 `SiouxFalls` comparison 的三大主样板项目，同步更新根 `README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`、`comparison/README.md`、`comparison/configs/README.md`、`comparison/configs/benchmarks/siouxfalls_shared_v1.yaml` 与 `FMA_R/README.md`。
+- 在 `comparison/runner.py` 中新增只读轨道配置校验，显式禁止 `generated_entries`、`overrides` 等旧执行语义继续混入 comparison 配置，并补充共享主样板解释文案。
+- 扩展 `comparison/tests/test_runner.py` 与 `FMA_R/tests/test_phase1_single_run.py`、`FMA_R/tests/test_batch_run.py`、`FMA_R/tests/test_matrix_run.py`，锁定 `FMA_R` 的公共 comparison 指标 `on_time_rate`、标准化 timing 字段，以及 leaf / aggregate benchmark report 行为。
+- 清理废弃 comparison 配置、废弃 OD/seed 配置和对应历史输出文件，只保留默认共享轨道 `comparison/configs/siouxfalls_shared_v1.yaml` 及其当前生成产物。
+## 2026-04-09 - 三主样板统一公共时间字段空值契约
+- 收紧 `CTD_R`、`SEGAC_R`、`FMA_R` 的公共时间字段契约：项目侧 `benchmark_report.json` 现在固定输出 `setup_time_s`、`offline_time_s`、`online_time_s`、`train_time_s`、`decision_time_s`、`total_time_s`，不适用阶段统一写 `null`，不再用伪 `0.0` 占位。
+- 调整 `FMA_R` 的公共时间口径：`train_time_s` 与 `online_time_s` 置空，`decision_time_s` 保留 reproduction solve 时间，`offline_time_s` 与 `total_time_s` 继续保留 reference + reproduction 的完整审计口径。
+- 清理 `SEGAC_R` 中硬编码的 `setup_time_s = 0.0` 写法，补齐 comparison CSV 字段顺序与空值透传，并同步根 README、comparison README、三项目 README 与相关回归测试。
+
+## 2026-04-09 - 三主样板共享初步对比入口收紧到显式 pairwise leaf
+- 为 `CTD_R`、`SEGAC_R`、`FMA_R` 补齐共享 `SiouxFalls shared_eval` 的 pairwise 单点正式 compare 配置，显式覆盖 `1 -> 24` 与 `2 -> 13` 两个 OD，并修正原先 `2 -> 23` 与 canonical `demand.csv` 不一致的问题。
+- 将 `comparison/configs/siouxfalls_shared_v1.yaml` 从宽泛 `report_glob` 收紧为 6 个显式 `report_paths`，只读取三项目正式 pairwise leaf `benchmark_report.json`，避免历史 smoke 与 aggregate 产物混入初步比较。
+- 补充 `odlists.yaml` 的 pair-specific 共享 OD 引用、结构断言、comparison 回归测试和三项目 compare-config 回归测试，并同步根 README、PLAN、项目 README 与项目索引文档。
+## 2026-04-09 - 三主样板切换到 shared batch compare
+- 将 `CTD_R`、`SEGAC_R`、`FMA_R` 的默认 `SiouxFalls` comparison 主路径从单 OD pairwise compare 切换为 shared batch compare，并统一以 `shared_eval` 作为正式训练/评估 OD 集合。
+- 为 `CTD_R` 新增正式 `shared_od_benchmark` batch 入口；保留旧 sweep batch 作为调参路径，但不再作为默认 comparison 面。
+- 为 `SEGAC_R` 新增正式 `sioux_shared_benchmark_batch` 配置，并补齐 batch 公共字段 `metric_std`、`record_count`、`od_pair_count` 与设备字段。
+- 收紧 `FMA_R` batch 公共 summary 行，统一 comparison 读取的 batch 指标和时间字段，同时保留其 reference-plus-reproduction 原生语义。
+- 更新 `comparison/configs/siouxfalls_shared_v1.yaml`，默认只读取三个项目的 batch `benchmark_report.json`，并显式允许该正式轨道读取 aggregate project reports。
+- 删除已废弃的单 OD compare 配置与场景文件，清理同步文档、结构检查与回归测试，避免仓库继续维护两套正式比较语义。
+## 2026-04-09 - 同步主干文档到 shared batch compare 当前状态
+- 更新根 `README.md`、`PLAN.md` 和 `AGENTS.md`，将当前样板项目、默认 comparison 入口、共享 `shared_eval` 语义、验证命令与当前仓库状态统一到 shared batch compare 主路径。
+- 更新 `docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`、`data/datasets/siouxfalls/README.md` 和 `comparison/README.md`，明确 `CTD_R` / `SEGAC_R` / `FMA_R` 在同一共享 batch 比较面上的不同 batch 语义，并记录当前输出位置与最新生成状态。
+- 更新 `CTD_R`、`SEGAC_R`、`FMA_R` 的 `README.md` 与 `PLAN.md`，只保留当前正式入口和当前 comparison 角色说明，去掉已经被 shared batch compare 替代的含混表述。
+- 更新 `comparison/outputs/README.md`，明确默认生成物当前只对应三条 shared batch 项目行，避免继续把历史单 OD compare 产物理解为正式主路径。
+
+## 2026-04-09 - GP4_R 并入四主样板 shared batch compare
+- 重跑 `GP4_R/configs/runs/sioux_shared_benchmark_batch.yaml`，刷新 `GP4_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_batch/` 下的正式 `result.json` 与 `benchmark_report.json`，使 `GP4_R` 项目侧 shared benchmark 报告重新对齐当前 comparison 入口。
+- 重写 `GP4_R/README.md` 与 `GP4_R/PLAN.md`，将教学入口收敛到 `sioux_shared_smoke / sioux_shared_benchmark_batch / sioux_shared_benchmark_matrix`，并明确 `canonical_edge_var` 是唯一维护中的正式方差路径。
+- 更新 `test_replication_layout.py`、`comparison/README.md`、`comparison/configs/README.md`、`comparison/outputs/README.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`、`data/datasets/siouxfalls/README.md`、`data/datasets/siouxfalls/meta.yaml` 与 `data/registry/datasets.yaml`，把仓库说明从“三主样板”收口到当前四主样板状态，并移除 `GP4_R/data/sioux_network.csv` 作为现行 formal 路径的残留表述。
+## 2026-04-09 - GP4_R 测试面继续收口
+- 将 `GP4_R/tests/test_phase0_scaffold.py` 缩减为 formal `single / batch / matrix` 集成测试，加一个 `variance_source != canonical_edge_var` 的 fail-loud 边界测试。
+- 在 `GP4_R/README.md` 与 `GP4_R/PLAN.md` 明确当前优先级是 shared benchmark 框架和结果契约稳定，具体效果优化留到后续评测阶段。
+## 2026-04-09 - GP4_R 默认预算调参提效
+- 将 `GP4_R/configs/presets/gp4_shared_default.yaml` 的默认 `zeta` 提升到 `1.05`，并从 `sioux_shared_smoke.yaml`、`sioux_shared_benchmark_batch.yaml` 移除显式 `zeta: 1.0` 覆盖，使 formal path 统一继承共享 preset。
+- 保持算法主体不变，先通过默认预算放宽提升 shared batch benchmark；重跑后 `GP4_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_batch/benchmark_report.json` 的 `on_time_rate` 从 `0.4375` 提升到 `1.0`。
+- 更新 `GP4_R/tests/test_phase0_scaffold.py`、`GP4_R/README.md`、`GP4_R/PLAN.md`，补上对默认 `zeta = 1.05` 的回归覆盖和文档说明，明确这次提升来自参数调整而不是算法改写。
+## 2026-04-10 - DDP_R 共享基准正式化与比较面接入
+
+- 将 `DDP_R` 的共享 `SiouxFalls` 正式路径切换到仓库根 `data/datasets/siouxfalls/edges.csv` 与 `data/datasets/siouxfalls/odlists.yaml`
+- 为 `DDP_R` 的共享 `single / batch` 输出补齐样板式 `artifacts/official/benchmarks/<benchmark>/<run>/result.json + benchmark_report.json + logs/` 结构
+- 保留 `DDP_R` 的 `policy_fit_plus_monte_carlo_evaluation` 评测语义与 `competitive_ratio` 公共指标，同时新增 comparison 可见列 `ddp_mean_policy_iterations`
+- 将 `DDP_R` 直接接入默认 `comparison/configs/siouxfalls_shared_v1.yaml` 共享比较面
+- 同步更新 `DDP_R`、`comparison`、仓库级 README/PLAN/索引文档，并明确 `chengdu` 仍处于未迁移到 canonical root data 的过渡边界
+## 2026-04-10 - 统一比较指标解释并补充 SiouxFalls 临时方差生成脚本
+
+- 明确记录 `data/datasets/siouxfalls/edges.csv` 当前仍是 `cost_var = 0`、`cost_std = 0` 的 deterministic canonical baseline，不再把它误读成已经具备正式随机方差的数据集。
+- 新增 `data/scripts/generate_siouxfalls_variance_tmp.py`，用于从 canonical `edges.csv` 可复现地生成 teaching-only 的 `edges_variance_tmp.csv`，避免直接覆写正式 canonical 数据。
+- 新增 `test_generate_siouxfalls_variance_tmp.py`，覆盖临时方差生成脚本的非零方差输出和可重复性。
+- 更新 `comparison` 读表契约，在总表和轨道表中补充 `comparison_metric_name`、`native_metric_name`、`metric_direction`、`metric_semantics`，统一指标表面名称并显式保留原生指标意义。
+- 同步更新 `README.md`、`comparison/README.md`、`docs/R_DATASET_INDEX.md`、`data/datasets/siouxfalls/README.md` 与相关测试，明确“统一的是 comparison 表面字段，不是强行把所有项目改成同一种指标语义”。
+## 2026-04-10 - 直接提升 SiouxFalls canonical 边表并收敛为扁平数据面
+
+- 将 `data/datasets/siouxfalls/edges.csv` 直接提升为带非零 `cost_var` 和 `cost_std` 的 maintained canonical 边表，不再保留临时 `edges_variance_tmp.csv` 副本。
+- 删除临时方差生成脚本与对应临时测试脚本，避免在正式数据层保留一次性生成入口。
+- 新增 `test_canonical_siouxfalls_data.py`，直接校验 canonical `edges.csv` 具备非零方差，并保证 `siouxfalls` 数据目录不再保留临时 edge 变体文件。
+- 更新 `README.md`、`data/README.md`、`data/datasets/siouxfalls/README.md`、`data/datasets/siouxfalls/meta.yaml`、`docs/R_DATASET_INDEX.md`，明确 canonical 集中在 `data/datasets/siouxfalls/`，并把正式运行面收敛到扁平的 `edges.csv + demand.csv + odlists.yaml + meta.yaml`。
+## 2026-04-10 - 统一 SiouxFalls shared 样板方差契约
+
+- 收紧 `data/datasets/siouxfalls/` 的正式数据面说明，明确 maintained canonical surface 只保留 `edges.csv + demand.csv + odlists.yaml + meta.yaml`，并把 `edges.csv` 标记为唯一 maintained 随机边表。
+- 调整 `CTD_R` maintained shared path，让 `sioux_falls_smoke` 与 `sioux_shared_benchmark_batch` 正式路径直接读取 canonical `cost_std/cost_var`，不再在 shared path 使用 `nu + seed` 生成方差；同时补齐单跑、batch 和目录契约测试。
+- 收敛 `comparison` 默认 `siouxfalls_shared_v1` 到四个 shared sample 项目 `CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`，同步更新 README、benchmark metadata、输出说明和 comparison runner tests。
+- 同步更新 `README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`、`data/README.md`、`data/ADAPTER_MAPPING.md`、`CTD_R/README.md`、`CTD_R/PLAN.md`、`FMA_R/README.md`、`SEGAC_R/README.md`、`GP4_R/README.md`，删除失真的五项目默认面、旧 `nu` shared 说明和样板结果陈述。

@@ -10,26 +10,44 @@ Read first:
 
 | Project | Positioning | Current Rating | Formal Entry | Config Format | Legacy Boundary |
 | --- | --- | --- | --- | --- | --- |
-| `DDP_R` | Main Python replication directory for DDP | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `outputs/` remains a historical snapshot only |
-| `CTD_R` | Lightweight `*_R` template reference plus runnable CTD example | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered JSON | `docs/legacy`, `configs/legacy`, `scripts/legacy`, `src/ctd_r/legacy` |
-| `FMA_R` | Templated replication workspace for FMA | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `legacy/` keeps the compare-wrapper prototype and `outputs/` is a historical snapshot |
+| `DDP_R` | Main Python replication directory for DDP | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `chengdu` remains transitional while shared `SiouxFalls` now follows the maintained benchmark-report path |
+| `CTD_R` | Lightweight shared-dataset CTD sample project | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered JSON | Project-local legacy/demo paths have been removed from the maintained surface |
+| `FMA_R` | Shared-dataset FMA/RFMA comparison workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | Project-local simple/legacy paths have been removed from the maintained surface |
 | `GP3_R` | Main GP3 Python replication and dual-source audit directory | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `outputs/` is a compatibility directory and checkpoints are allowed only in `single` mode |
-| `SEGAC_R` | Templated replication directory for SE-GAC | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | Root `algo/`, `utils/`, `run.py`, `test.py`, and `config*.yaml` remain legacy references |
-| `GP4_R` | Templated replication workspace for GP4 | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `GP4/` is a read-only upstream audit asset |
+| `SEGAC_R` | Templated replication directory for SE-GAC | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | Root `algo/` and `utils/` still support the migrated code path; flat root entrypoints and flat root configs have been removed |
+| `GP4_R` | Gaussian GP4 shared-benchmark sample workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `GP4/` is a read-only upstream audit asset |
 | `GE_DDRL_R` | Templated replication workspace for GE-DDRL | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `GE_DDRL/` is a read-only upstream audit asset |
 
 ## Current Progress Snapshot
 
 - All seven `*_R` projects now expose formal `scripts/run_single.py`, `run_batch.py`, and `run_matrix.py`.
-- All seven projects are admitted into formal repository-level comparison through `comparison/runner.py`.
+- All maintained projects can emit project-side benchmark reports for repository-level aggregation.
+- `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` now act as the cleaned shared-benchmark sample projects for this repository phase.
+- `CTD_R` and `SEGAC_R` now share the same cleaned default `SiouxFalls` teaching contract: canonical root data, shared root OD lists, `od_mode + train_ods_ref + eval_ods_ref`, and evaluation budget `alpha = 1.05`.
+- `FMA_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths, shares the same public comparison metric, and preserves its own fourth-moment / budgeted probability evaluation semantics in native fields.
+- `GP4_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths and keeps `canonical_edge_var` as the only maintained formal variance path.
+- `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` now expose one shared batch benchmark report each over the same `shared_eval` OD set, which defines the current repository-level default comparison surface.
+- `CTD_R` uses that batch surface as a shared-eval aggregate over repeated single-OD runs, `SEGAC_R` uses it as true multi-OD train/eval, and `FMA_R` uses it as non-learning multi-OD batch summarization.
+- `GP4_R` uses that batch surface as a shared-eval aggregate over repeated single-OD Gaussian GP4 rollouts.
+- `GP4_R` is now framework-aligned on that surface with `zeta: 1.05` and `backbone_sample_count: 2`, but its current public child traces still largely match shortest-path behavior.
+- Under that shared contract, `single` reads the first OD and `multi` reads the full list.
 - `SEGAC_R` matrix support is implemented rather than left as a placeholder path.
-- `GP4_R` and `GE_DDRL_R` remain upstream-aligned repository baselines, but they are already comparison-admitted on the repository contract.
-- Shared benchmark migration is still mixed-mode: projects document repository-level `siouxfalls_shared_v1`, while most runtime loaders still consume project-local or upstream source assets until root `data/` migration completes.
+- `GE_DDRL_R` remains an upstream-aligned repository baseline and is not part of the current default shared comparison surface.
+- `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` now consume the repository-root shared dataset in their maintained runtime paths.
+- The latest generated shared batch snapshot reports one row per main sample project in `comparison/outputs/comparison_total_table.json`.
+
+## Current Working Goal
+
+- Keep `SiouxFalls` as the default shared benchmark across the repository.
+- Use `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` as the style and contract reference for the remaining projects.
+- Simplify each remaining project by removing unnecessary formal-path compatibility layers rather than adding new wrappers.
+- Keep `chengdu` and `anaheim` as later explicit scenario families instead of default paths in the current cleanup phase.
 
 ## Current Baseline
 
 - Always treat `scripts/` plus `configs/runs/` as the only formal entrypoint.
 - Always treat `artifacts/official/` as the only formal result directory.
+- Always treat each project `README.md` plus `PLAN.md` as the small maintained doc surface for that project.
 - Always state data sources, artifact boundaries, and legacy boundaries explicitly in each project README.
 - Never treat `outputs/`, legacy `logs/`, or legacy `checkpoints/` as formal interfaces.
 

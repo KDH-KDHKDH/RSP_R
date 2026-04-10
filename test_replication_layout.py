@@ -1,4 +1,5 @@
 import csv
+import json
 from pathlib import Path
 
 import yaml
@@ -50,21 +51,7 @@ def test_fma_baseline_assets_exist() -> None:
 def test_fma_replication_docs_exist() -> None:
     expected_docs = [
         "FMA_R/README.md",
-        "FMA_R/docs/README.md",
-        "FMA_R/docs/project_status.md",
-        "FMA_R/docs/review_standard.md",
-        "FMA_R/docs/result_schema.md",
-        "FMA_R/docs/result_audit.md",
-        "FMA_R/docs/comparison_plan.md",
-        "FMA_R/docs/comparison_review_standard.md",
-        "FMA_R/docs/data_inventory.md",
-        "FMA_R/configs/README.md",
-        "FMA_R/scripts/README.md",
-        "FMA_R/legacy/README.md",
-        "FMA_R/outputs/README.md",
-        "FMA_R/artifacts/README.md",
-        "FMA_R/artifacts/official/README.md",
-        "FMA_R/artifacts/tuning/README.md",
+        "FMA_R/PLAN.md",
     ]
     for relative_path in expected_docs:
         target_path = REPO_ROOT / relative_path
@@ -75,16 +62,12 @@ def test_fma_python_scaffold_exists() -> None:
     expected_paths = [
         "FMA_R/pyproject.toml",
         "FMA_R/requirements.txt",
-        "FMA_R/configs/scenarios/simple_smoke.yaml",
-        "FMA_R/configs/scenarios/sioux_compare_public.yaml",
-        "FMA_R/configs/presets/paper_like_smoke.yaml",
-        "FMA_R/configs/presets/fma_compare_public.yaml",
-        "FMA_R/configs/runs/simple_smoke.yaml",
-        "FMA_R/configs/runs/simple_batch_smoke.yaml",
-        "FMA_R/configs/runs/sioux_compare_public.yaml",
-        "FMA_R/configs/runs/sioux_compare_public_batch.yaml",
-        "FMA_R/configs/runs/template_matrix_smoke.yaml",
-        "FMA_R/configs/runs/sioux_compare_public_matrix.yaml",
+        "FMA_R/configs/scenarios/sioux_shared_smoke.yaml",
+        "FMA_R/configs/scenarios/sioux_shared_benchmark.yaml",
+        "FMA_R/configs/presets/sioux_shared_default.yaml",
+        "FMA_R/configs/runs/sioux_shared_smoke.yaml",
+        "FMA_R/configs/runs/sioux_shared_benchmark_batch.yaml",
+        "FMA_R/configs/runs/sioux_shared_benchmark_matrix.yaml",
         "FMA_R/scripts/run_single.py",
         "FMA_R/scripts/run_batch.py",
         "FMA_R/scripts/run_matrix.py",
@@ -103,11 +86,10 @@ def test_fma_python_scaffold_exists() -> None:
         "FMA_R/src/fma_r/app/runner.py",
         "FMA_R/src/fma_r/vendor/__init__.py",
         "FMA_R/src/fma_r/vendor/networkx_compat.py",
-        "FMA_R/tests/test_phase0_scaffold.py",
+        "FMA_R/PLAN.md",
         "FMA_R/tests/test_phase1_single_run.py",
         "FMA_R/tests/test_batch_run.py",
         "FMA_R/tests/test_matrix_run.py",
-        "FMA_R/tests/test_phase2_migrated_modules.py",
     ]
     for relative_path in expected_paths:
         target_path = REPO_ROOT / relative_path
@@ -144,34 +126,23 @@ def test_ddp_baseline_assets_exist() -> None:
 
 def test_root_baseline_docs_exist() -> None:
     expected_docs = [
+        "PLAN.md",
         "comparison/README.md",
         "comparison/docs/README.md",
+        "comparison/docs/core_schema_review_standard.md",
+        "comparison/docs/track_layering_plan.md",
         "comparison/configs/README.md",
         "comparison/configs/benchmarks/README.md",
         "comparison/configs/benchmarks/siouxfalls_shared_v1.yaml",
-        "comparison/configs/routing_track.yaml",
-        "comparison/configs/learning_track.yaml",
-        "comparison/configs/fma_track.yaml",
-        "comparison/configs/gp4_track.yaml",
-        "comparison/configs/ge_ddrl_track.yaml",
-        "comparison/configs/od_lists/fma_sioux_public_v1.yaml",
-        "comparison/configs/od_lists/gp4_sioux_smoke_v1.yaml",
-        "comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml",
+        "comparison/configs/siouxfalls_shared_v1.yaml",
         "comparison/outputs/README.md",
         "comparison/scripts/run_all_tracks.py",
         "comparison/tests/test_runner.py",
-        "comparison/docs/fma_track_plan.md",
-        "comparison/docs/fma_track_review_standard.md",
         "docs/IMPLEMENTATION_BASELINE.md",
         "docs/DOC_CLEANUP_PLAN.md",
         "docs/DOC_REVIEW_STANDARD.md",
         "docs/DOC_DELETE_CANDIDATES.md",
-        "docs/GP4_REPLICATION_PLAN.md",
-        "docs/GP4_REPLICATION_REVIEW_STANDARD.md",
-        "docs/GE_DDRL_REPLICATION_PLAN.md",
-        "docs/GE_DDRL_REPLICATION_REVIEW_STANDARD.md",
         "docs/REPOSITORY_FINAL_STATE_PLAN.md",
-        "docs/REPOSITORY_FINAL_STATE_REVIEW_STANDARD.md",
         "docs/R_PROJECTS_INDEX.md",
         "docs/R_DATASET_INDEX.md",
         "data/README.md",
@@ -205,7 +176,6 @@ def test_root_baseline_docs_exist() -> None:
 def test_root_legacy_docs_index_exists() -> None:
     expected_docs = [
         "docs/legacy/README.md",
-        "docs/legacy/MARKDOWN_INVENTORY_20260405.md",
     ]
     for relative_path in expected_docs:
         target_path = REPO_ROOT / relative_path
@@ -215,13 +185,12 @@ def test_root_legacy_docs_index_exists() -> None:
 def test_ddp_replication_docs_exist() -> None:
     expected_docs = [
         "DDP_R/README.md",
-        "DDP_R/docs/README.md",
-        "DDP_R/docs/project_status.md",
-        "DDP_R/docs/review_standard.md",
-        "DDP_R/docs/result_audit.md",
-        "DDP_R/docs/result_schema.md",
-        "DDP_R/docs/data_inventory.md",
+        "DDP_R/configs/README.md",
         "DDP_R/scripts/README.md",
+        "DDP_R/outputs/README.md",
+        "DDP_R/artifacts/README.md",
+        "DDP_R/artifacts/official/README.md",
+        "DDP_R/artifacts/tuning/README.md",
     ]
     for relative_path in expected_docs:
         target_path = REPO_ROOT / relative_path
@@ -244,39 +213,18 @@ def test_ctd_baseline_assets_exist() -> None:
 def test_ctd_replication_docs_exist() -> None:
     expected_docs = [
         "CTD_R/README.md",
-        "CTD_R/docs/README.md",
-        "CTD_R/docs/project_status.md",
-        "CTD_R/docs/review_standard.md",
-        "CTD_R/docs/result_audit.md",
-        "CTD_R/docs/result_schema.md",
-        "CTD_R/docs/data_inventory.md",
-        "CTD_R/docs/runtime_plan.md",
-        "CTD_R/docs/runtime_review_standard.md",
-        "CTD_R/docs/legacy/README.md",
-        "CTD_R/docs/legacy/phase3_metric_audit.md",
+        "CTD_R/PLAN.md",
         "CTD_R/pyproject.toml",
         "CTD_R/requirements.txt",
-        "CTD_R/artifacts/README.md",
-        "CTD_R/artifacts/official/README.md",
-        "CTD_R/artifacts/tuning/README.md",
-        "CTD_R/outputs/README.md",
-        "CTD_R/configs/README.md",
-        "CTD_R/configs/scenarios/toy_smoke.json",
-        "CTD_R/configs/scenarios/small_graph_smoke.json",
         "CTD_R/configs/scenarios/sioux_falls_smoke.json",
-        "CTD_R/configs/scenarios/sioux_falls_compare_1_24.json",
-        "CTD_R/configs/presets/toy_default.json",
-        "CTD_R/configs/presets/graph_default.json",
+        "CTD_R/configs/scenarios/sioux_shared_benchmark_batch.json",
         "CTD_R/configs/presets/sioux_default.json",
         "CTD_R/configs/presets/sioux_compare_medium.json",
-        "CTD_R/configs/runs/toy_smoke.json",
-        "CTD_R/configs/runs/small_graph_smoke.json",
         "CTD_R/configs/runs/sioux_smoke.json",
-        "CTD_R/configs/runs/sioux_compare_1_24.json",
+        "CTD_R/configs/runs/sioux_shared_benchmark_batch.json",
         "CTD_R/configs/runs/sioux_zeta_scan_smoke.json",
         "CTD_R/configs/runs/sioux_lambda_variance_scan_smoke.json",
         "CTD_R/configs/runs/template_matrix_smoke.json",
-        "CTD_R/scripts/README.md",
         "CTD_R/scripts/run_single.py",
         "CTD_R/scripts/run_batch.py",
         "CTD_R/scripts/run_matrix.py",
@@ -286,17 +234,14 @@ def test_ctd_replication_docs_exist() -> None:
         "CTD_R/src/ctd_r/eval/__init__.py",
         "CTD_R/src/ctd_r/eval/graph.py",
         "CTD_R/src/ctd_r/eval/io.py",
-        "CTD_R/src/ctd_r/eval/toy.py",
         "CTD_R/src/ctd_r/app/__init__.py",
         "CTD_R/src/ctd_r/app/config.py",
         "CTD_R/src/ctd_r/app/runlog.py",
         "CTD_R/src/ctd_r/app/runner.py",
         "CTD_R/src/ctd_r/app/experiment.py",
-        "CTD_R/src/ctd_r/legacy/__init__.py",
         "CTD_R/src/ctd_r/paper_inventory.py",
         "CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp",
         "CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp",
-        "CTD_R/tests/test_template_scaffold.py",
         "CTD_R/tests/test_single_run.py",
         "CTD_R/tests/test_batch_run.py",
         "CTD_R/tests/test_matrix_run.py",
@@ -342,17 +287,7 @@ def test_gp4_reference_assets_exist() -> None:
 def test_gp4_replication_docs_exist() -> None:
     expected_docs = [
         "GP4_R/README.md",
-        "GP4_R/docs/README.md",
-        "GP4_R/docs/project_status.md",
-        "GP4_R/docs/review_standard.md",
-        "GP4_R/docs/result_schema.md",
-        "GP4_R/docs/result_audit.md",
-        "GP4_R/docs/upstream_mapping.md",
-        "GP4_R/configs/README.md",
-        "GP4_R/scripts/README.md",
-        "GP4_R/artifacts/README.md",
-        "GP4_R/artifacts/official/README.md",
-        "GP4_R/artifacts/tuning/README.md",
+        "GP4_R/PLAN.md",
     ]
     for relative_path in expected_docs:
         target_path = REPO_ROOT / relative_path
@@ -379,15 +314,13 @@ def test_gp4_python_scaffold_exists() -> None:
         "GP4_R/src/gp4_r/app/config.py",
         "GP4_R/src/gp4_r/app/runlog.py",
         "GP4_R/src/gp4_r/app/runner.py",
-        "GP4_R/configs/scenarios/simple_smoke.yaml",
-        "GP4_R/configs/scenarios/sioux_smoke.yaml",
-        "GP4_R/configs/presets/gp4_smoke.yaml",
-        "GP4_R/configs/runs/simple_smoke.yaml",
-        "GP4_R/configs/runs/simple_batch_smoke.yaml",
-        "GP4_R/configs/runs/sioux_smoke.yaml",
-        "GP4_R/configs/runs/sioux_batch_smoke.yaml",
-        "GP4_R/configs/runs/sioux_matrix_smoke.yaml",
-        "GP4_R/configs/runs/template_matrix_smoke.yaml",
+        "GP4_R/configs/scenarios/sioux_shared_smoke.yaml",
+        "GP4_R/configs/scenarios/sioux_shared_benchmark_batch.yaml",
+        "GP4_R/configs/presets/gp4_shared_default.yaml",
+        "GP4_R/configs/runs/sioux_shared_smoke.yaml",
+        "GP4_R/configs/runs/sioux_shared_benchmark_batch.yaml",
+        "GP4_R/configs/runs/sioux_shared_benchmark_matrix.yaml",
+        "GP4_R/PLAN.md",
         "GP4_R/tests/test_phase0_scaffold.py",
     ]
     for relative_path in expected_paths:
@@ -409,13 +342,6 @@ def test_gp4_artifact_directories_exist() -> None:
 def test_gp3_replication_docs_exist() -> None:
     expected_docs = [
         "GP3_R/README.md",
-        "GP3_R/docs/README.md",
-        "GP3_R/docs/project_status.md",
-        "GP3_R/docs/review_standard.md",
-        "GP3_R/docs/source_alignment_audit.md",
-        "GP3_R/docs/result_audit.md",
-        "GP3_R/docs/result_schema.md",
-        "GP3_R/docs/data_inventory.md",
         "GP3_R/configs/README.md",
         "GP3_R/scripts/README.md",
         "GP3_R/outputs/README.md",
@@ -555,17 +481,13 @@ def test_ddp_artifact_directories_exist() -> None:
 
 def test_root_readme_mentions_workspace_pairs() -> None:
     readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "PLAN.md" in readme_text
     assert "data/" in readme_text
     assert "docs/" in readme_text
     assert "DOC_CLEANUP_PLAN.md" in readme_text
     assert "DOC_REVIEW_STANDARD.md" in readme_text
     assert "DOC_DELETE_CANDIDATES.md" in readme_text
-    assert "GP4_REPLICATION_PLAN.md" in readme_text
-    assert "GP4_REPLICATION_REVIEW_STANDARD.md" in readme_text
-    assert "GE_DDRL_REPLICATION_PLAN.md" in readme_text
-    assert "GE_DDRL_REPLICATION_REVIEW_STANDARD.md" in readme_text
     assert "REPOSITORY_FINAL_STATE_PLAN.md" in readme_text
-    assert "REPOSITORY_FINAL_STATE_REVIEW_STANDARD.md" in readme_text
     assert "R_PROJECTS_INDEX.md" in readme_text
     assert "R_DATASET_INDEX.md" in readme_text
     assert "DDP/" in readme_text
@@ -580,6 +502,7 @@ def test_root_readme_mentions_workspace_pairs() -> None:
     assert "GP4_R/" in readme_text
     assert "GE_DDRL/" in readme_text
     assert "GE_DDRL_R/" in readme_text
+    assert "shared-main-sample" in readme_text
 
 
 def test_data_registry_lists_three_dataset_families() -> None:
@@ -606,7 +529,8 @@ def test_siouxfalls_canonical_dataset_is_populated() -> None:
     assert edge_rows[0]["edge_id"] == "1"
     assert edge_rows[0]["from"] == "1"
     assert edge_rows[0]["to"] == "2"
-    assert edge_rows[0]["cost_var"] == "0.0"
+    assert float(edge_rows[0]["cost_var"]) > 0.0
+    assert float(edge_rows[0]["cost_std"]) > 0.0
     assert edge_rows[0]["traversal_probability"] == "1.0"
 
     with (REPO_ROOT / "data/datasets/siouxfalls/demand.csv").open(encoding="utf-8", newline="") as handle:
@@ -616,9 +540,70 @@ def test_siouxfalls_canonical_dataset_is_populated() -> None:
     assert sum(float(row["demand"]) for row in demand_rows) == 360600.0
 
     odlists_payload = yaml.safe_load((REPO_ROOT / "data/datasets/siouxfalls/odlists.yaml").read_text(encoding="utf-8"))
-    assert odlists_payload["od_lists"]["shared_smoke"] == [[1, 24], [2, 23]]
+    assert odlists_payload["od_lists"]["shared_smoke"] == [[1, 24], [2, 13]]
+    assert odlists_payload["od_lists"]["shared_eval"] == [[1, 24], [2, 13]]
+    assert odlists_payload["od_lists"]["shared_eval_od_1_24"] == [[1, 24]]
+    assert odlists_payload["od_lists"]["shared_eval_od_2_13"] == [[2, 13]]
     assert odlists_payload["od_lists"]["learning_single_od"] == [[1, 24]]
     assert odlists_payload["od_lists"]["fma_public"] == [[1, 24], [2, 13], [6, 20]]
+
+
+def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
+    ctd_batch = json.loads((REPO_ROOT / "CTD_R/configs/scenarios/sioux_shared_benchmark_batch.json").read_text(encoding="utf-8"))
+    segac_batch = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8"))
+    fma_batch = yaml.safe_load((REPO_ROOT / "FMA_R/configs/scenarios/sioux_shared_benchmark.yaml").read_text(encoding="utf-8"))
+    compare_track = yaml.safe_load((REPO_ROOT / "comparison/configs/siouxfalls_shared_v1.yaml").read_text(encoding="utf-8"))
+
+    assert ctd_batch["od_mode"] == "multi"
+    assert ctd_batch["train_ods_ref"] == "shared_eval"
+    assert ctd_batch["eval_ods_ref"] == "shared_eval"
+    assert ctd_batch["batch_kind"] == "shared_od_benchmark"
+    assert "nu" not in ctd_batch
+
+    assert segac_batch["od_mode"] == "multi"
+    assert segac_batch["train_ods_ref"] == "shared_eval"
+    assert segac_batch["eval_ods_ref"] == "shared_eval"
+
+    assert fma_batch["od_mode"] == "multi"
+    assert fma_batch["train_ods_ref"] == "shared_eval"
+    assert fma_batch["eval_ods_ref"] == "shared_eval"
+
+    assert [entry["project"] for entry in compare_track["entries"]] == ["CTD_R", "SEGAC_R", "FMA_R", "GP4_R"]
+
+
+def test_ctd_and_segac_sample_defaults_share_same_sioux_contract() -> None:
+    ctd_scenario = json.loads((REPO_ROOT / "CTD_R/configs/scenarios/sioux_falls_smoke.json").read_text(encoding="utf-8"))
+    ctd_preset = json.loads((REPO_ROOT / "CTD_R/configs/presets/sioux_default.json").read_text(encoding="utf-8"))
+    segac_single = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/scenarios/sioux_single_smoke.yaml").read_text(encoding="utf-8"))
+    segac_batch = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8"))
+    segac_single_preset = yaml.safe_load(
+        (REPO_ROOT / "SEGAC_R/configs/presets/segac_single_smoke.yaml").read_text(encoding="utf-8")
+    )
+
+    assert ctd_scenario["network_path"] == "../../../data/datasets/siouxfalls/edges.csv"
+    assert ctd_scenario["trips_path"] == "../../../data/datasets/siouxfalls/demand.csv"
+    assert ctd_scenario["od_mode"] == "single"
+    assert ctd_scenario["train_ods_ref"] == "shared_eval"
+    assert ctd_scenario["eval_ods_ref"] == "shared_eval"
+    assert ctd_scenario["max_steps"] == 24
+    assert "nu" not in ctd_scenario
+    assert ctd_preset["comparison_eval"]["enabled"] is True
+    assert ctd_preset["comparison_eval"]["budget_alpha"] == 1.05
+
+    assert segac_single["dataset"]["csv_path"] == "data/datasets/siouxfalls/edges.csv"
+    assert segac_single["od_mode"] == "single"
+    assert segac_single["train_ods_ref"] == "shared_eval"
+    assert segac_single["eval_ods_ref"] == "shared_eval"
+    assert segac_single["dataset"]["max_steps"] == 24
+    assert "ods" not in segac_single
+
+    assert segac_batch["dataset"]["csv_path"] == "data/datasets/siouxfalls/edges.csv"
+    assert segac_batch["od_mode"] == "multi"
+    assert segac_batch["train_ods_ref"] == "shared_eval"
+    assert segac_batch["eval_ods_ref"] == "shared_eval"
+    assert segac_batch["dataset"]["max_steps"] == 24
+    assert "ods" not in segac_batch
+    assert segac_single_preset["budget"]["alpha"] == 1.05
 
 
 def test_data_adapter_mapping_lists_project_contracts() -> None:
@@ -650,12 +635,6 @@ def test_ge_ddrl_reference_assets_exist() -> None:
 def test_ge_ddrl_replication_docs_exist() -> None:
     expected_docs = [
         "GE_DDRL_R/README.md",
-        "GE_DDRL_R/docs/README.md",
-        "GE_DDRL_R/docs/project_status.md",
-        "GE_DDRL_R/docs/review_standard.md",
-        "GE_DDRL_R/docs/result_schema.md",
-        "GE_DDRL_R/docs/result_audit.md",
-        "GE_DDRL_R/docs/upstream_mapping.md",
         "GE_DDRL_R/configs/README.md",
         "GE_DDRL_R/scripts/README.md",
         "GE_DDRL_R/artifacts/README.md",
@@ -710,32 +689,21 @@ def test_ge_ddrl_artifact_directories_exist() -> None:
 def test_segac_replication_docs_exist() -> None:
     expected_docs = [
         "SEGAC_R/README.md",
+        "SEGAC_R/PLAN.md",
         "SEGAC_R/pyproject.toml",
-        "SEGAC_R/configs/README.md",
         "SEGAC_R/configs/scenarios/sioux_single_smoke.yaml",
-        "SEGAC_R/configs/scenarios/sioux_single_compare.yaml",
-        "SEGAC_R/configs/presets/segac_single_smoke.yaml",
-        "SEGAC_R/configs/presets/segac_single_compare_medium.yaml",
-        "SEGAC_R/configs/runs/sioux_single_smoke.yaml",
-        "SEGAC_R/configs/runs/sioux_single_compare.yaml",
         "SEGAC_R/configs/scenarios/sioux_batch_smoke.yaml",
+        "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml",
+        "SEGAC_R/configs/presets/segac_single_smoke.yaml",
+        "SEGAC_R/configs/presets/segac_shared_benchmark_batch_cpu.yaml",
+        "SEGAC_R/configs/runs/sioux_single_smoke.yaml",
         "SEGAC_R/configs/presets/segac_batch_smoke.yaml",
         "SEGAC_R/configs/runs/sioux_batch_smoke.yaml",
+        "SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml",
         "SEGAC_R/configs/runs/template_matrix_smoke.yaml",
-        "SEGAC_R/artifacts/README.md",
-        "SEGAC_R/artifacts/official/README.md",
-        "SEGAC_R/artifacts/tuning/README.md",
-        "SEGAC_R/outputs/README.md",
-        "SEGAC_R/scripts/README.md",
         "SEGAC_R/scripts/run_single.py",
         "SEGAC_R/scripts/run_batch.py",
         "SEGAC_R/scripts/run_matrix.py",
-        "SEGAC_R/docs/README.md",
-        "SEGAC_R/docs/project_status.md",
-        "SEGAC_R/docs/review_standard.md",
-        "SEGAC_R/docs/result_schema.md",
-        "SEGAC_R/docs/result_audit.md",
-        "SEGAC_R/docs/data_inventory.md",
         "SEGAC_R/src/segac_r/__init__.py",
         "SEGAC_R/src/segac_r/paper_inventory.py",
         "SEGAC_R/src/segac_r/algo/__init__.py",
@@ -749,7 +717,6 @@ def test_segac_replication_docs_exist() -> None:
         "SEGAC_R/src/segac_r/app/runlog.py",
         "SEGAC_R/src/segac_r/app/runner.py",
         "SEGAC_R/src/segac_r/app/experiment.py",
-        "SEGAC_R/tests/test_template_scaffold.py",
         "SEGAC_R/tests/test_template_entrypoints.py",
     ]
     for relative_path in expected_docs:
