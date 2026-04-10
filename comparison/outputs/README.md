@@ -1,37 +1,29 @@
 # Comparison Outputs
 
-`comparison/outputs/` stores repository-level comparison products.
+`comparison/outputs/` stores generated repository-level aggregation artifacts.
 
-Generated files:
+Current default run writes:
 
-- `routing_track.json`
-- `routing_track.csv`
-- `routing_track_summary.json`
-- `routing_track_summary.csv`
-- `learning_track.json`
-- `learning_track.csv`
-- `learning_track_summary.json`
-- `learning_track_summary.csv`
-- `fma_track.json`
-- `fma_track.csv`
-- `fma_track_summary.json`
-- `fma_track_summary.csv`
-- `gp4_track.json`
-- `gp4_track.csv`
-- `gp4_track_summary.json`
-- `gp4_track_summary.csv`
-- `ge_ddrl_track.json`
-- `ge_ddrl_track.csv`
-- `ge_ddrl_track_summary.json`
-- `ge_ddrl_track_summary.csv`
+- `siouxfalls_shared_v1.json`
+- `siouxfalls_shared_v1.csv`
+- `siouxfalls_shared_v1_manifest.json`
+- `siouxfalls_shared_v1_summary.json`
+- `siouxfalls_shared_v1_summary.csv`
 - `comparison_index.json`
 - `comparison_review.md`
 - `comparison_total_table.json`
 - `comparison_total_table.csv`
 - `comparison_total_review.md`
 
+Current maintained default meaning:
+
+- `comparison_total_table.json` currently holds exactly four repository-level shared batch rows, one for each main sample project `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R`.
+- Those rows are generated from project-side batch benchmark reports over the shared `shared_eval` OD set.
+- Only the latest generated `siouxfalls_shared_v1` artifact set should be retained in this directory for the maintained shared sample surface.
+
 Rules:
 
-- Always treat every file in this directory as a generated comparison product.
-- Always regenerate them from `comparison/configs/*.yaml`.
-- Never hand-edit generated JSON or CSV outputs.
+- Always treat every file in this directory as generated.
+- Always regenerate these files from `comparison/configs/*.yaml`.
+- Always treat `*_manifest.json` as a normalized inventory of consumed project reports.
+- Never hand-edit generated JSON, CSV, or Markdown in this directory.

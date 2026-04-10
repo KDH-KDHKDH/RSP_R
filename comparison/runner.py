@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import glob
 import json
 import platform
 import sys
@@ -12,18 +13,42 @@ from typing import Any, Mapping
 
 import yaml
 
-from comparison.mappers import SCHEMA_VERSION, map_project_result
+from comparison.mappers import CORE_ROW_FIELDS, NORMALIZED_STATUSES, SCHEMA_VERSION, map_project_result, normalize_status
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+REUSABLE_RESULT_STATUSES = {"completed", "converged"}
+UNIFIED_COMPARISON_METRIC_NAME = "project_primary_metric"
+SUPPORTED_TRACK_FIELDS = frozenset(
+    {
+        "track",
+        "benchmark_name",
+        "benchmark_family",
+        "track_group",
+        "paper_role",
+        "maturity_level",
+        "environment_name",
+        "benchmark",
+        "description",
+        "entries",
+        "output",
+    }
+)
+SUPPORTED_ENTRY_FIELDS = frozenset({"project", "report_glob", "report_paths", "row_metadata", "include_aggregate_reports"})
 
 
-def run_track_config(track_config_path: str | Path) -> dict[str, object]:
+def run_track_config(track_config_path: str | Path, *, resume: bool = False) -> dict[str, object]:
     config_path = _resolve_repo_path(track_config_path)
     raw_config = _load_yaml_mapping(config_path)
+    _validate_track_config_shape(config_path=config_path, raw_config=raw_config)
     track_name = str(raw_config["track"])
     benchmark_name = raw_config.get("benchmark_name")
-    entries = _resolve_track_entries(raw_config=raw_config, config_path=config_path)
+    benchmark_family = raw_config.get("benchmark_family")
+    track_group = raw_config.get("track_group")
+    paper_role = raw_config.get("paper_role")
+    maturity_level = raw_config.get("maturity_level")
+    environment_name = str(raw_config.get("environment_name", "wangdao"))
+    entries = list(raw_config.get("entries") or [])
     if not entries:
         raise ValueError("comparison track must provide a non-empty entries list")
 
@@ -41,32 +66,54 @@ def run_track_config(track_config_path: str | Path) -> dict[str, object]:
         if output_mapping.get("summary_csv_name") is not None
         else None
     )
+    manifest_json_path = output_root / str(output_mapping.get("manifest_json_name", f"{track_name}_manifest.json"))
 
     rows: list[dict[str, object]] = []
+    manifest_rows: list[dict[str, object]] = []
     for entry in entries:
         if not isinstance(entry, Mapping):
             raise TypeError("comparison entry must be a mapping")
+        _validate_entry_shape(config_path=config_path, entry=entry)
         project = str(entry["project"])
-        project_config_path = _resolve_repo_path(entry["config_path"])
-        result = _execute_project_entry(
-            project=project,
-            config_path=project_config_path,
-            overrides=_mapping_or_empty(entry.get("overrides")),
-        )
-        entry_rows = map_project_result(
-            track=track_name,
-            project=project,
-            config_path=project_config_path,
-            result=result,
-        )
+        report_mappings = _load_project_reports(entry=entry)
+        if not report_mappings:
+            raise FileNotFoundError(f"comparison entry produced no report files for project={project}")
         row_metadata = _mapping_or_empty(entry.get("row_metadata"))
-        if row_metadata:
-            for row in entry_rows:
-                row.update(row_metadata)
-        if benchmark_name is not None:
-            for row in entry_rows:
-                row["benchmark_name"] = str(benchmark_name)
-        rows.extend(entry_rows)
+        for report_path, report_payload in report_mappings:
+            report_rows = report_payload.get("benchmark_rows")
+            if not isinstance(report_rows, list) or not report_rows:
+                raise ValueError(f"benchmark report missing non-empty benchmark_rows: {report_path}")
+            entry_rows: list[dict[str, object]] = []
+            for report_row in report_rows:
+                if not isinstance(report_row, Mapping):
+                    raise TypeError(f"benchmark row must be a mapping: {report_path}")
+                normalized_row = dict(report_row)
+                normalized_row["track"] = track_name
+                normalized_row["project"] = project
+                normalized_row["benchmark_name"] = None if benchmark_name is None else str(benchmark_name)
+                normalized_row["benchmark_family"] = None if benchmark_family is None else str(benchmark_family)
+                normalized_row["environment_name"] = environment_name
+                normalized_row["track_group"] = None if track_group is None else str(track_group)
+                normalized_row["paper_role"] = None if paper_role is None else str(paper_role)
+                normalized_row["maturity_level"] = None if maturity_level is None else str(maturity_level)
+                normalized_row["report_path"] = str(report_path)
+                if row_metadata:
+                    normalized_row.update(row_metadata)
+                _annotate_metric_metadata(normalized_row)
+                entry_rows.append(normalized_row)
+            _validate_core_rows(track_name=track_name, project=project, rows=entry_rows)
+            rows.extend(entry_rows)
+            manifest_rows.append(
+                {
+                    "project": project,
+                    "report_path": str(report_path),
+                    "report_kind": report_payload.get("report_kind"),
+                    "is_aggregate": bool(report_payload.get("is_aggregate", False)),
+                    "run_name": str(report_payload.get("run_name", "")),
+                    "status": _summarize_manifest_status(entry_rows=entry_rows, cache_hit=False),
+                    "row_count": len(entry_rows),
+                }
+            )
 
     aggregates = _build_track_aggregates(track_name=track_name, rows=rows)
 
@@ -74,18 +121,34 @@ def run_track_config(track_config_path: str | Path) -> dict[str, object]:
         "schema_version": SCHEMA_VERSION,
         "track": track_name,
         "benchmark_name": benchmark_name,
+        "benchmark_family": benchmark_family,
+        "track_group": track_group,
+        "paper_role": paper_role,
+        "maturity_level": maturity_level,
         "description": raw_config.get("description"),
         "benchmark": raw_config.get("benchmark"),
-        "environment_name": raw_config.get("environment_name", "wangdao"),
+        "environment_name": environment_name,
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "environment": collect_environment_metadata(),
+        "resume_enabled": False,
         "rows": rows,
         "aggregates": aggregates,
     }
     _write_json(json_path, payload)
     _write_csv(csv_path, rows)
+    _write_json(
+        manifest_json_path,
+        {
+            "schema_version": SCHEMA_VERSION,
+            "track": track_name,
+            "generated_at": payload["generated_at"],
+            "resume_enabled": False,
+            "entries": manifest_rows,
+        },
+    )
     payload["json_path"] = str(json_path)
     payload["csv_path"] = str(csv_path)
+    payload["manifest_json_path"] = str(manifest_json_path)
     if summary_json_path is not None and summary_csv_path is not None and aggregates is not None:
         summary_payload = {
             "schema_version": SCHEMA_VERSION,
@@ -125,9 +188,14 @@ def write_index_and_review(
             {
                 "track": payload.get("track"),
                 "benchmark_name": payload.get("benchmark_name"),
+                "benchmark_family": payload.get("benchmark_family"),
+                "track_group": payload.get("track_group"),
+                "paper_role": payload.get("paper_role"),
+                "maturity_level": payload.get("maturity_level"),
                 "benchmark": payload.get("benchmark"),
                 "json_path": payload.get("json_path"),
                 "csv_path": payload.get("csv_path"),
+                "manifest_json_path": payload.get("manifest_json_path"),
                 "summary_json_path": payload.get("summary_json_path"),
                 "summary_csv_path": payload.get("summary_csv_path"),
                 "row_count": len(payload.get("rows", [])),
@@ -183,6 +251,57 @@ def collect_environment_metadata() -> dict[str, object]:
             "torch": _package_version("torch"),
         },
     }
+
+
+def _validate_track_config_shape(*, config_path: Path, raw_config: Mapping[str, object]) -> None:
+    unsupported_fields = sorted(key for key in raw_config.keys() if key not in SUPPORTED_TRACK_FIELDS)
+    if unsupported_fields:
+        raise ValueError(
+            "comparison config only supports the read-only report aggregation contract; unsupported fields in "
+            f"{config_path}: {', '.join(unsupported_fields)}"
+        )
+
+
+def _validate_entry_shape(*, config_path: Path, entry: Mapping[str, object]) -> None:
+    unsupported_fields = sorted(key for key in entry.keys() if key not in SUPPORTED_ENTRY_FIELDS)
+    if unsupported_fields:
+        raise ValueError(
+            "comparison entries only support project-side report scanning; unsupported fields in "
+            f"{config_path}: {', '.join(unsupported_fields)}"
+        )
+
+
+def _resolve_report_paths(*, entry: Mapping[str, object]) -> list[Path]:
+    explicit_paths = entry.get("report_paths")
+    if isinstance(explicit_paths, list) and explicit_paths:
+        return [_resolve_repo_path(str(path)) for path in explicit_paths]
+    report_glob = entry.get("report_glob")
+    if report_glob is None:
+        raise KeyError("comparison entry must provide report_paths or report_glob")
+    raw_pattern = str(report_glob)
+    pattern = raw_pattern if Path(raw_pattern).is_absolute() else str((REPO_ROOT / raw_pattern).resolve())
+    return [Path(path) for path in sorted(glob.glob(pattern))]
+
+
+def _load_project_reports(*, entry: Mapping[str, object]) -> list[tuple[Path, dict[str, object]]]:
+    include_aggregate_reports = bool(entry.get("include_aggregate_reports", False))
+    project_reports: list[tuple[Path, dict[str, object]]] = []
+    for report_path in _resolve_report_paths(entry=entry):
+        report_payload = _load_report_mapping(report_path)
+        is_aggregate = bool(report_payload.get("is_aggregate", False))
+        if is_aggregate and not include_aggregate_reports:
+            continue
+        project_reports.append((report_path, report_payload))
+    return project_reports
+
+
+def _load_report_mapping(path: Path) -> dict[str, object]:
+    if not path.is_file():
+        raise FileNotFoundError(f"comparison report file does not exist: {path}")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise TypeError(f"comparison report payload must be a mapping: {path}")
+    return payload
 
 
 def _execute_project_entry(*, project: str, config_path: Path, overrides: Mapping[str, object]) -> Mapping[str, object]:
@@ -245,6 +364,104 @@ def _execute_project_entry(*, project: str, config_path: Path, overrides: Mappin
     raise ValueError("unsupported comparison project: %s" % project)
 
 
+def _resolve_cached_result_path(*, overrides: Mapping[str, object]) -> Path | None:
+    output_path = overrides.get("output_path")
+    if output_path in {None, ""}:
+        return None
+    return _resolve_repo_path(str(output_path))
+
+
+def _load_cached_result(path: Path) -> Mapping[str, object] | None:
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, Mapping):
+        return None
+    normalized_status = normalize_status(payload.get("status"), fallback="")
+    if normalized_status not in REUSABLE_RESULT_STATUSES:
+        return None
+    return payload
+
+
+def _summarize_manifest_status(*, entry_rows: list[Mapping[str, object]], cache_hit: bool) -> str:
+    if cache_hit:
+        return "skipped_cached"
+    normalized_statuses = {normalize_status(row.get("status"), fallback="completed") for row in entry_rows}
+    if "failed" in normalized_statuses:
+        return "failed"
+    if "partial" in normalized_statuses:
+        return "partial"
+    if "converged" in normalized_statuses:
+        return "converged"
+    if "completed" in normalized_statuses:
+        return "completed"
+    return "completed"
+
+
+def _validate_core_rows(*, track_name: str, project: str, rows: list[dict[str, object]]) -> None:
+    if not rows:
+        raise ValueError(f"comparison rows must be non-empty for track={track_name} project={project}")
+    missing_errors: list[str] = []
+    status_errors: list[str] = []
+    for index, row in enumerate(rows):
+        missing_fields = [field for field in CORE_ROW_FIELDS if field not in row]
+        if missing_fields:
+            missing_errors.append(f"row[{index}] missing {', '.join(missing_fields)}")
+        normalized_status = normalize_status(row.get("status"), fallback="completed")
+        if normalized_status not in NORMALIZED_STATUSES:
+            status_errors.append(f"row[{index}] invalid status {row.get('status')!r}")
+        row["status"] = normalized_status
+    if missing_errors:
+        raise ValueError(
+            f"comparison core schema incomplete for track={track_name} project={project}: " + "; ".join(missing_errors)
+        )
+    if status_errors:
+        raise ValueError(
+            f"comparison status normalization failed for track={track_name} project={project}: " + "; ".join(status_errors)
+        )
+
+
+def _metric_direction(metric_name: str) -> str:
+    lower_is_better = {"competitive_ratio"}
+    higher_is_better = {
+        "on_time_rate",
+        "on_time_arrival_probability",
+        "success_rate",
+        "prob_true",
+        "mean_score",
+        "final_policy_objective",
+    }
+    if metric_name in lower_is_better:
+        return "lower_is_better"
+    if metric_name in higher_is_better:
+        return "higher_is_better"
+    return "unknown"
+
+
+def _metric_semantics(metric_name: str) -> str:
+    semantics_by_metric = {
+        "competitive_ratio": "mean_plus_risk_over_let_ratio",
+        "on_time_rate": "on_time_arrival_probability",
+        "on_time_arrival_probability": "on_time_arrival_probability",
+        "success_rate": "on_time_arrival_probability",
+        "prob_true": "feasibility_probability",
+        "mean_score": "policy_score_expectation",
+        "final_policy_objective": "policy_objective_value",
+    }
+    return semantics_by_metric.get(metric_name, "project_defined_primary_metric")
+
+
+def _annotate_metric_metadata(row: dict[str, object]) -> None:
+    metric_name = str(row.get("metric_name", "") or "")
+    row.setdefault("comparison_metric_name", UNIFIED_COMPARISON_METRIC_NAME)
+    row.setdefault("native_metric_name", metric_name)
+    row.setdefault("metric_direction", _metric_direction(metric_name))
+    row.setdefault("metric_semantics", _metric_semantics(metric_name))
+
+
 def _prepare_project_imports(project: str) -> None:
     project_root = REPO_ROOT / project
     candidate_paths = [project_root / "src"]
@@ -275,7 +492,11 @@ def _build_review_markdown(track_payloads: list[Mapping[str, object]]) -> str:
     for payload in track_payloads:
         benchmark_name = payload.get("benchmark_name")
         if benchmark_name:
-            lines.append(f"- `{payload.get('track')}` (`{benchmark_name}`): {payload.get('benchmark')}")
+            benchmark_family = payload.get("benchmark_family")
+            if benchmark_family:
+                lines.append(f"- `{payload.get('track')}` (`{benchmark_name}`, family=`{benchmark_family}`): {payload.get('benchmark')}")
+            else:
+                lines.append(f"- `{payload.get('track')}` (`{benchmark_name}`): {payload.get('benchmark')}")
         else:
             lines.append(f"- `{payload.get('track')}`: {payload.get('benchmark')}")
     lines.extend(
@@ -283,13 +504,12 @@ def _build_review_markdown(track_payloads: list[Mapping[str, object]]) -> str:
             "",
             "## Interpretation",
             "",
-            "- No unified total score is reported because track-level metrics are not directly comparable.",
-            "- `FMA_R` now runs as a dedicated probability-style track with `prob_true` as the public comparison metric; it is not merged into the `competitive_ratio` routing table.",
-            "- `DDP_R` routing rows now explicitly record `setup_time_s`, `policy_fit_time_s`, `simulation_time_s`, `evaluation_contract`, and `simulation_episodes` so the Monte Carlo evaluation stage is auditable.",
-            "- `GP3_R` currently reports no separate online time because the public single-run path is a single solve stage. Routing outputs now also record `dataset_mode`, `covariance_mode`, `evaluation_contract`, and `time_contract` to make that contract explicit.",
-            "- `CTD_R` now exposes a post-train `success_rate` for comparison, but it is still a fixed-path Monte Carlo audit under a LET-derived budget rather than the exact same training semantics used by `SEGAC_R`.",
-            "- `SEGAC_R` public learning timing still uses the CPU-only comparison path. Hardware-inspection runs such as `auto/cuda` remain outside the official learning benchmark.",
-            "- `GE_DDRL_R` public rows use the repository-aligned `training_core` path and report `success_rate` under a training-plus-evaluation contract; these rows should not be read as identical to `CTD_R` or `SEGAC_R` learning semantics.",
+            "- Comparison is read-only. It only scans project-side `benchmark_report.json` files and never executes project runners.",
+            "- The shared surface now keeps one unified label `comparison_metric_name = project_primary_metric` plus native metric annotations and unified timing fields.",
+            "- Aggregate reports such as matrix-level summaries are skipped by default. The current shared batch comparison surface opts in explicitly because each project contributes one project-level batch benchmark report.",
+            "- Read `native_metric_name`, `metric_direction`, and `metric_semantics` before reading `metric_value`.",
+            "- Compare rows only when `benchmark_name`, `metric_semantics`, `evaluation_contract`, and `time_contract` are compatible.",
+            "- `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` are the current shared benchmark sample projects. They share one public comparison surface while preserving project-native semantics in `native_metrics` and contract fields.",
             "",
         ]
     )
@@ -311,14 +531,14 @@ def _build_total_review_markdown(
         "## Scope",
         "",
         "- The repository-wide total table is an annotated index, not a unified ranking.",
-        "- Compare rows only when `benchmark_name`, `metric_name`, `dataset_mode`, `evaluation_contract`, and `time_contract` are compatible.",
+        "- Compare rows only when `benchmark_name`, `metric_semantics`, `evaluation_contract`, and `time_contract` are compatible.",
         f"- Row count: `{len(total_rows)}`",
         f"- Python: `{environment.get('python_version', 'unknown')}`",
         "",
         "## Track Summary",
         "",
-        "| track | projects | rows | metrics | benchmarks |",
-        "| --- | --- | --- | --- | --- |",
+        "| track | group | paper_role | maturity | projects | rows | metrics | benchmarks |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     track_summaries = total_summary.get("track_summaries")
     if isinstance(track_summaries, list):
@@ -326,9 +546,36 @@ def _build_total_review_markdown(
             if not isinstance(row, Mapping):
                 raise TypeError("total track summary row must be a mapping")
             lines.append(
-                "| {track} | {projects} | {row_count} | {metrics} | {benchmarks} |".format(
+                "| {track} | {track_group} | {paper_role} | {maturity} | {projects} | {row_count} | {metrics} | {benchmarks} |".format(
                     track=row.get("track"),
+                    track_group=row.get("track_group") or "-",
+                    paper_role=row.get("paper_role") or "-",
+                    maturity=row.get("maturity_level") or "-",
                     projects=row.get("projects"),
+                    row_count=row.get("row_count"),
+                    metrics=row.get("metric_names") or "-",
+                    benchmarks=row.get("benchmark_names") or "-",
+                )
+            )
+    lines.extend(
+        [
+            "",
+            "## Benchmark Family Summary",
+            "",
+            "| benchmark_family | tracks | projects | rows | metrics | benchmarks |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    benchmark_family_summaries = total_summary.get("benchmark_family_summaries")
+    if isinstance(benchmark_family_summaries, list):
+        for row in benchmark_family_summaries:
+            if not isinstance(row, Mapping):
+                raise TypeError("benchmark family summary row must be a mapping")
+            lines.append(
+                "| {benchmark_family} | {tracks} | {projects} | {row_count} | {metrics} | {benchmarks} |".format(
+                    benchmark_family=row.get("benchmark_family") or "-",
+                    tracks=row.get("tracks") or "-",
+                    projects=row.get("projects") or "-",
                     row_count=row.get("row_count"),
                     metrics=row.get("metric_names") or "-",
                     benchmarks=row.get("benchmark_names") or "-",
@@ -339,8 +586,8 @@ def _build_total_review_markdown(
             "",
             "## Project Summary",
             "",
-            "| project | track | rows | metrics | mean_total_s | evaluation_contracts | time_contracts |",
-            "| --- | --- | --- | --- | --- | --- | --- |",
+            "| project | track | group | paper_role | maturity | rows | metrics | mean_total_s | evaluation_contracts | time_contracts |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
     project_summaries = total_summary.get("project_summaries")
@@ -349,9 +596,38 @@ def _build_total_review_markdown(
             if not isinstance(row, Mapping):
                 raise TypeError("total project summary row must be a mapping")
             lines.append(
-                "| {project} | {track} | {row_count} | {metrics} | {mean_total} | {eval_contracts} | {time_contracts} |".format(
+                "| {project} | {track} | {track_group} | {paper_role} | {maturity} | {row_count} | {metrics} | {mean_total} | {eval_contracts} | {time_contracts} |".format(
                     project=row.get("project"),
                     track=row.get("track"),
+                    track_group=row.get("track_group") or "-",
+                    paper_role=row.get("paper_role") or "-",
+                    maturity=row.get("maturity_level") or "-",
+                    row_count=row.get("row_count"),
+                    metrics=row.get("metric_names") or "-",
+                    mean_total=_format_float(row.get("mean_total_time_s")),
+                    eval_contracts=row.get("evaluation_contracts") or "-",
+                    time_contracts=row.get("time_contracts") or "-",
+                )
+            )
+    lines.extend(
+        [
+            "",
+            "## Cross-Project Benchmark View",
+            "",
+            "| benchmark_family | project | tracks | rows | metrics | mean_total_s | evaluation_contracts | time_contracts |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    benchmark_project_summaries = total_summary.get("benchmark_project_summaries")
+    if isinstance(benchmark_project_summaries, list):
+        for row in benchmark_project_summaries:
+            if not isinstance(row, Mapping):
+                raise TypeError("benchmark project summary row must be a mapping")
+            lines.append(
+                "| {benchmark_family} | {project} | {tracks} | {row_count} | {metrics} | {mean_total} | {eval_contracts} | {time_contracts} |".format(
+                    benchmark_family=row.get("benchmark_family") or "-",
+                    project=row.get("project"),
+                    tracks=row.get("tracks") or "-",
                     row_count=row.get("row_count"),
                     metrics=row.get("metric_names") or "-",
                     mean_total=_format_float(row.get("mean_total_time_s")),
@@ -364,7 +640,7 @@ def _build_total_review_markdown(
             "",
             "## Interpretation",
             "",
-            "- Read `metric_name` before reading `metric_value`; this table does not normalize across projects.",
+            "- Read `comparison_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics` before reading `metric_value`; this table does not normalize semantics across projects.",
             "- Read `benchmark_name` before comparing rows from different tracks; the total table keeps one shared index across multiple benchmark contracts.",
             "- Read `evaluation_contract` and `time_contract` before comparing time numbers across projects.",
             "",
@@ -403,6 +679,36 @@ def _render_track_section(payload: Mapping[str, object]) -> list[str]:
             )
         )
     lines.append("")
+    if str(payload.get("track")) == "siouxfalls_shared_v1":
+        aggregates = payload.get("aggregates")
+        if isinstance(aggregates, Mapping):
+            project_rows = aggregates.get("project_metric_summaries")
+            if isinstance(project_rows, list) and project_rows:
+                lines.append("### Shared Benchmark Summary")
+                lines.append("")
+                lines.append("| project | metric | rows | metric_mean | metric_std | mean_offline_s | mean_total_s | ddp_policy_iter |")
+                lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
+                for row in project_rows:
+                    if not isinstance(row, Mapping):
+                        raise TypeError("shared benchmark summary row must be a mapping")
+                    lines.append(
+                        "| {project} | {metric_name} | {row_count} | {metric_mean} | {metric_std} | {offline} | {total} | {ddp_policy_iterations} |".format(
+                            project=row.get("project"),
+                            metric_name=row.get("metric_name"),
+                            row_count=row.get("row_count"),
+                            metric_mean=_format_float(row.get("mean_metric_value")),
+                            metric_std=_format_float(row.get("std_metric_value")),
+                            offline=_format_float(row.get("mean_offline_time_s")),
+                            total=_format_float(row.get("mean_total_time_s")),
+                            ddp_policy_iterations=_format_float(row.get("mean_ddp_policy_iterations")),
+                        )
+                    )
+                lines.append("")
+            lines.append("- `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` keep `on_time_rate` on this benchmark, while `DDP_R` keeps its public `competitive_ratio` metric.")
+            lines.append("- `DDP_R` also exposes a project-specific comparison column `ddp_mean_policy_iterations` on this surface.")
+            lines.append("- Read `evaluation_contract` and `time_contract` before drawing timing conclusions; some public timing fields may be empty when a phase is not applicable.")
+            lines.append("- `FMA_R` keeps `train_time_s` and `online_time_s` empty on this surface, while `offline_time_s` and `total_time_s` both include the baseline-reference pass plus reproduction.")
+            lines.append("")
     if str(payload.get("track")) == "routing":
         aggregates = payload.get("aggregates")
         ddp_rows = [row for row in rows if isinstance(row, Mapping) and row.get("project") == "DDP_R"]
@@ -475,7 +781,7 @@ def _render_track_section(payload: Mapping[str, object]) -> list[str]:
             kappa_values = ", ".join(sorted({str(row.get("kappa")) for row in fma_rows if row.get("kappa") is not None}))
             lines.append(f"- `FMA_R` public metric: `{metric_names or 'prob_true'}`")
             lines.append(f"- `FMA_R` benchmark budget contract: `tf={tf_values or 'unknown'}`, `kappa={kappa_values or 'unknown'}`")
-            lines.append("- `FMA_R` timing contract: `offline_time_s` covers reproduction solve time only, while `total_time_s` includes both baseline reference time and reproduction solve time.")
+            lines.append("- `FMA_R` timing contract: `train_time_s` and `online_time_s` stay empty, `decision_time_s` isolates reproduction solve time, and `offline_time_s` plus `total_time_s` both include baseline reference time and reproduction solve time.")
             lines.append("")
         if isinstance(aggregates, Mapping):
             project_rows = aggregates.get("project_summaries")
@@ -500,7 +806,7 @@ def _render_track_section(payload: Mapping[str, object]) -> list[str]:
                         )
                     )
                 lines.append("")
-            lines.append("- `solve-only interpretation` should read `mean_offline_time_s` as RFMA reproduction time.")
+            lines.append("- `solve-only interpretation` should read `decision_time_s` first; `offline_time_s` and `total_time_s` keep the full reference-plus-reproduction audit path.")
             lines.append("- `full-audit interpretation` should read `mean_total_time_s`, which includes the original baseline reference pass.")
             lines.append("")
     if str(payload.get("track")) == "learning":
@@ -955,7 +1261,18 @@ def _build_track_aggregates(*, track_name: str, rows: list[dict[str, object]]) -
                 for group_key, group_rows in sorted(project_groups.items())
             ],
         }
-    return None
+    project_groups = _group_rows(rows=rows, key_fn=lambda row: (str(row.get("project")),))
+    project_metric_groups = _group_rows(rows=rows, key_fn=lambda row: (str(row.get("project")), str(row.get("metric_name"))))
+    return {
+        "project_summaries": [
+            _summarize_generic_project_rows(group_rows, project=group_key[0])
+            for group_key, group_rows in sorted(project_groups.items())
+        ],
+        "project_metric_summaries": [
+            _summarize_shared_benchmark_group_rows(group_rows, project=group_key[0], metric_name=group_key[1])
+            for group_key, group_rows in sorted(project_metric_groups.items())
+        ],
+    }
 
 
 def _group_rows(*, rows: list[dict[str, object]], key_fn):
@@ -1009,9 +1326,55 @@ def _summarize_learning_group_rows(rows: list[dict[str, object]], *, project: st
     }
 
 
+def _summarize_shared_benchmark_group_rows(
+    rows: list[dict[str, object]],
+    *,
+    project: str,
+    metric_name: str,
+) -> dict[str, object]:
+    if not rows:
+        raise ValueError("cannot summarize empty shared benchmark group")
+    return {
+        "project": project,
+        "metric_name": metric_name,
+        "row_count": len(rows),
+        "mean_metric_value": _mean_present(row.get("metric_value") for row in rows),
+        "std_metric_value": _std_present(row.get("metric_value") for row in rows),
+        "mean_offline_time_s": _mean_present(row.get("offline_time_s") for row in rows),
+        "mean_total_time_s": _mean_present(row.get("total_time_s") for row in rows),
+        "mean_ddp_policy_iterations": _mean_present(row.get("ddp_mean_policy_iterations") for row in rows),
+        "evaluation_contracts": ", ".join(
+            sorted({str(row.get("evaluation_contract")) for row in rows if row.get("evaluation_contract")})
+        ),
+        "time_contracts": ", ".join(
+            sorted({str(row.get("time_contract")) for row in rows if row.get("time_contract")})
+        ),
+    }
+
+
+def _summarize_generic_project_rows(rows: list[dict[str, object]], *, project: str) -> dict[str, object]:
+    if not rows:
+        raise ValueError("cannot summarize empty project group")
+    return {
+        "project": project,
+        "row_count": len(rows),
+        "metric_names": ", ".join(sorted({str(row.get("metric_name")) for row in rows if row.get("metric_name")})),
+        "mean_metric_value": _mean_present(row.get("metric_value") for row in rows),
+        "mean_offline_time_s": _mean_present(row.get("offline_time_s") for row in rows),
+        "mean_online_time_s": _mean_present(row.get("online_time_s") for row in rows),
+        "mean_total_time_s": _mean_present(row.get("total_time_s") for row in rows),
+        "evaluation_contracts": ", ".join(
+            sorted({str(row.get("evaluation_contract")) for row in rows if row.get("evaluation_contract")})
+        ),
+        "time_contracts": ", ".join(
+            sorted({str(row.get("time_contract")) for row in rows if row.get("time_contract")})
+        ),
+    }
+
+
 def _flatten_aggregate_rows(aggregates: Mapping[str, object]) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
-    for section_name in ("project_summaries", "project_zeta_summaries"):
+    for section_name in ("project_summaries", "project_zeta_summaries", "project_metric_summaries"):
         section_rows = aggregates.get(section_name)
         if not isinstance(section_rows, list):
             continue
@@ -1036,7 +1399,9 @@ def _build_total_table_rows(track_payloads: list[Mapping[str, object]]) -> list[
             total_row = dict(row)
             total_row.setdefault("algorithm", row.get("variant"))
             total_row.setdefault("benchmark_name", payload.get("benchmark_name"))
+            total_row.setdefault("benchmark_family", payload.get("benchmark_family"))
             total_row.setdefault("benchmark", payload.get("benchmark"))
+            _annotate_metric_metadata(total_row)
             total_rows.append(total_row)
     return sorted(
         total_rows,
@@ -1050,11 +1415,26 @@ def _build_total_table_rows(track_payloads: list[Mapping[str, object]]) -> list[
 
 def _build_total_table_summary(total_rows: list[dict[str, object]]) -> dict[str, object]:
     track_groups = _group_rows(rows=total_rows, key_fn=lambda row: (str(row.get("track")),))
+    benchmark_family_groups = _group_rows(
+        rows=total_rows,
+        key_fn=lambda row: (str(row.get("benchmark_family")) if row.get("benchmark_family") not in {None, ""} else "-",),
+    )
     project_groups = _group_rows(rows=total_rows, key_fn=lambda row: (str(row.get("project")), str(row.get("track"))))
+    benchmark_project_groups = _group_rows(
+        rows=total_rows,
+        key_fn=lambda row: (
+            str(row.get("benchmark_family")) if row.get("benchmark_family") not in {None, ""} else "-",
+            str(row.get("project")),
+        ),
+    )
     return {
         "track_summaries": [
             {
                 "track": group_key[0],
+                "benchmark_family": _single_distinct_value(group_rows, "benchmark_family"),
+                "track_group": _single_distinct_value(group_rows, "track_group"),
+                "paper_role": _single_distinct_value(group_rows, "paper_role"),
+                "maturity_level": _single_distinct_value(group_rows, "maturity_level"),
                 "row_count": len(group_rows),
                 "projects": ", ".join(sorted({str(row.get("project")) for row in group_rows if row.get("project")})),
                 "metric_names": ", ".join(sorted({str(row.get("metric_name")) for row in group_rows if row.get("metric_name")})),
@@ -1062,10 +1442,25 @@ def _build_total_table_summary(total_rows: list[dict[str, object]]) -> dict[str,
             }
             for group_key, group_rows in sorted(track_groups.items())
         ],
+        "benchmark_family_summaries": [
+            {
+                "benchmark_family": group_key[0],
+                "row_count": len(group_rows),
+                "tracks": ", ".join(sorted({str(row.get("track")) for row in group_rows if row.get("track")})),
+                "projects": ", ".join(sorted({str(row.get("project")) for row in group_rows if row.get("project")})),
+                "metric_names": ", ".join(sorted({str(row.get("metric_name")) for row in group_rows if row.get("metric_name")})),
+                "benchmark_names": ", ".join(sorted({str(row.get("benchmark_name")) for row in group_rows if row.get("benchmark_name")})),
+            }
+            for group_key, group_rows in sorted(benchmark_family_groups.items())
+        ],
         "project_summaries": [
             {
                 "project": group_key[0],
                 "track": group_key[1],
+                "benchmark_family": _single_distinct_value(group_rows, "benchmark_family"),
+                "track_group": _single_distinct_value(group_rows, "track_group"),
+                "paper_role": _single_distinct_value(group_rows, "paper_role"),
+                "maturity_level": _single_distinct_value(group_rows, "maturity_level"),
                 "row_count": len(group_rows),
                 "metric_names": ", ".join(sorted({str(row.get("metric_name")) for row in group_rows if row.get("metric_name")})),
                 "benchmark_names": ", ".join(sorted({str(row.get("benchmark_name")) for row in group_rows if row.get("benchmark_name")})),
@@ -1078,6 +1473,24 @@ def _build_total_table_summary(total_rows: list[dict[str, object]]) -> dict[str,
                 ),
             }
             for group_key, group_rows in sorted(project_groups.items())
+        ],
+        "benchmark_project_summaries": [
+            {
+                "benchmark_family": group_key[0],
+                "project": group_key[1],
+                "row_count": len(group_rows),
+                "tracks": ", ".join(sorted({str(row.get("track")) for row in group_rows if row.get("track")})),
+                "metric_names": ", ".join(sorted({str(row.get("metric_name")) for row in group_rows if row.get("metric_name")})),
+                "benchmark_names": ", ".join(sorted({str(row.get("benchmark_name")) for row in group_rows if row.get("benchmark_name")})),
+                "mean_total_time_s": _mean_present(row.get("total_time_s") for row in group_rows),
+                "evaluation_contracts": ", ".join(
+                    sorted({str(row.get("evaluation_contract")) for row in group_rows if row.get("evaluation_contract")})
+                ),
+                "time_contracts": ", ".join(
+                    sorted({str(row.get("time_contract")) for row in group_rows if row.get("time_contract")})
+                ),
+            }
+            for group_key, group_rows in sorted(benchmark_project_groups.items())
         ],
     }
 
@@ -1092,7 +1505,12 @@ def _write_csv(output_path: Path, rows: list[dict[str, object]]) -> None:
     base_fields = [
         "schema_version",
         "track",
+        "track_group",
+        "paper_role",
+        "maturity_level",
         "benchmark_name",
+        "benchmark_family",
+        "environment_name",
         "algorithm",
         "project",
         "variant",
@@ -1108,9 +1526,15 @@ def _write_csv(output_path: Path, rows: list[dict[str, object]]) -> None:
         "setup_time_s",
         "offline_time_s",
         "online_time_s",
+        "train_time_s",
+        "decision_time_s",
         "total_time_s",
         "status",
         "metric_name",
+        "comparison_metric_name",
+        "native_metric_name",
+        "metric_direction",
+        "metric_semantics",
         "metric_value",
         "episodes_to_within_1pct",
         "best_metric",
@@ -1169,6 +1593,15 @@ def _format_scalar(value: object) -> str:
 
 def _format_zeta_label(zeta: float) -> str:
     return ("%g" % zeta).replace(".", "p")
+
+
+def _single_distinct_value(rows: list[dict[str, object]], field_name: str) -> str | None:
+    present_values = sorted({str(row.get(field_name)) for row in rows if row.get(field_name) not in {None, ""}})
+    if not present_values:
+        return None
+    if len(present_values) == 1:
+        return present_values[0]
+    return ", ".join(present_values)
 
 
 def _mapping_or_empty(value: object) -> dict[str, object]:

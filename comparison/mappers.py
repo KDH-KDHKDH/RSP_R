@@ -4,7 +4,65 @@ from pathlib import Path
 from typing import Mapping
 
 
-SCHEMA_VERSION = "comparison.v1"
+SCHEMA_VERSION = "comparison.v2"
+UNIFIED_COMPARISON_METRIC_NAME = "project_primary_metric"
+CORE_ROW_FIELDS = (
+    "schema_version",
+    "track",
+    "benchmark_name",
+    "environment_name",
+    "track_group",
+    "paper_role",
+    "maturity_level",
+    "algorithm",
+    "project",
+    "variant",
+    "run_name",
+    "scenario",
+    "origin",
+    "destination",
+    "seed",
+    "metric_name",
+    "metric_value",
+    "status",
+    "evaluation_contract",
+    "time_contract",
+    "offline_time_s",
+    "online_time_s",
+    "total_time_s",
+    "config_path",
+)
+NORMALIZED_STATUSES = frozenset({"completed", "converged", "failed", "partial", "skipped_cached"})
+
+
+def _metric_direction(metric_name: str) -> str:
+    lower_is_better = {"competitive_ratio"}
+    higher_is_better = {
+        "on_time_rate",
+        "on_time_arrival_probability",
+        "success_rate",
+        "prob_true",
+        "mean_score",
+        "final_policy_objective",
+    }
+    if metric_name in lower_is_better:
+        return "lower_is_better"
+    if metric_name in higher_is_better:
+        return "higher_is_better"
+    return "unknown"
+
+
+def _metric_semantics(metric_name: str) -> str:
+    semantics_by_metric = {
+        "competitive_ratio": "mean_plus_risk_over_let_ratio",
+        "on_time_rate": "on_time_arrival_probability",
+        "on_time_arrival_probability": "on_time_arrival_probability",
+        "success_rate": "on_time_arrival_probability",
+        "prob_true": "feasibility_probability",
+        "mean_score": "policy_score_expectation",
+        "final_policy_objective": "policy_objective_value",
+    }
+    return semantics_by_metric.get(metric_name, "project_defined_primary_metric")
 
 
 def map_project_result(
@@ -31,6 +89,24 @@ def map_project_result(
     raise ValueError("unsupported comparison project: %s" % project)
 
 
+def normalize_status(value: object, *, fallback: str = "completed") -> str:
+    normalized_fallback = str(fallback).strip().lower() or "completed"
+    raw_value = str(value).strip().lower() if value is not None else normalized_fallback
+    if raw_value in {"", "none", "null"}:
+        raw_value = normalized_fallback
+    alias_mapping = {
+        "success": "completed",
+        "succeeded": "completed",
+        "done": "completed",
+        "ok": "completed",
+        "cached": "skipped_cached",
+        "cache_hit": "skipped_cached",
+        "cache-hit": "skipped_cached",
+        "error": "failed",
+    }
+    return alias_mapping.get(raw_value, raw_value)
+
+
 def _map_fma_result(*, track: str, project: str, config_path: Path, result: Mapping[str, object]) -> dict[str, object]:
     timing = dict(result.get("timing") or {})
     baseline = dict(result.get("baseline") or {})
@@ -48,7 +124,7 @@ def _map_fma_result(*, track: str, project: str, config_path: Path, result: Mapp
         offline_time_s=_float_or_none(timing.get("offline_time_s")),
         online_time_s=_float_or_none(timing.get("online_time_s")),
         total_time_s=_float_or_none(timing.get("total_time_s")),
-        status=str(result.get("status", "completed")),
+        status=normalize_status(result.get("status"), fallback="completed"),
         metric_name=str(result.get("metric_name", "prob_true")),
         metric_value=_float_or_none(result.get("metric_value")),
         episodes_to_within_1pct=None,
@@ -57,6 +133,9 @@ def _map_fma_result(*, track: str, project: str, config_path: Path, result: Mapp
         budget_alpha=None,
         extra_fields={
             "map_name": result.get("map_name"),
+            "od_mode": result.get("od_mode"),
+            "train_ods_ref": result.get("train_ods_ref"),
+            "eval_ods_ref": result.get("eval_ods_ref"),
             "kappa": _float_or_none(result.get("kappa")),
             "tf": _float_or_none(result.get("tf")),
             "K": _int_or_none(result.get("K")),
@@ -79,7 +158,7 @@ def _map_fma_result(*, track: str, project: str, config_path: Path, result: Mapp
 
 def _map_ddp_result(*, track: str, project: str, config_path: Path, result: Mapping[str, object]) -> dict[str, object]:
     timing = dict(result.get("timing") or {})
-    status = "converged" if bool(result.get("ddp_converged")) else "completed"
+    status = normalize_status("converged" if bool(result.get("ddp_converged")) else result.get("status"), fallback="completed")
     return _base_row(
         track=track,
         project=project,
@@ -124,7 +203,7 @@ def _map_gp3_result(*, track: str, project: str, config_path: Path, result: Mapp
         offline_time_s=_float_or_none(timing.get("offline_time_s")),
         online_time_s=_float_or_none(timing.get("online_time_s")),
         total_time_s=_float_or_none(timing.get("total_time_s")),
-        status=str(result.get("status", "completed")),
+        status=normalize_status(result.get("status"), fallback="completed"),
         metric_name="competitive_ratio",
         metric_value=_float_or_none(result.get("competitive_ratio")),
         episodes_to_within_1pct=None,
@@ -175,7 +254,7 @@ def _map_ctd_result(*, track: str, project: str, config_path: Path, result: Mapp
                     timing.get("offline_time_s"),
                     timing.get("online_time_s"),
                 ),
-                status="completed",
+                status=normalize_status(result.get("status"), fallback="completed"),
                 metric_name=metric_name,
                 metric_value=metric_value,
                 episodes_to_within_1pct=_int_or_none(convergence_mapping.get("episodes_to_within_1pct")),
@@ -208,7 +287,7 @@ def _map_segac_result(*, track: str, project: str, config_path: Path, result: Ma
         offline_time_s=_float_or_none(timing.get("offline_time_s")),
         online_time_s=_float_or_none(timing.get("online_time_s")),
         total_time_s=_float_or_none(timing.get("total_time_s")),
-        status="completed",
+        status=normalize_status(result.get("status"), fallback="completed"),
         metric_name="mean_score",
         metric_value=_float_or_none(result.get("mean_score")),
         episodes_to_within_1pct=None,
@@ -236,7 +315,7 @@ def _map_gp4_result(*, track: str, project: str, config_path: Path, result: Mapp
         offline_time_s=_float_or_none(result.get("offline_time_s")),
         online_time_s=_float_or_none(result.get("online_time_s")),
         total_time_s=_float_or_none(result.get("total_time_s")),
-        status="completed",
+        status=normalize_status(result.get("status"), fallback="completed"),
         metric_name="on_time_arrival_probability",
         metric_value=_float_or_none(result.get("on_time_arrival_probability")),
         episodes_to_within_1pct=None,
@@ -271,7 +350,7 @@ def _map_ge_ddrl_result(*, track: str, project: str, config_path: Path, result: 
         offline_time_s=_float_or_none(result.get("offline_time_s")),
         online_time_s=_float_or_none(result.get("online_time_s")),
         total_time_s=_float_or_none(result.get("total_time_s")),
-        status=str(result.get("status", "completed")),
+        status=normalize_status(result.get("status"), fallback="completed"),
         metric_name=str(result.get("metric_name", "success_rate")),
         metric_value=_float_or_none(result.get("metric_value")),
         episodes_to_within_1pct=None,
@@ -324,7 +403,13 @@ def _base_row(
     row = {
         "schema_version": SCHEMA_VERSION,
         "track": track,
+        "benchmark_name": None,
+        "environment_name": None,
+        "track_group": None,
+        "paper_role": None,
+        "maturity_level": None,
         "project": project,
+        "algorithm": variant,
         "variant": variant,
         "run_name": result.get("run_name"),
         "scenario": result.get("scenario"),
@@ -338,8 +423,12 @@ def _base_row(
         "offline_time_s": offline_time_s,
         "online_time_s": online_time_s,
         "total_time_s": total_time_s,
-        "status": status,
+        "status": normalize_status(status, fallback="completed"),
+        "comparison_metric_name": UNIFIED_COMPARISON_METRIC_NAME,
         "metric_name": metric_name,
+        "native_metric_name": metric_name,
+        "metric_direction": _metric_direction(metric_name),
+        "metric_semantics": _metric_semantics(metric_name),
         "metric_value": metric_value,
         "episodes_to_within_1pct": episodes_to_within_1pct,
         "best_metric": best_metric,

@@ -11,34 +11,21 @@ shared_assets:
   migration_source_network_file: CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp
   migration_source_trip_file: CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_trips.tntp
 shared_definitions:
-  smoke_od_list: comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml
-  learning_seed_list: comparison/configs/seed_lists/learning_track_v1.yaml
+  canonical_shared_odlists: data/datasets/siouxfalls/odlists.yaml
 project_adapters:
   CTD_R:
-    scenario_family: sioux_falls_compare_1_24
+    scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_tables
-    adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` and `data/datasets/siouxfalls/demand.csv` through the public CTD_R loader while preserving the legacy `sioux_tntp` scenario kind for backward-compatible config layering.
+    adaptation: Acts as one of the four current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` and `data/datasets/siouxfalls/demand.csv` through the public CTD_R loader, consumes canonical `cost_std/cost_var` on the maintained shared path, and exposes one shared batch benchmark report over the repository-level `shared_eval` OD set.
   SEGAC_R:
-    scenario_family: sioux_single_compare_cpu
+    scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` through the existing `MapInfo` CSV contract while preserving `csv_name=sioux_network` for stable log and checkpoint naming.
+    adaptation: Acts as one of the four current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` through the existing `MapInfo` CSV contract and exposes one shared batch benchmark report over the repository-level `shared_eval` OD set.
   FMA_R:
-    scenario_family: sioux_compare_public
+    scenario_family: sioux_shared_benchmark
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for the migrated RFMA reproduction path while the baseline comparison reference still comes from the upstream `FMA/Networks` assets.
+    adaptation: Acts as one of the four current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for the migrated RFMA reproduction path, uses the shared `shared_eval` OD set for its formal batch benchmark, shares the same public metric `on_time_rate`, and still keeps the baseline comparison reference on the upstream `FMA/Networks` assets.
   GP4_R:
-    scenario_family: sioux_smoke
+    scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and mean values. Default smoke runs use `variance_source=canonical_edge_var` from the tracked root CSV, while `GP4_R/data/sioux_network.csv` remains an optional surrogate variance input for audit-only comparisons.
-  GE_DDRL_R:
-    scenario_family: sioux_smoke
-    dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and mean costs while preserving the GE-DDRL fixed-kappa deterministic sigma surrogate inside the repository-baseline loader.
-  DDP_R:
-    scenario_family: siouxfalls_shared_v1
-    dataset_mode: siouxfalls_shared_tntp_adapter
-    adaptation: Still reads the TNTP source topology from `CTD_R/data/TransportationNetworks/SiouxFalls/` and repository-level YAML OD definitions while root data migration remains in progress.
-  GP3_R:
-    scenario_family: siouxfalls_shared_v1
-    dataset_mode: gp3_public_mat_with_shared_od_adapter
-    adaptation: Reuses the public GP3 Sioux `.mat` assets while aligning OD definitions and benchmark naming to the repository-level shared SiouxFalls contract.
+    adaptation: Acts as one of the four current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and canonical edge variance, runs one maintained Gaussian GP4 path over each OD in the shared `shared_eval` set, and exposes one shared batch benchmark report through project-side aggregation.

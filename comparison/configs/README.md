@@ -2,25 +2,42 @@
 
 - Always keep repository-level comparison definitions under `comparison/configs/`.
 - Always keep shared benchmark metadata under `comparison/configs/benchmarks/`.
-- Always point each entry at a formal project run config under `*_R/configs/runs/`.
-- Always keep the public comparison split into independent tracks instead of forcing one fake total ranking.
-- Always allow a repository-wide total table only when each row keeps its original metric and contract labels.
-- Never mix routing metrics and learning metrics into one fake total ranking.
+- Always make each comparison entry point at project-side `benchmark_report.json` files.
+- Never make `comparison` responsible for project execution overrides.
+- Never keep historical generated-entry configs after the repository has moved to project-side benchmark reports.
 
-Current track configs:
+## Track Config Shape
 
-- `routing_track.yaml`
-- `learning_track.yaml`
-- `fma_track.yaml`
-- `gp4_track.yaml`
-- `ge_ddrl_track.yaml`
+Each read-only track config should declare:
 
-Supporting benchmark definitions:
+- `track`
+- `benchmark_name`
+- `benchmark_family`
+- `track_group`
+- `paper_role`
+- `maturity_level`
+- `environment_name`
+- `benchmark`
+- `entries`
+- `output`
 
-- `benchmarks/README.md`
-- `benchmarks/siouxfalls_shared_v1.yaml`
-- `od_lists/chengdu_weekday_peak_v1.yaml`
-- `od_lists/fma_sioux_public_v1.yaml`
-- `od_lists/gp4_sioux_smoke_v1.yaml`
-- `od_lists/siouxfalls_shared_smoke_v1.yaml`
-- `seed_lists/learning_track_v1.yaml`
+Each `entries` item should declare:
+
+- `project`
+- `report_glob` or `report_paths`
+
+Optional entry controls:
+
+- `row_metadata`
+- `include_aggregate_reports`
+
+`include_aggregate_reports` defaults to `false`. This keeps matrix-level project summaries from duplicating leaf benchmark rows in the total table. Set it to `true` only when the formal track is intentionally defined on project-level aggregate benchmark reports, such as the current shared batch comparison surface.
+
+## Current Read-Only Track
+
+- [`siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/siouxfalls_shared_v1.yaml): default shared SiouxFalls benchmark aggregation over project-side reports from the five current main sample projects `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `DDP_R`
+
+## Supporting Metadata
+
+- [`benchmarks/README.md`](/F:/project/RSPPaperReplication/comparison/configs/benchmarks/README.md)
+- [`benchmarks/siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/benchmarks/siouxfalls_shared_v1.yaml)
