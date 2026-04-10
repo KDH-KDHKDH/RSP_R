@@ -5,7 +5,18 @@ od_lists:
   - - 1
     - 24
   - - 2
-    - 23
+    - 13
+  shared_eval:
+  - - 1
+    - 24
+  - - 2
+    - 13
+  shared_eval_od_1_24:
+  - - 1
+    - 24
+  shared_eval_od_2_13:
+  - - 2
+    - 13
   learning_single_od:
   - - 1
     - 24

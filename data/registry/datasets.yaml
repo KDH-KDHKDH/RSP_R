@@ -5,6 +5,11 @@ canonical_contract:
   odlists_file: odlists.yaml
   demand_file_optional: demand.csv
   meta_file: meta.yaml
+  maintained_runtime_surface:
+    - edges.csv
+    - demand.csv
+    - odlists.yaml
+    - meta.yaml
   edge_columns:
     - edge_id
     - from
@@ -30,6 +35,7 @@ datasets:
     benchmark_tier: primary
     status: canonical_ready
     canonical_root: data/datasets/siouxfalls
+    maintained_random_edge_table: data/datasets/siouxfalls/edges.csv
     canonical_files:
       edges_csv: data/datasets/siouxfalls/edges.csv
       odlists_yaml: data/datasets/siouxfalls/odlists.yaml
@@ -42,7 +48,6 @@ datasets:
       - GP3/covSigma.mat
       - GP3/func_sioux_Amap.m
       - SEGAC_R/maps/SiouxFalls_network.csv
-      - GP4_R/data/sioux_network.csv
       - FMA_R/Networks/SiouxFalls/SiouxFalls_network.csv
       - FMA_R/Networks/SiouxFalls/variance.npy
       - GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx

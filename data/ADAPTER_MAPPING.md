@@ -6,7 +6,7 @@ This page summarizes how each project maps the canonical `data/` contract into i
 | --- | --- | --- | --- |
 | `DDP_R` | `from`, `to`, `length`, `cost_mean`, `cost_std`, `traversal_probability` | `odlists.yaml` | edge table with explicit `std` and traversal probability |
 | `GP3_R` | `from`, `to`, `cost_mean`, `cost_var` | `odlists.yaml` | derived incidence matrix + `mu` vector + covariance matrix |
-| `CTD_R` | `from`, `to`, `capacity`, `length`, `free_flow_time` | `demand.csv` | TNTP-like network view + TNTP-like demand view |
+| `CTD_R` | `from`, `to`, `capacity`, `length`, `free_flow_time`, `cost_std` | `demand.csv` | TNTP-like network view + TNTP-like demand view with canonical shared sigma |
 | `SEGAC_R` | `from`, `to`, `cost_mean`, `cost_var` | `odlists.yaml` | CSV with `From`, `To`, `Cost`, `Var` |
 | `FMA_R` | `from`, `to`, `cost_mean` | `odlists.yaml` | CSV with optional variance sidecar |
 | `GP4_R` | `from`, `to`, `cost_mean`, `cost_var` | `odlists.yaml` | graph edges with explicit mean and variance |

@@ -66,16 +66,17 @@ projects:
       - capacity
       - length
       - free_flow_time
+      - cost_std
     adapter_fields:
       init_node: from
       term_node: to
       capacity: capacity
       length: length
       free_flow_time: free_flow_time
+      std_cost: cost_std
     derived_runtime_assets:
       - tntp_network_view
       - tntp_trips_view
-      - sigma_vector_from_nu
     dataset_support:
       siouxfalls: supported_by_adapter
       chengdu: blocked_by_missing_full_demand_matrix
