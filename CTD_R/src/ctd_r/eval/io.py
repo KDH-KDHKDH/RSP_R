@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import math
 import random
 import re
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ class TntpEdge:
     capacity: float
     length: float
     free_flow_time: float
+    std_cost: float | None = None
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,7 @@ def load_tntp_network(network_path: Path) -> TntpNetwork:
                 capacity=float(tokens[2]),
                 length=float(tokens[3]),
                 free_flow_time=float(tokens[4]),
+                std_cost=None,
             )
         )
 
@@ -128,12 +131,26 @@ def _load_canonical_network_csv(network_path: Path) -> TntpNetwork:
         reader = csv.DictReader(handle)
         if reader.fieldnames is None:
             raise ValueError(f"canonical network csv missing header: {network_path}")
-        required = {"from", "to", "capacity", "length", "free_flow_time"}
+        required = {"from", "to", "capacity", "length", "cost_mean"}
         if not required.issubset(set(reader.fieldnames)):
             raise ValueError(f"canonical network csv missing required columns {sorted(required)}: {network_path}")
         for row in reader:
             init_node = int(str(row["from"]))
             term_node = int(str(row["to"]))
+            mean_cost = float(str(row["cost_mean"]))
+            cost_std_raw = row.get("cost_std")
+            cost_var_raw = row.get("cost_var")
+            if cost_std_raw not in {None, ""}:
+                std_cost = float(str(cost_std_raw))
+            elif cost_var_raw not in {None, ""}:
+                variance_value = float(str(cost_var_raw))
+                if variance_value < 0.0:
+                    raise ValueError(f"canonical network csv cost_var must be non-negative: {network_path}")
+                std_cost = math.sqrt(variance_value)
+            else:
+                raise ValueError(f"canonical network csv requires cost_std or cost_var: {network_path}")
+            if std_cost <= 0.0:
+                raise ValueError(f"canonical network csv cost_std must be > 0: {network_path}")
             node_ids.add(init_node)
             node_ids.add(term_node)
             edges.append(
@@ -142,7 +159,8 @@ def _load_canonical_network_csv(network_path: Path) -> TntpNetwork:
                     term_node=term_node,
                     capacity=float(str(row["capacity"])),
                     length=float(str(row["length"])),
-                    free_flow_time=float(str(row["free_flow_time"])),
+                    free_flow_time=mean_cost,
+                    std_cost=std_cost,
                 )
             )
     if not edges:
@@ -196,3 +214,14 @@ def generate_sigma_values(network: TntpNetwork, nu: float, seed: int) -> tuple[f
         raise ValueError(f"nu must be positive, got {nu}")
     rng = random.Random(seed)
     return tuple(rng.uniform(0.0, nu) * edge.free_flow_time for edge in network.edges)
+
+
+def load_canonical_sigma_values(network: TntpNetwork) -> tuple[float, ...]:
+    sigma_values: list[float] = []
+    for edge in network.edges:
+        if edge.std_cost is None:
+            raise ValueError("canonical sigma values require embedded std_cost on every edge")
+        if edge.std_cost <= 0.0:
+            raise ValueError(f"canonical std_cost must be > 0, got {edge.std_cost}")
+        sigma_values.append(edge.std_cost)
+    return tuple(sigma_values)

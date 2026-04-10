@@ -1,101 +1,50 @@
 # CTD_R
 
-`CTD_R` is currently a hybrid template:
+`CTD_R` is the maintained CTD sample project. The formal path now keeps only the shared `SiouxFalls` workflow and removes project-local demo datasets and archived legacy entrypoints.
 
-- Always use it as a lightweight template reference for `*_R` directories.
-- Always keep the `CTD` `toy / small graph / Sioux Falls` assets as runnable examples.
-- Always treat `CTD_R` as a repository-level consumer of the canonical root `siouxfalls` dataset for benchmark `siouxfalls_shared_v1`.
-- Never treat `outputs/` as the current formal result directory. Write new results under `artifacts/`.
+## Core Idea
 
-For the consolidated index, read [`../docs/R_PROJECTS_INDEX.md`](/F:/project/RSPPaperReplication/docs/R_PROJECTS_INDEX.md). For the dataset guide, read [`docs/data_inventory.md`](/F:/project/RSPPaperReplication/CTD_R/docs/data_inventory.md).
+`CTD_R` learns routing policies with the paper's `CMC / CTD / CTD(lambda)` family on one shared benchmark contract. The project keeps the original algorithm distinction, but formal execution, dataset loading, and benchmark reporting are simplified to one repository-level data source and one result contract.
 
-## Structure
+## Dataset
 
-```text
-CTD_R/
-  artifacts/
-    official/
-    tuning/
-    logs/
-  configs/
-    scenarios/
-    presets/
-    runs/
-    legacy/
-  docs/
-    legacy/
-  outputs/
-  scripts/
-    legacy/
-    run_single.py
-    run_batch.py
-    run_matrix.py
-  src/ctd_r/
-    algo/
-    eval/
-    app/
-    legacy/
-  tests/
-```
+- Formal runs read [`data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv), [`data/datasets/siouxfalls/demand.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/demand.csv), and [`data/datasets/siouxfalls/odlists.yaml`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/odlists.yaml).
+- On the maintained shared path, edge uncertainty is read directly from canonical `cost_std` or `cost_var` in [`data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv).
+- `nu + seed` sigma generation is now retained only for legacy TNTP-style inputs and is no longer part of the maintained shared `SiouxFalls` path.
+- `od_mode: single` reads the first OD from the referenced shared list.
+- `od_mode: multi` reads the full referenced shared list.
+- The maintained default single sample is `1 -> 24`.
 
-## Environment
+## Data Flow
 
-Run:
+1. [`scripts/run_single.py`](/F:/project/RSPPaperReplication/CTD_R/scripts/run_single.py), [`scripts/run_batch.py`](/F:/project/RSPPaperReplication/CTD_R/scripts/run_batch.py), and [`scripts/run_matrix.py`](/F:/project/RSPPaperReplication/CTD_R/scripts/run_matrix.py) load layered JSON from `configs/runs/`.
+2. [`src/ctd_r/app/config.py`](/F:/project/RSPPaperReplication/CTD_R/src/ctd_r/app/config.py) resolves the shared OD contract and runtime paths.
+3. [`src/ctd_r/app/runner.py`](/F:/project/RSPPaperReplication/CTD_R/src/ctd_r/app/runner.py) loads the shared root dataset, reads canonical edge variance, runs the CTD algorithms, and standardizes timing and metrics.
+4. [`src/ctd_r/app/experiment.py`](/F:/project/RSPPaperReplication/CTD_R/src/ctd_r/app/experiment.py) aggregates batch and matrix runs.
+
+## Formal Entrypoints
 
 ```bash
-conda activate wangdao
-python -V
+conda run -n wangdao python CTD_R/scripts/run_single.py CTD_R/configs/runs/sioux_smoke.json
+conda run -n wangdao python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_shared_benchmark_batch.json
+conda run -n wangdao python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_zeta_scan_smoke.json
+conda run -n wangdao python CTD_R/scripts/run_matrix.py CTD_R/configs/runs/template_matrix_smoke.json
 ```
 
-Current verified Python range stays `>= 3.9`.
+The formal shared comparison entry is `sioux_shared_benchmark_batch`, which aggregates the shared `shared_eval` OD set into one project-side batch benchmark report.
+This batch path is not a joint multi-OD learner; it reruns the maintained CTD single-run core over each shared OD pair and then writes one aggregate public benchmark row.
 
-## Quick Start
+## Outputs
 
-1. Run toy smoke:
+- Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
+- Each formal run writes `result.json`, `benchmark_report.json`, and `logs/`.
+- Tuning outputs go to `artifacts/tuning/`.
+- Public benchmark rows keep `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
+- Native CTD convergence metrics stay in `native_metrics`.
+
+## Validation
 
 ```bash
-python CTD_R\scripts\run_single.py CTD_R\configs\runs\toy_smoke.json
+conda run -n wangdao python -m pytest -q CTD_R/tests/test_single_run.py CTD_R/tests/test_batch_run.py CTD_R/tests/test_matrix_run.py CTD_R/tests/test_runtime.py
+conda run -n wangdao python -m pytest -q test_replication_layout.py
 ```
-
-2. Run small-graph smoke:
-
-```bash
-python CTD_R\scripts\run_single.py CTD_R\configs\runs\small_graph_smoke.json
-```
-
-3. Run Sioux Falls smoke:
-
-```bash
-python CTD_R\scripts\run_single.py CTD_R\configs\runs\sioux_smoke.json
-```
-
-4. Run a sweep:
-
-```bash
-python CTD_R\scripts\run_batch.py CTD_R\configs\runs\sioux_zeta_scan_smoke.json
-```
-
-5. Run the matrix wrapper:
-
-```bash
-python CTD_R\scripts\run_matrix.py CTD_R\configs\runs\template_matrix_smoke.json
-```
-
-## Reading Order
-
-- Start with [`scripts/run_single.py`](/F:/project/RSPPaperReplication/CTD_R/scripts/run_single.py).
-- Then read [`src/ctd_r/app/config.py`](/F:/project/RSPPaperReplication/CTD_R/src/ctd_r/app/config.py).
-- Then read [`src/ctd_r/app/runner.py`](/F:/project/RSPPaperReplication/CTD_R/src/ctd_r/app/runner.py).
-- Then read [`src/ctd_r/algo/td_learning.py`](/F:/project/RSPPaperReplication/CTD_R/src/ctd_r/algo/td_learning.py).
-
-## Docs
-
-- Template docs: [`docs/README.md`](/F:/project/RSPPaperReplication/CTD_R/docs/README.md)
-- Project status: [`docs/project_status.md`](/F:/project/RSPPaperReplication/CTD_R/docs/project_status.md)
-- Review standard: [`docs/review_standard.md`](/F:/project/RSPPaperReplication/CTD_R/docs/review_standard.md)
-- Comparison plan: [`docs/comparison_plan.md`](/F:/project/RSPPaperReplication/CTD_R/docs/comparison_plan.md)
-- Comparison review standard: [`docs/comparison_review_standard.md`](/F:/project/RSPPaperReplication/CTD_R/docs/comparison_review_standard.md)
-- Dataset guide: [`docs/data_inventory.md`](/F:/project/RSPPaperReplication/CTD_R/docs/data_inventory.md)
-- Config guide: [`configs/README.md`](/F:/project/RSPPaperReplication/CTD_R/configs/README.md)
-- Script guide: [`scripts/README.md`](/F:/project/RSPPaperReplication/CTD_R/scripts/README.md)
-- Legacy phase audits: [`docs/legacy`](/F:/project/RSPPaperReplication/CTD_R/docs/legacy)

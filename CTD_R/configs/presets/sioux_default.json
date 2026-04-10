@@ -1,6 +1,6 @@
 {
-  "episodes": 2500,
-  "average_runs": 3,
+  "episodes": 600,
+  "average_runs": 1,
   "interval": 50,
   "epsilon": 0.5,
   "zeta": 1.0,
@@ -8,10 +8,17 @@
   "beta": 0.001,
   "lambda_mean": 0.8,
   "lambda_variance": 0.8,
-  "seed": 23,
+  "seed": 0,
   "algorithms": [
     "cmc",
     "ctd",
     "ctd_lambda"
-  ]
+  ],
+  "comparison_eval": {
+    "enabled": true,
+    "evaluation_episodes": 2048,
+    "budget_alpha": 1.05,
+    "budget_source": "let_path_mean_cost",
+    "seed_offset": 100000
+  }
 }

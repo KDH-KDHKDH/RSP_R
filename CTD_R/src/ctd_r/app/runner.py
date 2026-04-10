@@ -1,9 +1,6 @@
 from __future__ import annotations
 
 import math
-import random
-import statistics
-from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
 
@@ -11,203 +8,7 @@ from ctd_r.algo.td_learning import SUPPORTED_ALGORITHMS, run_algorithm_suite, wr
 from ctd_r.app.config import BatchRunConfig, ComparisonEvalConfig, SingleRunConfig, load_single_run_config
 from ctd_r.app.runlog import annotate_runtime_summary, close_runtime_session, create_runtime_session, load_latest_resume_snapshots
 from ctd_r.eval.graph import build_graph, enumerate_path_metrics, estimate_path_success_rate, shortest_path_by_edge_cost
-from ctd_r.eval.io import generate_sigma_values, load_tntp_network, load_tntp_trips
-from ctd_r.eval.toy import ToyNetwork, default_toy_network
-
-
-@dataclass(frozen=True)
-class ToyRunResult:
-    q_mean_history: tuple[tuple[float, ...], ...]
-    q_variance_history: tuple[tuple[float, ...], ...]
-    performance_history: tuple[float, ...]
-    final_q_mean: tuple[float, ...]
-    final_q_variance: tuple[float, ...]
-    final_q_table: tuple[float, ...]
-    final_best_action: int
-
-
-def _epsilon_greedy_action(q_table: tuple[float, ...], epsilon: float, rng: random.Random) -> int:
-    actions = list(range(len(q_table)))
-    if rng.random() >= epsilon:
-        return min(actions, key=q_table.__getitem__)
-    return actions[rng.randrange(len(actions))]
-
-
-def _run_single_toy_training(config: SingleRunConfig, network: ToyNetwork, seed: int) -> ToyRunResult:
-    rng = random.Random(seed)
-    q_mean = [0.0 for _ in range(network.action_count)]
-    q_variance = [0.0 for _ in range(network.action_count)]
-    q_mean_history: list[tuple[float, ...]] = []
-    q_variance_history: list[tuple[float, ...]] = []
-    performance_history: list[float] = []
-
-    for episode_index in range(config.episodes):
-        q_mean_history.append(tuple(q_mean))
-        q_variance_history.append(tuple(q_variance))
-        q_table = tuple(
-            q_mean[action] + float(config.zeta) * math.sqrt(max(q_variance[action], 0.0))
-            for action in range(network.action_count)
-        )
-        action = _epsilon_greedy_action(q_table=q_table, epsilon=config.epsilon, rng=rng)
-        reward = network.sample_reward(action_index=action, rng=rng)
-        delta = reward - q_mean[action]
-        q_mean[action] = q_mean[action] + config.alpha * delta
-        delta_variance = delta * delta - q_variance[action]
-        q_variance[action] = q_variance[action] + config.beta * delta_variance
-        if (episode_index + 1) % config.interval == 0:
-            updated_q_table = tuple(
-                q_mean[index] + float(config.zeta) * math.sqrt(max(q_variance[index], 0.0))
-                for index in range(network.action_count)
-            )
-            best_action = min(range(network.action_count), key=updated_q_table.__getitem__)
-            performance_history.append(network.objective_value(best_action, float(config.zeta)))
-
-    final_q_table = tuple(
-        q_mean[index] + float(config.zeta) * math.sqrt(max(q_variance[index], 0.0))
-        for index in range(network.action_count)
-    )
-    final_best_action = min(range(network.action_count), key=final_q_table.__getitem__)
-    return ToyRunResult(
-        q_mean_history=tuple(q_mean_history),
-        q_variance_history=tuple(q_variance_history),
-        performance_history=tuple(performance_history),
-        final_q_mean=tuple(q_mean),
-        final_q_variance=tuple(q_variance),
-        final_q_table=final_q_table,
-        final_best_action=final_best_action,
-    )
-
-
-def _aggregate_history(history_runs: list[tuple[tuple[float, ...], ...]]) -> dict[str, list[list[float]]]:
-    history_mean: list[list[float]] = []
-    history_std: list[list[float]] = []
-    for episode_index in range(len(history_runs[0])):
-        episode_mean: list[float] = []
-        episode_std: list[float] = []
-        for action_index in range(len(history_runs[0][episode_index])):
-            values = [run[episode_index][action_index] for run in history_runs]
-            episode_mean.append(statistics.fmean(values))
-            episode_std.append(statistics.pstdev(values))
-        history_mean.append(episode_mean)
-        history_std.append(episode_std)
-    return {"mean": history_mean, "std": history_std}
-
-
-def _aggregate_vector(vectors: list[tuple[float, ...]]) -> dict[str, list[float]]:
-    return {
-        "mean": [statistics.fmean([vector[index] for vector in vectors]) for index in range(len(vectors[0]))],
-        "std": [statistics.pstdev([vector[index] for vector in vectors]) for index in range(len(vectors[0]))],
-    }
-
-
-def _run_toy(config: SingleRunConfig, network: ToyNetwork | None = None) -> dict[str, object]:
-    toy_network = network or default_toy_network()
-    run_results = [
-        _run_single_toy_training(config=config, network=toy_network, seed=config.seed + run_index)
-        for run_index in range(config.average_runs)
-    ]
-    q_mean_history = _aggregate_history([result.q_mean_history for result in run_results])
-    q_variance_history = _aggregate_history([result.q_variance_history for result in run_results])
-    performance_history = _aggregate_vector([result.performance_history for result in run_results])
-    final_q_mean = _aggregate_vector([result.final_q_mean for result in run_results])
-    final_q_variance = _aggregate_vector([result.final_q_variance for result in run_results])
-    final_q_table = _aggregate_vector([result.final_q_table for result in run_results])
-    best_action_counts = [0 for _ in range(toy_network.action_count)]
-    for result in run_results:
-        best_action_counts[result.final_best_action] += 1
-    best_action_index = min(range(toy_network.action_count), key=final_q_table["mean"].__getitem__)
-    return {
-        "schema_version": "ctd_r.v1",
-        "algorithm": "CTD",
-        "mode": "single",
-        "scenario": config.scenario_name,
-        "run_name": config.run_name,
-        "phase": "template_single_toy",
-        "seed": config.seed,
-        "config": {
-            "episodes": config.episodes,
-            "average_runs": config.average_runs,
-            "interval": config.interval,
-            "epsilon": config.epsilon,
-            "zeta": config.zeta,
-            "alpha": config.alpha,
-            "beta": config.beta,
-            "seed": config.seed,
-        },
-        "toy_network": {
-            "mean_values": list(toy_network.mean_values),
-            "std_values": list(toy_network.std_values),
-            "true_objective_values": [
-                toy_network.objective_value(action_index, float(config.zeta)) for action_index in range(toy_network.action_count)
-            ],
-            "true_best_action_1based": toy_network.best_action(float(config.zeta)) + 1,
-        },
-        "final": {
-            "best_action_index_1based": best_action_index + 1,
-            "best_action_counts_1based": {str(index + 1): count for index, count in enumerate(best_action_counts)},
-            "q_mean": final_q_mean,
-            "q_variance": final_q_variance,
-            "q_table": final_q_table,
-        },
-        "histories": {
-            "q_mean": q_mean_history,
-            "q_variance": q_variance_history,
-            "performance": performance_history,
-        },
-    }
-
-
-def _run_small_graph(config: SingleRunConfig) -> dict[str, object]:
-    graph = build_graph(config.edges, origin=int(config.origin), destination=int(config.destination))
-    path_metrics = enumerate_path_metrics(graph=graph, zeta=float(config.zeta))
-    true_best_path = min(path_metrics, key=lambda item: item.objective_value)
-    training_started = perf_counter()
-    summary = run_algorithm_suite(
-        graph=graph,
-        algorithms=config.algorithms,
-        episodes=config.episodes,
-        average_runs=config.average_runs,
-        interval=config.interval,
-        epsilon=config.epsilon,
-        zeta=float(config.zeta),
-        alpha=config.alpha,
-        beta=config.beta,
-        lambda_mean=float(config.lambda_mean),
-        lambda_variance=float(config.lambda_variance),
-        seed=config.seed,
-        max_steps=int(config.max_steps),
-        reference_path=true_best_path,
-        phase_name="template_single_small_graph",
-        run_name=config.run_name,
-        extra_config={"scenario": config.scenario_name, "schema_version": "ctd_r.v1", "algorithm": "CTD", "mode": "single"},
-        reference_label="true_best_path",
-    )
-    training_time_s = perf_counter() - training_started
-    summary["scenario"] = config.scenario_name
-    summary["schema_version"] = "ctd_r.v1"
-    summary["algorithm"] = "CTD"
-    summary["mode"] = "single"
-    summary["origin"] = config.origin
-    summary["destination"] = config.destination
-    summary["seed"] = config.seed
-    summary["zeta"] = config.zeta
-    _run_comparison_eval(
-        config=config,
-        comparison_eval=config.comparison_eval,
-        graph=graph,
-        let_path=true_best_path,
-        reference_path=true_best_path,
-        summary=summary,
-    )
-    summary["timing"] = {
-        "reference_prep_time_s": 0.0,
-        "training_time_s": training_time_s,
-        "evaluation_time_s": 0.0,
-        "offline_time_s": training_time_s,
-        "online_time_s": 0.0,
-        "total_time_s": training_time_s,
-    }
-    return summary
+from ctd_r.eval.io import generate_sigma_values, load_canonical_sigma_values, load_tntp_network, load_tntp_trips
 
 
 def _lognormal_params(mean_value: float, std_value: float) -> dict[str, float]:
@@ -257,6 +58,126 @@ def _resolve_sioux_source_repo(dataset_mode: str) -> str:
     if dataset_mode == "root_siouxfalls_canonical_tables":
         return "repository_root_data"
     return "TransportationNetworks"
+
+
+def _resolve_sigma_values(config: SingleRunConfig, *, dataset_mode: str, network) -> tuple[float, ...]:
+    if dataset_mode == "root_siouxfalls_canonical_tables":
+        return load_canonical_sigma_values(network)
+    if config.nu is None:
+        raise ValueError("legacy TNTP sioux run requires nu")
+    return generate_sigma_values(network=network, nu=float(config.nu), seed=config.seed)
+
+
+def _benchmark_report_path(output_path: Path) -> Path:
+    return output_path.parent / "benchmark_report.json"
+
+
+def _apply_standard_timing(summary: dict[str, object]) -> None:
+    timing = dict(summary.get("timing") or {})
+    training_time_s = float(timing.get("training_time_s", 0.0) or 0.0)
+    decision_time_s = float(timing.get("evaluation_time_s", 0.0) or 0.0)
+    reference_time_s = float(timing.get("reference_prep_time_s", 0.0) or 0.0)
+    timing["train_time_s"] = training_time_s
+    timing["decision_time_s"] = decision_time_s
+    timing["reference_time_s"] = reference_time_s
+    timing["setup_time_s"] = reference_time_s
+    timing["offline_time_s"] = training_time_s
+    timing["online_time_s"] = decision_time_s
+    timing["total_time_s"] = float(timing.get("total_time_s", reference_time_s + training_time_s + decision_time_s) or 0.0)
+    summary["timing"] = timing
+
+
+def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig) -> list[dict[str, object]]:
+    benchmark_name = config.benchmark.name
+    if benchmark_name is None:
+        return []
+    timing = dict(summary.get("timing") or {})
+    algorithms = summary.get("algorithms")
+    if not isinstance(algorithms, dict):
+        return []
+    rows: list[dict[str, object]] = []
+    for algorithm_name, algorithm_summary in algorithms.items():
+        if not isinstance(algorithm_summary, dict):
+            continue
+        comparison_eval = dict(algorithm_summary.get("comparison_eval") or {})
+        metric_value = comparison_eval.get("metric_value")
+        if metric_value is None:
+            metric_value = algorithm_summary.get("final_policy_objective")
+        convergence = dict(algorithm_summary.get("convergence") or {})
+        rows.append(
+            {
+                "schema_version": "benchmark_row.v1",
+                "track": benchmark_name,
+                "benchmark_name": benchmark_name,
+                "benchmark_family": config.benchmark.family,
+                "environment_name": "wangdao",
+                "track_group": "benchmark",
+                "paper_role": "project_report",
+                "maturity_level": "project_side",
+                "algorithm": str(algorithm_name),
+                "project": "CTD_R",
+                "variant": str(algorithm_name),
+                "run_name": summary.get("run_name"),
+                "scenario": summary.get("scenario"),
+                "origin": summary.get("origin"),
+                "destination": summary.get("destination"),
+                "seed": summary.get("seed"),
+                "requested_device": "cpu",
+                "resolved_device": "cpu",
+                "setup_time_s": timing.get("setup_time_s"),
+                "offline_time_s": timing.get("offline_time_s"),
+                "online_time_s": timing.get("online_time_s"),
+                "train_time_s": timing.get("train_time_s"),
+                "decision_time_s": timing.get("decision_time_s"),
+                "total_time_s": timing.get("total_time_s"),
+                "status": "completed",
+                "metric_name": config.benchmark.metric_name,
+                "metric_value": None if metric_value is None else float(metric_value),
+                "episodes_to_within_1pct": convergence.get("episodes_to_within_1pct_sustained")
+                if convergence.get("episodes_to_within_1pct_sustained") is not None
+                else convergence.get("episodes_to_within_1pct"),
+                "best_metric": None,
+                "episodes_ran": summary.get("config", {}).get("episodes") if isinstance(summary.get("config"), dict) else None,
+                "budget_alpha": comparison_eval.get("budget_alpha"),
+                "config_path": str(config.output_path),
+                "dataset_mode": summary.get("dataset_mode"),
+                "evaluation_contract": summary.get("evaluation_contract"),
+                "time_contract": summary.get("time_contract"),
+            }
+        )
+    return rows
+
+
+def _write_benchmark_report(summary: dict[str, object], *, config: SingleRunConfig) -> None:
+    if config.benchmark.name is None:
+        return
+    report_path = _benchmark_report_path(config.output_path)
+    benchmark_rows = _build_benchmark_rows(summary, config=config)
+    report = {
+        "schema_version": "project_benchmark.v1",
+        "report_kind": "single",
+        "is_aggregate": False,
+        "project": "CTD_R",
+        "benchmark_name": config.benchmark.name,
+        "benchmark_family": config.benchmark.family,
+        "metric_name": config.benchmark.metric_name,
+        "run_name": summary.get("run_name"),
+        "scenario": summary.get("scenario"),
+        "result_path": str(config.output_path),
+        "log_path": summary.get("log_path"),
+        "benchmark_rows": benchmark_rows,
+        "native_metrics": {
+            "algorithms": summary.get("algorithms"),
+            "comparison_eval": summary.get("comparison_eval"),
+        },
+    }
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(__import__("json").dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    summary["benchmark_name"] = config.benchmark.name
+    summary["benchmark_family"] = config.benchmark.family
+    summary["benchmark_metric_name"] = config.benchmark.metric_name
+    summary["benchmark_rows"] = benchmark_rows
+    summary["benchmark_report_path"] = str(report_path)
 
 
 def _run_comparison_eval(
@@ -344,7 +265,8 @@ def _run_sioux(
     dataset_mode = _resolve_sioux_dataset_mode(config)
     network = load_tntp_network(Path(config.network_path))
     trips = load_tntp_trips(Path(config.trips_path))
-    sigma_values = generate_sigma_values(network=network, nu=float(config.nu), seed=config.seed)
+    sigma_values = _resolve_sigma_values(config, dataset_mode=dataset_mode, network=network)
+    edge_variance_source = "canonical_cost_std" if dataset_mode == "root_siouxfalls_canonical_tables" else "legacy_nu_seed_sigma"
     edge_specs = []
     for edge_id, (edge, sigma_value) in enumerate(zip(network.edges, sigma_values), start=1):
         edge_specs.append(
@@ -389,9 +311,13 @@ def _run_sioux(
             "algorithm": "CTD",
             "mode": "single",
             "scenario": config.scenario_name,
+            "od_mode": config.od_mode,
+            "train_ods_ref": config.train_ods_ref,
+            "eval_ods_ref": config.eval_ods_ref,
             "dataset_mode": dataset_mode,
             "evaluation_contract": "training_core_plus_post_train_success_eval",
             "time_contract": "reference_prep_plus_offline_train_plus_online_eval",
+            "edge_variance_source": edge_variance_source,
             "nu": config.nu,
             "network_path": str(config.network_path),
             "trips_path": str(config.trips_path),
@@ -415,6 +341,9 @@ def _run_sioux(
     summary["destination"] = config.destination
     summary["seed"] = config.seed
     summary["zeta"] = config.zeta
+    summary["od_mode"] = config.od_mode
+    summary["train_ods_ref"] = config.train_ods_ref
+    summary["eval_ods_ref"] = config.eval_ods_ref
     summary["dataset_mode"] = dataset_mode
     summary["evaluation_contract"] = "training_core_plus_post_train_success_eval"
     summary["time_contract"] = "reference_prep_plus_offline_train_plus_online_eval"
@@ -431,6 +360,7 @@ def _run_sioux(
         "zones": network.zone_count,
         "total_od_flow": trips.total_od_flow,
         "source_repo": _resolve_sioux_source_repo(dataset_mode),
+        "edge_variance_source": edge_variance_source,
     }
     _run_comparison_eval(
         config=config,
@@ -449,24 +379,11 @@ def _run_sioux(
         "online_time_s": evaluation_time_s,
         "total_time_s": reference_prep_time_s + training_time_s + evaluation_time_s,
     }
+    _apply_standard_timing(summary)
     return summary
 
 
 def execute_single_config(config: SingleRunConfig) -> dict[str, object]:
-    if config.kind == "toy":
-        toy_started = perf_counter()
-        summary = _run_toy(config)
-        total_time_s = perf_counter() - toy_started
-        summary["timing"] = {
-            "reference_prep_time_s": 0.0,
-            "training_time_s": total_time_s,
-            "evaluation_time_s": 0.0,
-            "offline_time_s": total_time_s,
-            "online_time_s": 0.0,
-            "total_time_s": total_time_s,
-        }
-        write_json_summary(summary, config.output_path)
-        return summary
     runtime_session = create_runtime_session(
         mode="single",
         run_name=config.run_name,
@@ -488,9 +405,7 @@ def execute_single_config(config: SingleRunConfig) -> dict[str, object]:
             output_path=config.output_path,
             resume_enabled=config.resume.enabled,
         )
-        if config.kind == "small_graph":
-            summary = _run_small_graph(config)
-        elif config.kind == "sioux_tntp":
+        if config.kind == "sioux_tntp":
             resume_snapshots = _load_resume_snapshots(config, phase_name="template_single_sioux")
             if resume_snapshots is not None:
                 for snapshot in resume_snapshots.values():
@@ -499,6 +414,8 @@ def execute_single_config(config: SingleRunConfig) -> dict[str, object]:
         else:
             raise ValueError(f"unsupported single-run kind: {config.kind}")
         annotate_runtime_summary(summary, runtime_session)
+        _apply_standard_timing(summary)
+        _write_benchmark_report(summary, config=config)
         write_json_summary(summary, config.output_path)
         runtime_session.logger.log(
             "run_done",
@@ -517,7 +434,22 @@ def run_single(config: str | Path | SingleRunConfig) -> dict[str, object]:
     return execute_single_config(resolved_config)
 
 
-def single_config_from_batch(config: BatchRunConfig, *, run_name: str, output_path: Path, zeta: float | None, lambda_variance: float | None, seed_offset: int = 0) -> SingleRunConfig:
+def single_config_from_batch(
+    config: BatchRunConfig,
+    *,
+    run_name: str,
+    output_path: Path,
+    zeta: float | None,
+    lambda_variance: float | None,
+    seed_offset: int = 0,
+    origin: int | None = None,
+    destination: int | None = None,
+    od_mode: str | None = None,
+    train_ods_ref: str | None = None,
+    eval_ods_ref: str | None = None,
+    train_ods: tuple[tuple[int, int], ...] | None = None,
+    eval_ods: tuple[tuple[int, int], ...] | None = None,
+) -> SingleRunConfig:
     return SingleRunConfig(
         mode="single",
         kind=config.kind,
@@ -540,10 +472,16 @@ def single_config_from_batch(config: BatchRunConfig, *, run_name: str, output_pa
         lambda_variance=lambda_variance if lambda_variance is not None else config.lambda_variance,
         algorithms=config.algorithms,
         max_steps=config.max_steps,
-        origin=config.origin,
-        destination=config.destination,
+        origin=config.origin if origin is None else origin,
+        destination=config.destination if destination is None else destination,
+        od_mode=config.od_mode if od_mode is None else od_mode,
+        train_ods_ref=config.train_ods_ref if train_ods_ref is None else train_ods_ref,
+        eval_ods_ref=config.eval_ods_ref if eval_ods_ref is None else eval_ods_ref,
+        train_ods=config.train_ods if train_ods is None else train_ods,
+        eval_ods=config.eval_ods if eval_ods is None else eval_ods,
         network_path=config.network_path,
         trips_path=config.trips_path,
         nu=config.nu,
         comparison_eval=config.comparison_eval,
+        benchmark=config.benchmark,
     )

@@ -3,10 +3,10 @@
   "run_name": "sioux_smoke",
   "scenario": "../scenarios/sioux_falls_smoke.json",
   "preset": "../presets/sioux_default.json",
-  "output_path": "../../artifacts/official/sioux_smoke.json",
+  "output_path": "../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_smoke/result.json",
   "output": {
-    "log_dir": "../../artifacts/logs",
-    "ckpt_dir": "../../artifacts/logs/checkpoints",
+    "log_dir": "../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_smoke/logs",
+    "ckpt_dir": "../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_smoke/checkpoints",
     "log_name_pattern": "{csv}_{mode}_{ts}.log",
     "ckpt_name_pattern": "{csv}_{mode}_{ts}_{algorithm}_run{run}_{tag}.ckpt.json"
   },
@@ -25,6 +25,6 @@
   },
   "resume": {
     "enabled": false,
-    "checkpoint_dir": "../../artifacts/logs/checkpoints"
+    "checkpoint_dir": "../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_smoke/checkpoints"
   }
 }

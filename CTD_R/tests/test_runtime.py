@@ -69,6 +69,9 @@ def test_resume_roundtrip_works_for_short_sioux_run() -> None:
         "resume": {
             "enabled": False,
             "checkpoint_dir": str(checkpoint_dir)
+        },
+        "comparison_eval": {
+            "enabled": False
         }
     }
 

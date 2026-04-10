@@ -24,23 +24,23 @@ def _make_local_tmp_dir() -> Path:
     return tmp_dir
 
 
-def test_load_single_run_config_reads_layered_toy_run() -> None:
-    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "toy_smoke.json")
-    assert config.kind == "toy"
-    assert config.scenario_name == "toy_smoke"
-    assert config.zeta == 1.0
-
-
-def test_load_single_run_config_reads_compare_eval_contract() -> None:
-    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_compare_1_24.json")
+def test_load_single_run_config_reads_shared_sioux_default_contract() -> None:
+    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_smoke.json")
     assert config.kind == "sioux_tntp"
-    assert config.network_path is not None
-    assert config.network_path.name == "edges.csv"
-    assert config.trips_path is not None
-    assert config.trips_path.name == "demand.csv"
+    assert config.od_mode == "single"
+    assert config.train_ods_ref == "shared_eval"
+    assert config.eval_ods_ref == "shared_eval"
+    assert config.train_ods == ((1, 24),)
+    assert config.eval_ods == ((1, 24),)
+    assert config.origin == 1
+    assert config.destination == 24
+    assert config.max_steps == 24
+    assert config.nu is None
+    assert config.seed == 0
     assert config.comparison_eval.enabled is True
     assert config.comparison_eval.budget_alpha == 1.05
-    assert config.comparison_eval.evaluation_episodes == 2048
+    assert config.benchmark.name == "siouxfalls_shared_v1"
+    assert config.benchmark.metric_name == "on_time_rate"
 
 
 def test_canonical_sioux_csv_loaders_match_public_contract() -> None:
@@ -53,21 +53,11 @@ def test_canonical_sioux_csv_loaders_match_public_contract() -> None:
     assert network.edges[0].init_node == 1
     assert network.edges[0].term_node == 2
     assert network.edges[0].free_flow_time == 6.0
+    assert network.edges[0].std_cost is not None
+    assert network.edges[0].std_cost > 0.0
     assert trips.zone_count == 24
     assert trips.total_od_flow == 360600.0
     assert trips.demand[1][24] == 100.0
-
-
-def test_run_single_executes_toy_and_small_graph() -> None:
-    toy_summary = run_single(PROJECT_ROOT / "configs" / "runs" / "toy_smoke.json")
-    assert toy_summary["mode"] == "single"
-    assert toy_summary["scenario"] == "toy_smoke"
-    assert toy_summary["toy_network"]["true_best_action_1based"] == 1
-
-    graph_summary = run_single(PROJECT_ROOT / "configs" / "runs" / "small_graph_smoke.json")
-    assert graph_summary["mode"] == "single"
-    assert graph_summary["scenario"] == "small_graph_smoke"
-    assert graph_summary["true_best_path"]["edge_ids"] == [1, 5]
 
 
 def test_run_single_executes_short_sioux_override() -> None:
@@ -104,17 +94,28 @@ def test_run_single_executes_short_sioux_override() -> None:
     assert summary["mode"] == "single"
     assert summary["scenario"] == "sioux_falls_smoke"
     assert summary["origin"] == 1
-    assert summary["destination"] == 15
+    assert summary["destination"] == 24
+    assert summary["od_mode"] == "single"
+    assert summary["train_ods_ref"] == "shared_eval"
+    assert summary["eval_ods_ref"] == "shared_eval"
     assert summary["seed"] == 0
     assert summary["dataset_mode"] == "root_siouxfalls_canonical_tables"
     assert summary["evaluation_contract"] == "training_core_plus_post_train_success_eval"
     assert summary["time_contract"] == "reference_prep_plus_offline_train_plus_online_eval"
+    assert summary["data_audit"]["edge_variance_source"] == "canonical_cost_std"
+    assert summary["benchmark_name"] == "siouxfalls_shared_v1"
+    assert summary["benchmark_metric_name"] == "on_time_rate"
     assert summary["data_audit"]["source_repo"] == "repository_root_data"
-    assert summary["timing"]["offline_time_s"] >= 0.0
-    assert summary["timing"]["total_time_s"] >= summary["timing"]["offline_time_s"]
+    assert summary["timing"]["setup_time_s"] >= 0.0
+    assert summary["timing"]["train_time_s"] >= 0.0
+    assert summary["timing"]["decision_time_s"] >= 0.0
+    assert summary["timing"]["total_time_s"] >= summary["timing"]["train_time_s"]
     algorithm_summary = summary["algorithms"]["ctd_lambda"]
     assert algorithm_summary["comparison_eval"]["metric_name"] == "success_rate"
     assert algorithm_summary["comparison_eval"]["budget_alpha"] == 1.05
     assert 0.0 <= algorithm_summary["comparison_eval"]["metric_value"] <= 1.0
     assert Path(summary["log_path"]).is_file()
+    assert Path(summary["benchmark_report_path"]).is_file()
+    benchmark_report = json.loads(Path(summary["benchmark_report_path"]).read_text(encoding="utf-8"))
+    assert benchmark_report["benchmark_rows"][0]["setup_time_s"] >= 0.0
     shutil.rmtree(tmp_dir)

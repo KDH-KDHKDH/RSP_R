@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from ctd_r.algo.td_learning import write_json_summary
 from ctd_r.app.config import BatchRunConfig, MatrixRunConfig, load_batch_run_config, load_matrix_run_config
 from ctd_r.app.runlog import CheckpointConfig, EarlyStopConfig, ResumeConfig, close_runtime_session, create_runtime_session
-from ctd_r.app.runner import execute_single_config, single_config_from_batch
+from ctd_r.app.runner import _benchmark_report_path, execute_single_config, single_config_from_batch
 
 
 def run_batch(config: str | Path | BatchRunConfig) -> dict[str, object]:
     resolved_config = config if isinstance(config, BatchRunConfig) else load_batch_run_config(config)
+    if resolved_config.batch_kind == "shared_od_benchmark":
+        return _run_shared_od_benchmark_batch(resolved_config)
     runtime_session = create_runtime_session(
         mode="batch",
         run_name=resolved_config.run_name,
@@ -24,6 +27,7 @@ def run_batch(config: str | Path | BatchRunConfig) -> dict[str, object]:
             mode="batch",
             run_name=resolved_config.run_name,
             scenario=resolved_config.scenario_name,
+            batch_kind=resolved_config.batch_kind,
             sweep_axis=resolved_config.sweep_axis,
             sweep_values=",".join(f"{value:g}" for value in resolved_config.sweep_values),
             output_path=resolved_config.output_path,
@@ -83,6 +87,10 @@ def run_batch(config: str | Path | BatchRunConfig) -> dict[str, object]:
             "mode": "batch",
             "run_name": resolved_config.run_name,
             "scenario": resolved_config.scenario_name,
+            "batch_kind": resolved_config.batch_kind,
+            "od_mode": resolved_config.od_mode,
+            "train_ods_ref": resolved_config.train_ods_ref,
+            "eval_ods_ref": resolved_config.eval_ods_ref,
             "sweep_axis": resolved_config.sweep_axis,
             "output_path": str(resolved_config.output_path),
             "config": {
@@ -96,6 +104,11 @@ def run_batch(config: str | Path | BatchRunConfig) -> dict[str, object]:
                 "lambda_variance": resolved_config.lambda_variance,
                 "zeta": resolved_config.zeta,
                 "seed": resolved_config.seed,
+                "od_mode": resolved_config.od_mode,
+                "train_ods_ref": resolved_config.train_ods_ref,
+                "eval_ods_ref": resolved_config.eval_ods_ref,
+                "train_ods": [list(item) for item in resolved_config.train_ods],
+                "eval_ods": [list(item) for item in resolved_config.eval_ods],
                 "origin": resolved_config.origin,
                 "destination": resolved_config.destination,
                 "network_path": str(resolved_config.network_path) if resolved_config.network_path is not None else None,
@@ -107,6 +120,39 @@ def run_batch(config: str | Path | BatchRunConfig) -> dict[str, object]:
             "cross_audit": cross_audit,
             "log_path": str(runtime_session.logger.log_path),
         }
+        if resolved_config.benchmark.name is not None:
+            benchmark_rows: list[dict[str, object]] = []
+            for single_summary in value_results.values():
+                if isinstance(single_summary, dict):
+                    benchmark_rows.extend(list(single_summary.get("benchmark_rows") or []))
+            summary["benchmark_name"] = resolved_config.benchmark.name
+            summary["benchmark_family"] = resolved_config.benchmark.family
+            summary["benchmark_metric_name"] = resolved_config.benchmark.metric_name
+            summary["benchmark_rows"] = benchmark_rows
+            report_path = _benchmark_report_path(resolved_config.output_path)
+            report_path.write_text(
+                __import__("json").dumps(
+                    {
+                        "schema_version": "project_benchmark.v1",
+                        "report_kind": "batch",
+                        "is_aggregate": True,
+                        "project": "CTD_R",
+                        "benchmark_name": resolved_config.benchmark.name,
+                        "benchmark_family": resolved_config.benchmark.family,
+                        "metric_name": resolved_config.benchmark.metric_name,
+                        "run_name": resolved_config.run_name,
+                        "scenario": resolved_config.scenario_name,
+                        "result_path": str(resolved_config.output_path),
+                        "log_path": str(runtime_session.logger.log_path),
+                        "benchmark_rows": benchmark_rows,
+                        "native_metrics": {"cross_audit": cross_audit},
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            summary["benchmark_report_path"] = str(report_path)
         write_json_summary(summary, resolved_config.output_path)
         runtime_session.logger.log("run_done", mode="batch", run_name=resolved_config.run_name, log_path=runtime_session.logger.log_path)
         return summary
@@ -140,7 +186,11 @@ def run_matrix(config: str | Path | MatrixRunConfig) -> dict[str, object]:
                     "run_ref": str(run_ref),
                     "run_name": batch_summary["run_name"],
                     "scenario": batch_summary["scenario"],
-                    "sweep_axis": batch_summary["sweep_axis"],
+                    "batch_kind": batch_summary.get("batch_kind"),
+                    "od_mode": batch_summary.get("od_mode"),
+                    "train_ods_ref": batch_summary.get("train_ods_ref"),
+                    "eval_ods_ref": batch_summary.get("eval_ods_ref"),
+                    "sweep_axis": batch_summary.get("sweep_axis"),
                     "output_path": batch_summary["output_path"],
                     "log_path": batch_summary["log_path"],
                 }
@@ -158,3 +208,275 @@ def run_matrix(config: str | Path | MatrixRunConfig) -> dict[str, object]:
         return summary
     finally:
         close_runtime_session(runtime_session)
+
+
+def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str, object]:
+    runtime_session = create_runtime_session(
+        mode="batch",
+        run_name=resolved_config.run_name,
+        output=resolved_config.output,
+        checkpoint=resolved_config.checkpoint,
+        early_stop=resolved_config.early_stop,
+        resume=resolved_config.resume,
+    )
+    try:
+        eval_pairs = list(resolved_config.eval_ods or resolved_config.train_ods)
+        if not eval_pairs:
+            raise ValueError("shared_od_benchmark batch requires at least one shared OD pair")
+        runtime_session.logger.log(
+            "run_start",
+            mode="batch",
+            run_name=resolved_config.run_name,
+            scenario=resolved_config.scenario_name,
+            batch_kind=resolved_config.batch_kind,
+            od_pair_count=len(eval_pairs),
+            train_ods_ref=resolved_config.train_ods_ref,
+            eval_ods_ref=resolved_config.eval_ods_ref,
+            output_path=resolved_config.output_path,
+        )
+        row_root = resolved_config.output_path.parent / "rows"
+        pair_results: list[dict[str, object]] = []
+        benchmark_child_rows: list[dict[str, object]] = []
+        setup_time_total = 0.0
+        offline_time_total = 0.0
+        online_time_total = 0.0
+        train_time_total = 0.0
+        decision_time_total = 0.0
+        total_time_total = 0.0
+
+        for pair_index, (origin, destination) in enumerate(eval_pairs):
+            pair_label = f"{int(origin)}_{int(destination)}"
+            pair_run_name = f"{resolved_config.run_name}_od_{pair_label}"
+            pair_output_path = row_root / pair_label / "result.json"
+            runtime_session.logger.log(
+                "pair_start",
+                pair_index=pair_index,
+                origin=int(origin),
+                destination=int(destination),
+                pair_run_name=pair_run_name,
+            )
+            single_config = single_config_from_batch(
+                resolved_config,
+                run_name=pair_run_name,
+                output_path=pair_output_path,
+                zeta=None,
+                lambda_variance=None,
+                seed_offset=1000 * pair_index,
+                origin=int(origin),
+                destination=int(destination),
+                od_mode="single",
+                train_ods=((
+                    int(origin),
+                    int(destination),
+                ),),
+                eval_ods=((
+                    int(origin),
+                    int(destination),
+                ),),
+            )
+            single_summary = execute_single_config(single_config)
+            algorithm_summary = single_summary["algorithms"][resolved_config.algorithms[0]]
+            comparison_eval = dict(algorithm_summary.get("comparison_eval") or {})
+            timing = dict(single_summary.get("timing") or {})
+            metric_value = comparison_eval.get("metric_value")
+            pair_result = {
+                "pair_index": pair_index,
+                "origin": int(origin),
+                "destination": int(destination),
+                "run_name": pair_run_name,
+                "metric_name": resolved_config.benchmark.metric_name,
+                "metric_value": None if metric_value is None else float(metric_value),
+                "result_path": str(single_config.output_path),
+                "benchmark_report_path": single_summary.get("benchmark_report_path"),
+                "setup_time_s": timing.get("setup_time_s"),
+                "offline_time_s": timing.get("offline_time_s"),
+                "online_time_s": timing.get("online_time_s"),
+                "train_time_s": timing.get("train_time_s"),
+                "decision_time_s": timing.get("decision_time_s"),
+                "total_time_s": timing.get("total_time_s"),
+                "data_audit": dict(single_summary.get("data_audit") or {}),
+                "comparison_eval": comparison_eval,
+                "algorithm_summary": algorithm_summary,
+            }
+            pair_results.append(pair_result)
+            benchmark_child_rows.extend(list(single_summary.get("benchmark_rows") or []))
+            setup_time_total += float(timing.get("setup_time_s") or 0.0)
+            offline_time_total += float(timing.get("offline_time_s") or 0.0)
+            online_time_total += float(timing.get("online_time_s") or 0.0)
+            train_time_total += float(timing.get("train_time_s") or 0.0)
+            decision_time_total += float(timing.get("decision_time_s") or 0.0)
+            total_time_total += float(timing.get("total_time_s") or 0.0)
+            runtime_session.logger.log(
+                "pair_done",
+                pair_index=pair_index,
+                origin=int(origin),
+                destination=int(destination),
+                metric_value=pair_result["metric_value"],
+                total_time_s=pair_result["total_time_s"],
+            )
+
+        metric_values = [float(result["metric_value"]) for result in pair_results if result["metric_value"] is not None]
+        if not metric_values:
+            raise ValueError("shared_od_benchmark batch produced no comparable metric values")
+        edge_variance_sources = {
+            str(result.get("data_audit", {}).get("edge_variance_source"))
+            for result in pair_results
+            if result.get("data_audit") is not None
+        }
+        if len(edge_variance_sources) != 1:
+            raise ValueError("shared_od_benchmark batch requires one consistent edge_variance_source across child runs")
+        edge_variance_source = edge_variance_sources.pop()
+        summary_row = {
+            "schema_version": "benchmark_row.v1",
+            "track": resolved_config.benchmark.name,
+            "benchmark_name": resolved_config.benchmark.name,
+            "benchmark_family": resolved_config.benchmark.family,
+            "environment_name": "wangdao",
+            "track_group": "benchmark",
+            "paper_role": "project_report",
+            "maturity_level": "project_side",
+            "algorithm": resolved_config.algorithms[0],
+            "project": "CTD_R",
+            "variant": resolved_config.algorithms[0],
+            "run_name": resolved_config.run_name,
+            "scenario": resolved_config.scenario_name,
+            "origin": None,
+            "destination": None,
+            "seed": resolved_config.seed,
+            "requested_device": "cpu",
+            "resolved_device": "cpu",
+            "setup_time_s": setup_time_total,
+            "offline_time_s": offline_time_total,
+            "online_time_s": online_time_total,
+            "train_time_s": train_time_total,
+            "decision_time_s": decision_time_total,
+            "total_time_s": total_time_total,
+            "status": "completed",
+            "metric_name": resolved_config.benchmark.metric_name,
+            "metric_value": _mean(metric_values),
+            "metric_std": _std(metric_values),
+            "record_count": len(pair_results),
+            "od_pair_count": len(eval_pairs),
+            "episodes_to_within_1pct": None,
+            "best_metric": None,
+            "episodes_ran": resolved_config.episodes,
+            "budget_alpha": resolved_config.comparison_eval.budget_alpha,
+            "config_path": str(resolved_config.output_path),
+            "dataset_mode": "root_siouxfalls_canonical_tables",
+            "edge_variance_source": edge_variance_source,
+            "evaluation_contract": "shared_eval_mean_of_training_core_plus_post_train_success_eval",
+            "time_contract": "batch_sum_of_reference_prep_plus_offline_train_plus_online_eval",
+        }
+        summary = {
+            "schema_version": "ctd_r.v1",
+            "algorithm": "CTD",
+            "mode": "batch",
+            "batch_kind": resolved_config.batch_kind,
+            "run_name": resolved_config.run_name,
+            "scenario": resolved_config.scenario_name,
+            "od_mode": resolved_config.od_mode,
+            "train_ods_ref": resolved_config.train_ods_ref,
+            "eval_ods_ref": resolved_config.eval_ods_ref,
+            "output_path": str(resolved_config.output_path),
+            "config": {
+                "episodes": resolved_config.episodes,
+                "average_runs": resolved_config.average_runs,
+                "interval": resolved_config.interval,
+                "epsilon": resolved_config.epsilon,
+                "alpha": resolved_config.alpha,
+                "beta": resolved_config.beta,
+                "lambda_mean": resolved_config.lambda_mean,
+                "lambda_variance": resolved_config.lambda_variance,
+                "zeta": resolved_config.zeta,
+                "seed": resolved_config.seed,
+                "od_mode": resolved_config.od_mode,
+                "train_ods_ref": resolved_config.train_ods_ref,
+                "eval_ods_ref": resolved_config.eval_ods_ref,
+                "train_ods": [list(item) for item in resolved_config.train_ods],
+                "eval_ods": [list(item) for item in resolved_config.eval_ods],
+                "origin": resolved_config.origin,
+                "destination": resolved_config.destination,
+                "network_path": str(resolved_config.network_path) if resolved_config.network_path is not None else None,
+                "trips_path": str(resolved_config.trips_path) if resolved_config.trips_path is not None else None,
+                "nu": resolved_config.nu,
+                "algorithms": list(resolved_config.algorithms),
+            },
+            "record_count": len(pair_results),
+            "od_pair_count": len(eval_pairs),
+            "metric_name": resolved_config.benchmark.metric_name,
+            "metric_value": summary_row["metric_value"],
+            "metric_std": summary_row["metric_std"],
+            "dataset_mode": summary_row["dataset_mode"],
+            "data_audit": {
+                "edge_variance_source": edge_variance_source,
+            },
+            "evaluation_contract": summary_row["evaluation_contract"],
+            "time_contract": summary_row["time_contract"],
+            "requested_device": "cpu",
+            "resolved_device": "cpu",
+            "timing": {
+                "setup_time_s": setup_time_total,
+                "offline_time_s": offline_time_total,
+                "online_time_s": online_time_total,
+                "train_time_s": train_time_total,
+                "decision_time_s": decision_time_total,
+                "total_time_s": total_time_total,
+            },
+            "records": pair_results,
+            "benchmark_name": resolved_config.benchmark.name,
+            "benchmark_family": resolved_config.benchmark.family,
+            "benchmark_metric_name": resolved_config.benchmark.metric_name,
+            "benchmark_rows": [summary_row],
+            "log_path": str(runtime_session.logger.log_path),
+        }
+        report_path = _benchmark_report_path(resolved_config.output_path)
+        report_path.write_text(
+            json.dumps(
+                {
+                    "schema_version": "project_benchmark.v1",
+                    "report_kind": "batch",
+                    "is_aggregate": True,
+                    "project": "CTD_R",
+                    "benchmark_name": resolved_config.benchmark.name,
+                    "benchmark_family": resolved_config.benchmark.family,
+                    "metric_name": resolved_config.benchmark.metric_name,
+                    "run_name": resolved_config.run_name,
+                    "scenario": resolved_config.scenario_name,
+                    "result_path": str(resolved_config.output_path),
+                    "log_path": str(runtime_session.logger.log_path),
+                    "benchmark_rows": [summary_row],
+                    "native_metrics": {
+                        "data_audit": summary["data_audit"],
+                        "records": pair_results,
+                        "child_benchmark_rows": benchmark_child_rows,
+                    },
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        summary["benchmark_report_path"] = str(report_path)
+        write_json_summary(summary, resolved_config.output_path)
+        runtime_session.logger.log(
+            "run_done",
+            mode="batch",
+            run_name=resolved_config.run_name,
+            batch_kind=resolved_config.batch_kind,
+            od_pair_count=len(eval_pairs),
+            metric_value=summary["metric_value"],
+            log_path=runtime_session.logger.log_path,
+        )
+        return summary
+    finally:
+        close_runtime_session(runtime_session)
+
+
+def _mean(values: list[float]) -> float:
+    return float(sum(values) / len(values))
+
+
+def _std(values: list[float]) -> float:
+    mean_value = _mean(values)
+    variance = sum((float(value) - mean_value) ** 2 for value in values) / len(values)
+    return float(variance ** 0.5)

@@ -26,8 +26,34 @@ def _make_local_tmp_dir() -> Path:
 def test_load_batch_run_config_reads_layered_sweep() -> None:
     config = load_batch_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_zeta_scan_smoke.json")
     assert config.mode == "batch"
+    assert config.batch_kind == "sweep"
     assert config.sweep_axis == "zeta"
     assert config.sweep_values == (0.1, 1.0)
+    assert config.od_mode == "single"
+    assert config.train_ods_ref == "shared_eval"
+    assert config.eval_ods_ref == "shared_eval"
+    assert config.train_ods == ((1, 24),)
+    assert config.eval_ods == ((1, 24),)
+    assert config.origin == 1
+    assert config.destination == 24
+    assert config.comparison_eval.enabled is True
+    assert config.comparison_eval.budget_alpha == 1.05
+
+
+def test_load_batch_run_config_reads_shared_od_benchmark() -> None:
+    config = load_batch_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_shared_benchmark_batch.json")
+    assert config.mode == "batch"
+    assert config.batch_kind == "shared_od_benchmark"
+    assert config.sweep_axis is None
+    assert config.sweep_values == ()
+    assert config.od_mode == "multi"
+    assert config.train_ods_ref == "shared_eval"
+    assert config.eval_ods_ref == "shared_eval"
+    assert config.train_ods == ((1, 24), (2, 13))
+    assert config.eval_ods == ((1, 24), (2, 13))
+    assert config.nu is None
+    assert config.comparison_eval.enabled is True
+    assert config.benchmark.name == "siouxfalls_shared_v1"
 
 
 def test_run_batch_executes_short_zeta_scan() -> None:
@@ -48,6 +74,9 @@ def test_run_batch_executes_short_zeta_scan() -> None:
                 "output": {
                     "log_dir": str((tmp_dir / "logs").resolve()),
                     "ckpt_dir": str((tmp_dir / "checkpoints").resolve())
+                },
+                "comparison_eval": {
+                    "enabled": False
                 }
             }
         ),
@@ -55,6 +84,50 @@ def test_run_batch_executes_short_zeta_scan() -> None:
     )
     summary = run_batch(config_path)
     assert summary["mode"] == "batch"
+    assert summary["batch_kind"] == "sweep"
     assert summary["sweep_axis"] == "zeta"
     assert set(summary["results"]) == {"0.1"}
+    shutil.rmtree(tmp_dir)
+
+
+def test_run_batch_executes_short_shared_od_benchmark() -> None:
+    tmp_dir = _make_local_tmp_dir()
+    config_path = tmp_dir / "shared_batch.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "mode": "batch",
+                "run_name": "sioux_shared_batch_test",
+                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_shared_benchmark_batch.json").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.json").resolve()),
+                "episodes": 40,
+                "average_runs": 1,
+                "interval": 20,
+                "algorithms": ["ctd_lambda"],
+                "seed": 0,
+                "output_path": str((tmp_dir / "shared_batch_result.json").resolve()),
+                "output": {
+                    "log_dir": str((tmp_dir / "logs").resolve()),
+                    "ckpt_dir": str((tmp_dir / "checkpoints").resolve())
+                },
+                "comparison_eval": {
+                    "enabled": True,
+                    "evaluation_episodes": 32,
+                    "budget_alpha": 1.05,
+                    "seed_offset": 321
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    summary = run_batch(config_path)
+    assert summary["mode"] == "batch"
+    assert summary["batch_kind"] == "shared_od_benchmark"
+    assert summary["od_pair_count"] == 2
+    assert summary["metric_name"] == "on_time_rate"
+    assert summary["data_audit"]["edge_variance_source"] == "canonical_cost_std"
+    assert len(summary["records"]) == 2
+    assert len(summary["benchmark_rows"]) == 1
+    assert summary["benchmark_rows"][0]["edge_variance_source"] == "canonical_cost_std"
+    assert Path(summary["benchmark_report_path"]).is_file()
     shutil.rmtree(tmp_dir)

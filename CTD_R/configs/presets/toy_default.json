@@ -1,9 +1,0 @@
-{
-  "episodes": 2000,
-  "average_runs": 8,
-  "interval": 10,
-  "epsilon": 0.5,
-  "alpha": 0.01,
-  "beta": 0.001,
-  "seed": 7
-}

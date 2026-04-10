@@ -40,6 +40,9 @@ def test_run_matrix_executes_batch_refs() -> None:
                 "output": {
                     "log_dir": str((tmp_dir / "logs").resolve()),
                     "ckpt_dir": str((tmp_dir / "checkpoints").resolve())
+                },
+                "comparison_eval": {
+                    "enabled": False
                 }
             }
         ),

@@ -1,0 +1,16 @@
+{
+  "scenario_name": "sioux_shared_benchmark_batch",
+  "kind": "sioux_tntp",
+  "benchmark": {
+    "name": "siouxfalls_shared_v1",
+    "family": "siouxfalls_shared",
+    "metric_name": "on_time_rate"
+  },
+  "network_path": "../../../data/datasets/siouxfalls/edges.csv",
+  "trips_path": "../../../data/datasets/siouxfalls/demand.csv",
+  "od_mode": "multi",
+  "train_ods_ref": "shared_eval",
+  "eval_ods_ref": "shared_eval",
+  "max_steps": 24,
+  "batch_kind": "shared_od_benchmark"
+}
