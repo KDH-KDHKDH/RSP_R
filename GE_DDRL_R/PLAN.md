@@ -7,8 +7,8 @@
 - Project-side benchmark reports are written under `artifacts/official/benchmarks/`.
 - The maintained shared comparison role is `sioux_shared_benchmark_batch`, which summarizes repeated `training_core` runs over the shared `shared_eval` OD set into one public batch row.
 - `training_core` is now the only maintained formal backend.
-- The maintained public metric is `on_time_rate` under the shared `rsp_parameter` budget.
-- The latest maintained shared batch result is `on_time_rate = 0.7734375`.
+- The maintained public primary metric is now `empirical_sota_at_T`, while `empirical_mean`, `empirical_std`, `empirical_t_alpha`, and one public distribution-quality field are exposed together on the shared batch row.
+- The current maintained shared batch row keeps `task_family = Universal` and is intended to be reused as a supplementary source in other paper tables before the dedicated `Universal` section is discussed separately.
 
 ## Goal
 

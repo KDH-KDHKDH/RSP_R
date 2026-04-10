@@ -42,8 +42,9 @@ The current maintained formal defaults live in [`configs/presets/gp4_shared_defa
 - Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
 - Each formal run writes `result.json`, `benchmark_report.json`, and `logs/`.
 - Tuning outputs go to `artifacts/tuning/`.
-- On the shared repository comparison surface, `GP4_R` is treated as one of the four main sample projects together with `CTD_R`, `SEGAC_R`, and `FMA_R`.
-- The shared public benchmark metric is `on_time_rate`, with shared public timing fields `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
+- On the shared repository comparison surface, `GP4_R` is treated as one of the five main sample projects together with `CTD_R`, `SEGAC_R`, `FMA_R`, and `GE_DDRL_R`.
+- The shared public primary metric is `empirical_sota_at_T`, with companion public fields `empirical_mean`, `empirical_std`, and `backbone_sample_count`.
+- Shared public timing fields remain `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
 - Native GP4 decision-trace details remain in `native_metrics`, including `selected_edge_id`, `decision_value`, `candidate_scores`, and representative step traces.
 - `train_time_s` stays empty on this public surface.
 - `offline_time_s` currently mirrors GP4 setup time because the maintained path has no separate training phase.

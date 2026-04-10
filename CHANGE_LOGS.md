@@ -389,3 +389,25 @@
   - `conda run -n wangdao python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/runs/sioux_shared_benchmark_batch.yaml`
   - `conda run -n wangdao python comparison/scripts/run_all_tracks.py`
   - 当前 `GE_DDRL_R` shared batch 正式结果为 `on_time_rate = 0.7734375`
+## 2026-04-10 - 更新仓库级指标整理与 Chengdu 七算法规划
+- 依据 `MyPaper/docs/metric.md` 的任务分组与统一口径要求，补充仓库级 `PLAN.md`，明确后续论文对比必须按 `主指标 + 公共统计指标 + 效率指标 + 适用性指标` 四层组织，并按 `SOTA / Mean-Std / alpha-reliable / universal / CTP / bound` 分组比较，避免把不兼容目标强行压成单一排名。
+- 在 `PLAN.md` 中补充当前真实边界：默认共享样板面仍是 5 个 `SiouxFalls` 项目；`DDP_R` 已有项目侧共享批量入口但尚未在仓库级样板面完全提升；`GP3_R` 仍未纳入默认共享样板；`data/datasets/chengdu/` 仍为 `scaffold_only`，`DDP_R` 与 `GP3_R` 先行，`CTD_R` 受 Chengdu demand 契约缺口阻塞，其余项目仍需补适配。
+- 在 `PLAN.md` 中新增分阶段落地方案：先统一指标协议，再把 `DDP_R` 与 `GP3_R` 纳入共享 `SiouxFalls` 对比样板，随后将 `chengdu` 提升为 canonical 数据族，并最终建立 `chengdu_shared_v1` 七项目论文对比轨道；同时明确 `SiouxFalls` 仍保持仓库默认 benchmark，不把 `chengdu` 提升为当前默认路径。
+## 2026-04-10 - 固化论文对比 schema 的最小实施约束
+- 更新仓库级 `PLAN.md` 的实施计划，明确论文对比 schema 保持最小集，只保留必要、可对比、能体现算法特色的字段；项目侧公共行必须同时暴露 `offline_time_s`、`online_time_s`、`decision_time_s`，不再在计划层把在线时间压缩成单字段。
+- 在 `PLAN.md` 中明确项目特定指标只允许一对公开字段 `project_specific_metric_name/value`，并将适用性信息收敛为最小布尔标志 `supports_unseen_destination` 与 `supports_dynamic_policy`。
+- 在 `PLAN.md` 中明确 `chengdu` 论文元数据只保留四个场景桶 `weekday_peak / weekday_offpeak / weekend_peak / weekend_offpeak`，同时规定 comparison 生成按任务家族拆分的独立表格，而不是输出一个混合总表。
+## 2026-04-10 - 重构 MyPaper 统一指标体系草案
+- 重写 `MyPaper/docs/metric.md`，将论文指标协议收束为“总表公共字段 + 任务族分表 + 七项目指标卡 + 五个样板项目修改方向”的新结构。
+- 明确论文结果展示顺序固定为“先给一张总表，再拆 `SOTA / Mean-Std / Universal / Bound/Approximation / CTP` 分表”，并将 `GE_DDRL_R` 固定为单独的 `Universal` 核心代表。
+- 在 `MyPaper/docs/metric.md` 中补齐七个项目的主任务族、总表字段、分表字段、先验要求、输出类型以及项目侧后续修改或纳入方向。
+- 更新 `MyPaper/README.md`，明确当前论文的指标与结果组织策略，以及先围绕 `CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 五个样板项目推进指标重构。
+- 更新 `MyPaper/PLAN.md`，将当前写作策略与后续填充顺序改成“先完成新指标体系草案，再改第 6、7 章的总表与分表结构，随后再扩展到 `DDP_R`、`GP3_R` 与 `Chengdu`”。
+## 2026-04-10 - 重构五个样板项目的 comparison 主指标与任务族输出
+- 将 `CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 的 formal benchmark report 从“几乎只公开 `on_time_rate`”收敛为“`task_family` + `primary_metric_name/value` + 公共经验统计字段 + 一对项目特有指标”，并分别切换主指标为 `empirical_mean_std_objective`、`empirical_sota_at_T`、`sota_lower_bound`、`empirical_sota_at_T`、`empirical_sota_at_T`。
+- 扩展 `comparison/runner.py`、`comparison/mappers.py` 与 `comparison/tests/test_runner.py`，让仓库级 `comparison_total_table.json`、`comparison_total_table.csv`、`comparison_review.md`、`comparison_total_review.md` 直接输出 `task_family` 与新主指标字段，不再把五个样板项目统一压成 `on_time_rate` 语义。
+- 同步更新 `comparison/README.md`、`comparison/configs/benchmarks/siouxfalls_shared_v1.yaml`、`FMA_R/README.md`、`GP4_R/README.md`、`GE_DDRL_R/README.md`、`GE_DDRL_R/PLAN.md`、`GP4_R/PLAN.md`、`MyPaper/README.md`、`MyPaper/PLAN.md` 与 `MyPaper/docs/metric.md`，明确 `GE_DDRL_R` 保持 `Universal` 主归属、可补报进入其他分表、并在最后单列 `Universal` 专节。
+## 2026-04-10 - 同步仓库级 plan 与 comparison 文档到新主指标审计阶段
+- 更新根 `PLAN.md`，将当前近程计划切换为“串行重跑 `CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 的 `single / batch / matrix`，再以新结果重建并审计 `comparison`”。
+- 更新根 `README.md`、`docs/IMPLEMENTATION_BASELINE.md` 与 `comparison/outputs/README.md`，明确仓库级比较面已经使用 `task_family`、`primary_metric_name`、`primary_metric_value` 与统一 timing 字段，且当前 checked-in comparison 产物应视为待重跑审计前的快照。
+- 修正 `FMA_R/README.md` 与 `GP4_R/README.md` 对 shared sample 项目数量和 comparison 角色的描述，避免继续保留“四个样板项目”这一过期说法。

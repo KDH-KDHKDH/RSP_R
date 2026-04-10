@@ -27,7 +27,7 @@ def test_run_matrix_writes_summary(monkeypatch) -> None:
                 "project": "FMA_R",
                 "benchmark_name": "siouxfalls_shared_v1",
                 "benchmark_family": "siouxfalls_shared",
-                "metric_name": "on_time_rate",
+                "metric_name": "sota_lower_bound",
                 "run_name": "sioux_shared_benchmark_batch",
                 "scenario": "sioux_shared_benchmark",
                 "result_path": "FMA_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_batch/result.json",
@@ -59,8 +59,14 @@ def test_run_matrix_writes_summary(monkeypatch) -> None:
                         "decision_time_s": 0.08,
                         "total_time_s": 0.2,
                         "status": "completed",
-                        "metric_name": "on_time_rate",
+                        "metric_name": "sota_lower_bound",
                         "metric_value": 0.835,
+                        "task_family": "Bound/Approximation",
+                        "primary_metric_name": "sota_lower_bound",
+                        "primary_metric_value": 0.835,
+                        "empirical_sota_at_T": 0.91,
+                        "project_specific_metric_name": "sota_bound_gap",
+                        "project_specific_metric_value": 0.075,
                         "episodes_to_within_1pct": None,
                         "best_metric": None,
                         "episodes_ran": None,
@@ -94,7 +100,7 @@ def test_run_matrix_writes_summary(monkeypatch) -> None:
             "evaluation_contract": "baseline_reference_plus_reproduction_recompute",
             "time_contract": "offline_is_reproduction_total_includes_reference",
             "summary": {
-                "metric_name": "prob_true",
+                "metric_name": "sota_lower_bound",
                 "mean_metric_value": 0.835,
                 "std_metric_value": 0.0,
                 "mean_reproduction_time_s": 0.08,
@@ -110,7 +116,7 @@ def test_run_matrix_writes_summary(monkeypatch) -> None:
     assert result["schema_version"] == "fma_r.v1"
     assert result["mode"] == "matrix"
     assert len(result["rows"]) == 1
-    assert result["rows"][0]["metric_name"] == "prob_true"
+    assert result["rows"][0]["metric_name"] == "sota_lower_bound"
     assert result["benchmark_name"] == "siouxfalls_shared_v1"
     assert result["benchmark_report_path"].endswith("benchmark_report.json")
     assert result_path.is_file()
@@ -121,8 +127,8 @@ def test_run_matrix_writes_summary(monkeypatch) -> None:
     matrix_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
     assert matrix_report["report_kind"] == "matrix"
     assert matrix_report["is_aggregate"] is True
-    assert matrix_report["metric_name"] == "on_time_rate"
-    assert matrix_report["benchmark_rows"][0]["metric_name"] == "on_time_rate"
+    assert matrix_report["metric_name"] == "sota_lower_bound"
+    assert matrix_report["benchmark_rows"][0]["metric_name"] == "sota_lower_bound"
     assert matrix_report["benchmark_rows"][0]["metric_value"] == pytest.approx(0.835)
     assert matrix_report["benchmark_rows"][0]["setup_time_s"] is None
     assert matrix_report["benchmark_rows"][0]["train_time_s"] is None

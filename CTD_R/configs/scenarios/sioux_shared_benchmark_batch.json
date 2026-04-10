@@ -4,7 +4,7 @@
   "benchmark": {
     "name": "siouxfalls_shared_v1",
     "family": "siouxfalls_shared",
-    "metric_name": "on_time_rate"
+    "metric_name": "empirical_mean_std_objective"
   },
   "network_path": "../../../data/datasets/siouxfalls/edges.csv",
   "trips_path": "../../../data/datasets/siouxfalls/demand.csv",

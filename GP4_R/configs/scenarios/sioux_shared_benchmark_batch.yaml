@@ -2,7 +2,7 @@ scenario_name: sioux_shared_benchmark_batch
 benchmark:
   name: siouxfalls_shared_v1
   family: siouxfalls_shared
-  metric_name: on_time_rate
+  metric_name: empirical_sota_at_T
 map_name: sioux
 dataset_mode: root_siouxfalls_canonical_edges
 distribution_mode: gaussian_mean_covariance_link_model

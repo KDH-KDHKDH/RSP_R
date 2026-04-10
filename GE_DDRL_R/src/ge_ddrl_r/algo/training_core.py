@@ -23,6 +23,9 @@ class TrainingRunResult:
     selected_edge_ids: tuple[int, ...]
     selected_path_nodes: tuple[int, ...]
     planned_mean_time: float
+    empirical_mean_time: float
+    empirical_std_time: float
+    empirical_t_alpha: float
     time_budget: float
     success_rate: float
     sample_count: int
@@ -137,6 +140,9 @@ def run_training_core(
     planned_mean_time = float(sum(float(edge.mean_cost) for edge in path_edges))
     time_budget = float(planned_mean_time * rsp_parameter)
     sampled = sample_total_travel_time(path_edges=path_edges, seed=seed, sample_count=episodes)
+    empirical_mean_time = float(sum(float(value) for value in sampled) / len(sampled))
+    empirical_std_time = float(np.std(np.asarray(sampled, dtype=float)))
+    empirical_t_alpha = float(np.quantile(np.asarray(sampled, dtype=float), 0.95))
     success_rate = float(sum(1 for value in sampled if value <= time_budget) / len(sampled))
     decision_time_s = perf_counter() - decision_start
 
@@ -149,6 +155,9 @@ def run_training_core(
         selected_edge_ids=tuple(int(edge_id) for edge_id in selected_edge_ids),
         selected_path_nodes=tuple(int(node) for node in walk),
         planned_mean_time=planned_mean_time,
+        empirical_mean_time=empirical_mean_time,
+        empirical_std_time=empirical_std_time,
+        empirical_t_alpha=empirical_t_alpha,
         time_budget=time_budget,
         success_rate=success_rate,
         sample_count=len(sampled),

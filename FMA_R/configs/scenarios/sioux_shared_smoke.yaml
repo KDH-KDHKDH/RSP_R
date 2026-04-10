@@ -2,7 +2,7 @@ scenario_name: sioux_shared_smoke
 benchmark:
   name: siouxfalls_shared_v1
   family: siouxfalls_shared
-  metric_name: on_time_rate
+  metric_name: sota_lower_bound
 map_name: SiouxFalls
 network_csv_path: data/datasets/siouxfalls/edges.csv
 od_mode: single

@@ -107,8 +107,11 @@ def test_run_single_writes_result_and_log(monkeypatch) -> None:
 
     assert result["schema_version"] == "fma_r.v1"
     assert result["algorithm"] == "FMA_COMPARE"
-    assert result["metric_name"] == "prob_true"
-    assert result["metric_value"] == pytest.approx(0.63)
+    assert result["metric_name"] == "sota_lower_bound"
+    assert result["metric_value"] == pytest.approx(0.56)
+    assert result["primary_metric_name"] == "sota_lower_bound"
+    assert result["empirical_sota_at_T"] == pytest.approx(0.63)
+    assert result["sota_bound_gap"] == pytest.approx(0.07)
     assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
     assert result["evaluation_contract"] == "baseline_reference_plus_reproduction_recompute"
     assert result["time_contract"] == "offline_is_reproduction_total_includes_reference"
@@ -131,9 +134,12 @@ def test_run_single_writes_result_and_log(monkeypatch) -> None:
     assert benchmark_report["project"] == "FMA_R"
     assert benchmark_report["report_kind"] == "single"
     assert benchmark_report["is_aggregate"] is False
-    assert benchmark_report["metric_name"] == "on_time_rate"
-    assert benchmark_report["benchmark_rows"][0]["metric_name"] == "on_time_rate"
-    assert benchmark_report["benchmark_rows"][0]["metric_value"] == pytest.approx(0.63)
+    assert benchmark_report["metric_name"] == "sota_lower_bound"
+    assert benchmark_report["benchmark_rows"][0]["metric_name"] == "sota_lower_bound"
+    assert benchmark_report["benchmark_rows"][0]["primary_metric_name"] == "sota_lower_bound"
+    assert benchmark_report["benchmark_rows"][0]["task_family"] == "Bound/Approximation"
+    assert benchmark_report["benchmark_rows"][0]["metric_value"] == pytest.approx(0.56)
+    assert benchmark_report["benchmark_rows"][0]["empirical_sota_at_T"] == pytest.approx(0.63)
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
     assert benchmark_report["benchmark_rows"][0]["train_time_s"] is None
     assert benchmark_report["benchmark_rows"][0]["decision_time_s"] >= 0.0

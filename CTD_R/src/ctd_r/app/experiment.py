@@ -316,6 +316,17 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             )
 
         metric_values = [float(result["metric_value"]) for result in pair_results if result["metric_value"] is not None]
+        empirical_mean_values = [
+            float(row["empirical_mean"]) for row in benchmark_child_rows if isinstance(row, dict) and row.get("empirical_mean") is not None
+        ]
+        empirical_std_values = [
+            float(row["empirical_std"]) for row in benchmark_child_rows if isinstance(row, dict) and row.get("empirical_std") is not None
+        ]
+        empirical_sota_values = [
+            float(row["empirical_sota_at_T"])
+            for row in benchmark_child_rows
+            if isinstance(row, dict) and row.get("empirical_sota_at_T") is not None
+        ]
         if not metric_values:
             raise ValueError("shared_od_benchmark batch produced no comparable metric values")
         edge_variance_sources = {
@@ -354,6 +365,20 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             "status": "completed",
             "metric_name": resolved_config.benchmark.metric_name,
             "metric_value": _mean(metric_values),
+            "task_family": "Mean-Std",
+            "primary_metric_name": resolved_config.benchmark.metric_name,
+            "primary_metric_value": _mean(metric_values),
+            "empirical_mean": _mean(empirical_mean_values) if empirical_mean_values else None,
+            "empirical_std": _mean(empirical_std_values) if empirical_std_values else None,
+            "empirical_t_alpha": None,
+            "empirical_sota_at_T": _mean(empirical_sota_values) if empirical_sota_values else None,
+            "empirical_mean_std_objective": _mean(metric_values),
+            "prior_knowledge": "samples",
+            "output_type": "policy_network",
+            "supports_unseen_destination": False,
+            "supports_dynamic_policy": True,
+            "project_specific_metric_name": "episodes_ran",
+            "project_specific_metric_value": resolved_config.episodes,
             "metric_std": _std(metric_values),
             "record_count": len(pair_results),
             "od_pair_count": len(eval_pairs),
@@ -444,6 +469,8 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
                     "scenario": resolved_config.scenario_name,
                     "result_path": str(resolved_config.output_path),
                     "log_path": str(runtime_session.logger.log_path),
+                    "task_family": "Mean-Std",
+                    "primary_metric_name": resolved_config.benchmark.metric_name,
                     "benchmark_rows": [summary_row],
                     "native_metrics": {
                         "data_audit": summary["data_audit"],

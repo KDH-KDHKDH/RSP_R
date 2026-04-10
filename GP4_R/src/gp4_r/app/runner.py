@@ -73,8 +73,22 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[st
             "decision_time_s": timing.get("decision_time_s"),
             "total_time_s": timing.get("total_time_s"),
             "status": str(result.get("status", "completed")),
-            "metric_name": str(benchmark.get("metric_name", "on_time_rate")),
+            "metric_name": str(benchmark.get("metric_name", "empirical_sota_at_T")),
             "metric_value": _optional_float(metric_value),
+            "task_family": "SOTA",
+            "primary_metric_name": str(benchmark.get("metric_name", "empirical_sota_at_T")),
+            "primary_metric_value": _optional_float(metric_value),
+            "empirical_mean": _optional_float(result.get("empirical_mean")),
+            "empirical_std": _optional_float(result.get("empirical_std")),
+            "empirical_t_alpha": _optional_float(result.get("empirical_t_alpha")),
+            "empirical_sota_at_T": _optional_float(result.get("empirical_sota_at_T", metric_value)),
+            "empirical_mean_std_objective": _optional_float(result.get("empirical_mean_std_objective")),
+            "prior_knowledge": "covariance",
+            "output_type": "dynamic_policy",
+            "supports_unseen_destination": False,
+            "supports_dynamic_policy": True,
+            "project_specific_metric_name": "backbone_sample_count",
+            "project_specific_metric_value": result.get("backbone_sample_count"),
             "record_count": result.get("record_count"),
             "od_pair_count": result.get("od_pair_count", result.get("record_count")),
             "episodes_to_within_1pct": None,
@@ -107,18 +121,20 @@ def _attach_benchmark_report(
         "project": "GP4_R",
         "benchmark_name": benchmark.get("name"),
         "benchmark_family": benchmark.get("family"),
-        "metric_name": benchmark.get("metric_name", "on_time_rate"),
+        "metric_name": benchmark.get("metric_name", "empirical_sota_at_T"),
         "run_name": result.get("run_name"),
         "scenario": result.get("scenario"),
         "result_path": result_path.as_posix(),
         "log_path": log_path,
+        "task_family": "SOTA",
+        "primary_metric_name": result.get("primary_metric_name", benchmark.get("metric_name", "empirical_sota_at_T")),
         "benchmark_rows": benchmark_rows,
         "native_metrics": result.get("native_metrics", {}),
     }
     _write_json(report_path, report_payload)
     result["benchmark_name"] = benchmark.get("name")
     result["benchmark_family"] = benchmark.get("family")
-    result["benchmark_metric_name"] = benchmark.get("metric_name", "on_time_rate")
+    result["benchmark_metric_name"] = benchmark.get("metric_name", "empirical_sota_at_T")
     result["benchmark_rows"] = benchmark_rows
     result["benchmark_report_path"] = report_path.as_posix()
 
@@ -173,6 +189,15 @@ def run_single(config: Union[str, Path, Mapping[str, object]]) -> dict[str, Any]
         "zeta": float(payload.get("zeta", 1.0)),
         "metric_name": str(gp4_result["metric_name"]),
         "metric_value": float(gp4_result["metric_value"]),
+        "primary_metric_name": str(gp4_result["metric_name"]),
+        "primary_metric_value": float(gp4_result["metric_value"]),
+        "empirical_mean": float(gp4_result["empirical_mean"]),
+        "empirical_std": float(gp4_result["empirical_std"]),
+        "empirical_t_alpha": float(gp4_result["empirical_t_alpha"]),
+        "empirical_sota_at_T": float(gp4_result["metric_value"]),
+        "empirical_mean_std_objective": float(
+            gp4_result["empirical_mean"] + float(payload.get("zeta", 1.0)) * gp4_result["empirical_std"]
+        ),
         "evaluation_samples": int(gp4_result["evaluation_samples"]),
         "sample_count": int(gp4_result["sample_count"]),
         "backbone_sample_count": int(gp4_result["backbone_sample_count"]),
@@ -290,8 +315,33 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, Any]:
         "seed": int(payload.get("seed", 0)),
         "zeta": float(payload.get("zeta", 1.0)),
         "backbone_sample_count": int(payload.get("backbone_sample_count", 2)),
-        "metric_name": "on_time_rate",
+        "metric_name": "empirical_sota_at_T",
         "metric_value": float(sum(metric_values) / len(metric_values)) if metric_values else 0.0,
+        "primary_metric_name": "empirical_sota_at_T",
+        "primary_metric_value": float(sum(metric_values) / len(metric_values)) if metric_values else 0.0,
+        "empirical_mean": (
+            float(sum(float(record["empirical_mean"]) for record in records) / len(records))
+            if records and all(record.get("empirical_mean") is not None for record in records)
+            else None
+        ),
+        "empirical_std": (
+            float(sum(float(record["empirical_std"]) for record in records) / len(records))
+            if records and all(record.get("empirical_std") is not None for record in records)
+            else None
+        ),
+        "empirical_t_alpha": (
+            float(sum(float(record["empirical_t_alpha"]) for record in records) / len(records))
+            if records and all(record.get("empirical_t_alpha") is not None for record in records)
+            else None
+        ),
+        "empirical_sota_at_T": float(sum(metric_values) / len(metric_values)) if metric_values else 0.0,
+        "empirical_mean_std_objective": (
+            float(
+                sum(float(record["empirical_mean_std_objective"]) for record in records) / len(records)
+            )
+            if records and all(record.get("empirical_mean_std_objective") is not None for record in records)
+            else None
+        ),
         "dataset_mode": str(payload.get("dataset_mode", "unknown")),
         "distribution_mode": "gaussian_mean_covariance_link_model",
         "variance_source": str(payload.get("variance_source", "canonical_edge_var")),
@@ -302,7 +352,7 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, Any]:
         "time_contract": "batch_wall_time_with_child_time_sums",
         "status": "completed",
         "summary": {
-            "metric_name": "on_time_rate",
+            "metric_name": "empirical_sota_at_T",
             "mean_metric_value": float(sum(metric_values) / len(metric_values)) if metric_values else 0.0,
             "std_metric_value": (
                 0.0
@@ -397,8 +447,10 @@ def run_matrix(config: Union[str, Path, Mapping[str, object]]) -> dict[str, Any]
         "mode": "matrix",
         "run_name": str(payload["matrix_name"]),
         "scenario": str(payload["matrix_name"]),
-        "metric_name": "on_time_rate",
+        "metric_name": "empirical_sota_at_T",
         "metric_value": rows[0]["metric_value"] if rows else None,
+        "primary_metric_name": "empirical_sota_at_T",
+        "primary_metric_value": rows[0]["metric_value"] if rows else None,
         "status": "completed",
         "row_count": len(rows),
         "rows": rows,

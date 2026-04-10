@@ -91,25 +91,25 @@ Current comparison behavior:
 - `comparison` is now a read-only aggregator over project-side `benchmark_report.json`.
 - The default shared comparison surface currently treats `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the five maintained sample projects.
 - The default shared comparison surface now reads five explicit shared batch benchmark reports across those five projects, aligned to the same `shared_eval` OD set where applicable.
-- The latest generated shared batch comparison snapshot is recorded in `comparison/outputs/`, with one batch row per main sample project.
+- The latest generated shared batch comparison snapshot is recorded in `comparison/outputs/`, with one batch row per main sample project, but it should be treated as a pre-audit baseline until the five projects are rerun under the new primary-metric contract.
 - Shared comparison timing now keeps one public field set across those five projects: `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`, with non-applicable phases left empty.
-- Shared comparison rows now also keep a unified metric label `comparison_metric_name = project_primary_metric` while preserving `native_metric_name`, `metric_direction`, and `metric_semantics`.
+- Shared comparison rows now also keep a unified metric label `comparison_metric_name = project_primary_metric` while preserving `task_family`, `primary_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics`.
 
 Current shared batch snapshot:
 
-- `CTD_R`: per-OD shared-eval aggregation benchmark; latest `on_time_rate = 0.7431640625`
-- `SEGAC_R`: multi-OD training and evaluation benchmark; latest `on_time_rate = 0.273333340883255`
-- `FMA_R`: non-learning multi-OD batch summary benchmark; latest `on_time_rate = 0.835`
-- `GP4_R`: Gaussian GP4 online-rollout batch benchmark; latest `on_time_rate = 0.71875`
-- `GE_DDRL_R`: training-core shared-eval aggregate benchmark; latest `on_time_rate = 0.7734375`
+- `CTD_R`: per-OD shared-eval aggregation benchmark; public primary metric is now `empirical_mean_std_objective`
+- `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is now `empirical_sota_at_T`
+- `FMA_R`: non-learning multi-OD batch summary benchmark; public primary metric is now `sota_lower_bound`, with `empirical_sota_at_T` kept as the empirical companion field
+- `GP4_R`: Gaussian GP4 online-rollout batch benchmark; public primary metric is now `empirical_sota_at_T`
+- `GE_DDRL_R`: training-core shared-eval aggregate benchmark; `task_family = Universal` and the public anchor metric is `empirical_sota_at_T`
 
 Interpret those rows with care:
 
 - `CTD_R` remains a shared-eval aggregate over repeated single-OD runs.
 - `SEGAC_R` remains a true multi-OD training and evaluation run.
 - `FMA_R` remains a non-learning multi-OD summary benchmark.
-- `GP4_R` remains framework-aligned on the current formal shared snapshot, but after the canonical root variance update its public `on_time_rate` is now `0.71875`; current child traces still remain close to shortest-path behavior rather than showing a clearly different GP4 routing policy.
-- `GE_DDRL_R` remains a shared-eval aggregate over repeated single-OD `training_core` runs, and its current public timing is dominated by offline training time rather than online rollout.
+- `GP4_R` remains framework-aligned on the current formal shared path; current child traces still remain close to shortest-path behavior rather than showing a clearly different GP4 routing policy.
+- `GE_DDRL_R` remains a shared-eval aggregate over repeated single-OD `training_core` runs, keeps `task_family = Universal`, and its public timing is still dominated by offline training time rather than online rollout.
 
 ## Next Priorities
 

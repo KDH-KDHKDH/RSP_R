@@ -61,8 +61,12 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
         assert result["mode"] == "single"
         assert result["zeta"] == pytest.approx(1.05)
         assert result["backbone_sample_count"] == 2
-        assert result["metric_name"] == "on_time_rate"
+        assert result["metric_name"] == "empirical_sota_at_T"
         assert 0.0 <= float(result["metric_value"]) <= 1.0
+        assert result["primary_metric_name"] == "empirical_sota_at_T"
+        assert result["empirical_sota_at_T"] == pytest.approx(result["metric_value"])
+        assert result["empirical_mean"] is not None
+        assert result["empirical_std"] is not None
         assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
         assert result["distribution_mode"] == "gaussian_mean_covariance_link_model"
         assert result["variance_source"] == "canonical_edge_var"
@@ -79,8 +83,9 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
         assert benchmark_report["project"] == "GP4_R"
         assert benchmark_report["report_kind"] == "single"
         assert benchmark_report["is_aggregate"] is False
-        assert benchmark_report["metric_name"] == "on_time_rate"
-        assert benchmark_report["benchmark_rows"][0]["metric_name"] == "on_time_rate"
+        assert benchmark_report["metric_name"] == "empirical_sota_at_T"
+        assert benchmark_report["benchmark_rows"][0]["metric_name"] == "empirical_sota_at_T"
+        assert benchmark_report["benchmark_rows"][0]["task_family"] == "SOTA"
         assert benchmark_report["benchmark_rows"][0]["dataset_mode"] == "root_siouxfalls_canonical_edges"
         assert benchmark_report["benchmark_rows"][0]["time_contract"] == "setup_plus_online_rollout"
     finally:
@@ -115,11 +120,12 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert result["mode"] == "batch"
         assert result["zeta"] == pytest.approx(1.05)
         assert result["backbone_sample_count"] == 2
-        assert result["metric_name"] == "on_time_rate"
+        assert result["metric_name"] == "empirical_sota_at_T"
         assert result["record_count"] == 2
         assert result["od_pair_count"] == 2
-        assert result["summary"]["metric_name"] == "on_time_rate"
+        assert result["summary"]["metric_name"] == "empirical_sota_at_T"
         assert 0.0 <= float(result["metric_value"]) <= 1.0
+        assert result["primary_metric_name"] == "empirical_sota_at_T"
         assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
         assert result["variance_source"] == "canonical_edge_var"
         assert result["evaluation_contract"] == "shared_eval_aggregate_of_single_gp4_rollouts"
@@ -135,7 +141,8 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert benchmark_report["report_kind"] == "batch"
         assert benchmark_report["is_aggregate"] is True
         assert benchmark_report["benchmark_name"] == "siouxfalls_shared_v1"
-        assert benchmark_report["benchmark_rows"][0]["metric_name"] == "on_time_rate"
+        assert benchmark_report["benchmark_rows"][0]["metric_name"] == "empirical_sota_at_T"
+        assert benchmark_report["benchmark_rows"][0]["task_family"] == "SOTA"
         assert benchmark_report["benchmark_rows"][0]["record_count"] == 2
         assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 2
     finally:

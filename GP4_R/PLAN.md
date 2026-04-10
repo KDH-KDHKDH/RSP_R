@@ -10,7 +10,7 @@
 - The maintained default preset now carries `zeta: 1.05`, `sampling_count: 16`, `backbone_sample_count: 2`, `evaluation_samples: 32`, and `max_rollout_steps: 64`.
 - `GP4_R` still has no training loop; `evaluation_samples` is kept as the repeated evaluation count for the online rollout path.
 - `backbone_sample_count` is the current lightweight formal mapping of the upstream backbone sample layer `S`.
-- The latest maintained shared batch snapshot is `on_time_rate = 0.71875`, and the current public child traces still remain close to shortest-path behavior.
+- The maintained shared batch snapshot is now published with `empirical_sota_at_T` as the public primary metric, and the current public child traces still remain close to shortest-path behavior.
 
 ## Goal
 

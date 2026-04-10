@@ -30,6 +30,8 @@ def _write_report(
     run_name: str,
     metric_value: float,
     metric_name: str = "on_time_rate",
+    task_family: str = "SOTA",
+    primary_metric_name: str | None = None,
     is_aggregate: bool = False,
     setup_time_s: float | None = 0.1,
     offline_time_s: float | None = 1.0,
@@ -80,6 +82,12 @@ def _write_report(
                 "status": "completed",
                 "metric_name": metric_name,
                 "metric_value": metric_value,
+                "task_family": task_family,
+                "primary_metric_name": primary_metric_name or metric_name,
+                "primary_metric_value": metric_value,
+                "empirical_sota_at_T": metric_value if metric_name in {"on_time_rate", "empirical_sota_at_T"} else None,
+                "project_specific_metric_name": "stub_metric",
+                "project_specific_metric_value": 1.0,
                 "episodes_to_within_1pct": None,
                 "best_metric": None,
                 "episodes_ran": 10,
@@ -101,11 +109,46 @@ def test_run_track_config_reads_project_reports_only() -> None:
     tmp_path = _make_local_tmp_dir()
     try:
         report_root = tmp_path / "reports"
-        _write_report(report_root / "CTD_R" / "run_a" / "benchmark_report.json", project="CTD_R", run_name="run_a", metric_value=0.71)
-        _write_report(report_root / "SEGAC_R" / "run_b" / "benchmark_report.json", project="SEGAC_R", run_name="run_b", metric_value=0.73)
-        _write_report(report_root / "FMA_R" / "run_c" / "benchmark_report.json", project="FMA_R", run_name="run_c", metric_value=0.81)
-        _write_report(report_root / "GP4_R" / "run_d" / "benchmark_report.json", project="GP4_R", run_name="run_d", metric_value=0.67)
-        _write_report(report_root / "GE_DDRL_R" / "run_e" / "benchmark_report.json", project="GE_DDRL_R", run_name="run_e", metric_value=0.77)
+        _write_report(
+            report_root / "CTD_R" / "run_a" / "benchmark_report.json",
+            project="CTD_R",
+            run_name="run_a",
+            metric_value=8.71,
+            metric_name="empirical_mean_std_objective",
+            task_family="Mean-Std",
+        )
+        _write_report(
+            report_root / "SEGAC_R" / "run_b" / "benchmark_report.json",
+            project="SEGAC_R",
+            run_name="run_b",
+            metric_value=0.73,
+            metric_name="empirical_sota_at_T",
+            task_family="SOTA",
+        )
+        _write_report(
+            report_root / "FMA_R" / "run_c" / "benchmark_report.json",
+            project="FMA_R",
+            run_name="run_c",
+            metric_value=0.81,
+            metric_name="sota_lower_bound",
+            task_family="Bound/Approximation",
+        )
+        _write_report(
+            report_root / "GP4_R" / "run_d" / "benchmark_report.json",
+            project="GP4_R",
+            run_name="run_d",
+            metric_value=0.67,
+            metric_name="empirical_sota_at_T",
+            task_family="SOTA",
+        )
+        _write_report(
+            report_root / "GE_DDRL_R" / "run_e" / "benchmark_report.json",
+            project="GE_DDRL_R",
+            run_name="run_e",
+            metric_value=0.77,
+            metric_name="empirical_sota_at_T",
+            task_family="Universal",
+        )
 
         track_config_path = tmp_path / "track.yaml"
         track_config_path.write_text(
@@ -146,12 +189,13 @@ def test_run_track_config_reads_project_reports_only() -> None:
         assert payload["track"] == "siouxfalls_shared_v1"
         assert len(payload["rows"]) == 5
         assert {row["project"] for row in payload["rows"]} == {"CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"}
-        assert {row["metric_name"] for row in payload["rows"]} == {"on_time_rate"}
+        assert {row["task_family"] for row in payload["rows"]} == {"Mean-Std", "SOTA", "Bound/Approximation", "Universal"}
         assert {row["comparison_metric_name"] for row in payload["rows"]} == {"project_primary_metric"}
         ctd_row = next(row for row in payload["rows"] if row["project"] == "CTD_R")
-        assert ctd_row["native_metric_name"] == "on_time_rate"
-        assert ctd_row["metric_direction"] == "higher_is_better"
-        assert ctd_row["metric_semantics"] == "on_time_arrival_probability"
+        assert ctd_row["native_metric_name"] == "empirical_mean_std_objective"
+        assert ctd_row["metric_direction"] == "lower_is_better"
+        assert ctd_row["metric_semantics"] == "empirical_mean_plus_risk_std_objective"
+        assert ctd_row["primary_metric_name"] == "empirical_mean_std_objective"
         assert all("report_path" in row for row in payload["rows"])
         assert Path(payload["json_path"]).is_file()
         assert Path(payload["csv_path"]).is_file()
@@ -408,6 +452,7 @@ def test_write_index_and_review_collects_total_table() -> None:
                     "algorithm": "stub",
                     "project": "CTD_R",
                     "variant": "stub",
+                    "task_family": "SOTA",
                     "run_name": "run_a",
                     "scenario": "run_a",
                     "origin": 1,
@@ -415,6 +460,8 @@ def test_write_index_and_review_collects_total_table() -> None:
                     "seed": 0,
                     "metric_name": "on_time_rate",
                     "metric_value": 0.71,
+                    "primary_metric_name": "on_time_rate",
+                    "primary_metric_value": 0.71,
                     "status": "completed",
                     "evaluation_contract": "project_side_eval",
                     "time_contract": "train_plus_decision",
@@ -439,5 +486,6 @@ def test_write_index_and_review_collects_total_table() -> None:
         assert total_payload["rows"][0]["metric_name"] == "on_time_rate"
         assert total_payload["rows"][0]["comparison_metric_name"] == "project_primary_metric"
         assert total_payload["rows"][0]["native_metric_name"] == "on_time_rate"
+        assert total_payload["rows"][0]["task_family"] == "SOTA"
     finally:
         shutil.rmtree(tmp_path, ignore_errors=True)

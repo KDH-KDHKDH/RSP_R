@@ -100,9 +100,11 @@ def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig
         if not isinstance(algorithm_summary, dict):
             continue
         comparison_eval = dict(algorithm_summary.get("comparison_eval") or {})
-        metric_value = comparison_eval.get("metric_value")
-        if metric_value is None:
-            metric_value = algorithm_summary.get("final_policy_objective")
+        empirical_mean = comparison_eval.get("policy_path_sample_mean_cost")
+        empirical_std = comparison_eval.get("policy_path_sample_std_cost")
+        metric_value = algorithm_summary.get("final_policy_objective")
+        if metric_value is None and empirical_mean is not None and empirical_std is not None:
+            metric_value = float(empirical_mean) + float(summary.get("zeta", 0.0) or 0.0) * float(empirical_std)
         convergence = dict(algorithm_summary.get("convergence") or {})
         rows.append(
             {
@@ -133,6 +135,20 @@ def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig
                 "status": "completed",
                 "metric_name": config.benchmark.metric_name,
                 "metric_value": None if metric_value is None else float(metric_value),
+                "task_family": "Mean-Std",
+                "primary_metric_name": config.benchmark.metric_name,
+                "primary_metric_value": None if metric_value is None else float(metric_value),
+                "empirical_mean": None if empirical_mean is None else float(empirical_mean),
+                "empirical_std": None if empirical_std is None else float(empirical_std),
+                "empirical_t_alpha": None,
+                "empirical_sota_at_T": None if comparison_eval.get("metric_value") is None else float(comparison_eval.get("metric_value")),
+                "empirical_mean_std_objective": None if metric_value is None else float(metric_value),
+                "prior_knowledge": "samples",
+                "output_type": "policy_network",
+                "supports_unseen_destination": False,
+                "supports_dynamic_policy": True,
+                "project_specific_metric_name": "episodes_ran",
+                "project_specific_metric_value": summary.get("config", {}).get("episodes") if isinstance(summary.get("config"), dict) else None,
                 "episodes_to_within_1pct": convergence.get("episodes_to_within_1pct_sustained")
                 if convergence.get("episodes_to_within_1pct_sustained") is not None
                 else convergence.get("episodes_to_within_1pct"),
@@ -165,6 +181,8 @@ def _write_benchmark_report(summary: dict[str, object], *, config: SingleRunConf
         "scenario": summary.get("scenario"),
         "result_path": str(config.output_path),
         "log_path": summary.get("log_path"),
+        "task_family": "Mean-Std",
+        "primary_metric_name": config.benchmark.metric_name,
         "benchmark_rows": benchmark_rows,
         "native_metrics": {
             "algorithms": summary.get("algorithms"),

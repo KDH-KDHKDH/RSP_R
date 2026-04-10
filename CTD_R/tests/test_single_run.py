@@ -40,7 +40,7 @@ def test_load_single_run_config_reads_shared_sioux_default_contract() -> None:
     assert config.comparison_eval.enabled is True
     assert config.comparison_eval.budget_alpha == 1.05
     assert config.benchmark.name == "siouxfalls_shared_v1"
-    assert config.benchmark.metric_name == "on_time_rate"
+    assert config.benchmark.metric_name == "empirical_mean_std_objective"
 
 
 def test_canonical_sioux_csv_loaders_match_public_contract() -> None:
@@ -104,7 +104,7 @@ def test_run_single_executes_short_sioux_override() -> None:
     assert summary["time_contract"] == "reference_prep_plus_offline_train_plus_online_eval"
     assert summary["data_audit"]["edge_variance_source"] == "canonical_cost_std"
     assert summary["benchmark_name"] == "siouxfalls_shared_v1"
-    assert summary["benchmark_metric_name"] == "on_time_rate"
+    assert summary["benchmark_metric_name"] == "empirical_mean_std_objective"
     assert summary["data_audit"]["source_repo"] == "repository_root_data"
     assert summary["timing"]["setup_time_s"] >= 0.0
     assert summary["timing"]["train_time_s"] >= 0.0
@@ -117,5 +117,9 @@ def test_run_single_executes_short_sioux_override() -> None:
     assert Path(summary["log_path"]).is_file()
     assert Path(summary["benchmark_report_path"]).is_file()
     benchmark_report = json.loads(Path(summary["benchmark_report_path"]).read_text(encoding="utf-8"))
+    assert benchmark_report["metric_name"] == "empirical_mean_std_objective"
+    assert benchmark_report["benchmark_rows"][0]["task_family"] == "Mean-Std"
+    assert benchmark_report["benchmark_rows"][0]["primary_metric_name"] == "empirical_mean_std_objective"
+    assert benchmark_report["benchmark_rows"][0]["empirical_sota_at_T"] is not None
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] >= 0.0
     shutil.rmtree(tmp_dir)

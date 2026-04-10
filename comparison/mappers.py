@@ -36,7 +36,15 @@ NORMALIZED_STATUSES = frozenset({"completed", "converged", "failed", "partial", 
 
 
 def _metric_direction(metric_name: str) -> str:
-    lower_is_better = {"competitive_ratio"}
+    lower_is_better = {
+        "competitive_ratio",
+        "empirical_mean",
+        "empirical_std",
+        "empirical_t_alpha",
+        "empirical_mean_std_objective",
+        "sota_bound_gap",
+        "distribution_train_loss",
+    }
     higher_is_better = {
         "on_time_rate",
         "on_time_arrival_probability",
@@ -44,6 +52,8 @@ def _metric_direction(metric_name: str) -> str:
         "prob_true",
         "mean_score",
         "final_policy_objective",
+        "empirical_sota_at_T",
+        "sota_lower_bound",
     }
     if metric_name in lower_is_better:
         return "lower_is_better"
@@ -61,6 +71,14 @@ def _metric_semantics(metric_name: str) -> str:
         "prob_true": "feasibility_probability",
         "mean_score": "policy_score_expectation",
         "final_policy_objective": "policy_objective_value",
+        "empirical_sota_at_T": "on_time_arrival_probability",
+        "empirical_mean": "empirical_mean_travel_time",
+        "empirical_std": "empirical_travel_time_std",
+        "empirical_t_alpha": "empirical_alpha_quantile_time_budget",
+        "empirical_mean_std_objective": "empirical_mean_plus_risk_std_objective",
+        "sota_lower_bound": "lower_bound_on_time_arrival_probability",
+        "sota_bound_gap": "empirical_minus_bound_probability_gap",
+        "distribution_train_loss": "distribution_training_loss",
     }
     return semantics_by_metric.get(metric_name, "project_defined_primary_metric")
 

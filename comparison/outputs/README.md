@@ -19,7 +19,9 @@ Current maintained default meaning:
 
 - `comparison_total_table.json` currently holds exactly five repository-level shared batch rows, one for each main sample project `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R`.
 - Those rows are generated from project-side batch benchmark reports over the shared `shared_eval` OD set.
+- Those rows now keep `task_family`, `primary_metric_name`, `primary_metric_value`, and unified timing fields directly in the generated public surface.
 - Only the latest generated `siouxfalls_shared_v1` artifact set should be retained in this directory for the maintained shared sample surface.
+- Until the five projects are rerun after the primary-metric refactor, treat the checked-in files here as generated snapshots pending the next full audit.
 
 Rules:
 

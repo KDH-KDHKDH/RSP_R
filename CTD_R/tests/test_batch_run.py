@@ -124,10 +124,12 @@ def test_run_batch_executes_short_shared_od_benchmark() -> None:
     assert summary["mode"] == "batch"
     assert summary["batch_kind"] == "shared_od_benchmark"
     assert summary["od_pair_count"] == 2
-    assert summary["metric_name"] == "on_time_rate"
+    assert summary["metric_name"] == "empirical_mean_std_objective"
     assert summary["data_audit"]["edge_variance_source"] == "canonical_cost_std"
     assert len(summary["records"]) == 2
     assert len(summary["benchmark_rows"]) == 1
+    assert summary["benchmark_rows"][0]["task_family"] == "Mean-Std"
+    assert summary["benchmark_rows"][0]["primary_metric_name"] == "empirical_mean_std_objective"
     assert summary["benchmark_rows"][0]["edge_variance_source"] == "canonical_cost_std"
     assert Path(summary["benchmark_report_path"]).is_file()
     shutil.rmtree(tmp_dir)

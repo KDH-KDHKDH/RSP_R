@@ -15,15 +15,19 @@ Repository-level comparison rows keep these stable fields:
 
 - `track`, `benchmark_name`, `benchmark_family`, `environment_name`
 - `track_group`, `paper_role`, `maturity_level`
-- `algorithm`, `project`, `variant`, `run_name`, `scenario`
+- `algorithm`, `project`, `variant`, `task_family`, `run_name`, `scenario`
 - `origin`, `destination`, `seed`
 - `metric_name`, `comparison_metric_name`, `native_metric_name`, `metric_direction`, `metric_semantics`, `metric_value`, `status`
+- `primary_metric_name`, `primary_metric_value`
+- `empirical_mean`, `empirical_std`, `empirical_t_alpha`, `empirical_sota_at_T`, `empirical_mean_std_objective`
+- `prior_knowledge`, `output_type`, `supports_unseen_destination`, `supports_dynamic_policy`
+- `project_specific_metric_name`, `project_specific_metric_value`
 - `setup_time_s`, `offline_time_s`, `online_time_s`
 - `train_time_s`, `decision_time_s`, `total_time_s`
 - `evaluation_contract`, `time_contract`
 - `config_path`, `report_path`
 
-`comparison` now keeps one unified label `comparison_metric_name = project_primary_metric` and preserves each row's actual metric under `native_metric_name`. `metric_direction` and `metric_semantics` make the numeric meaning explicit without flattening project-native evaluation contracts. Every shared benchmark row keeps the same public timing keys; phases that do not apply stay `null` in JSON and empty in CSV. Project-specific details stay inside each child project's `native_metrics`.
+`comparison` now keeps one unified label `comparison_metric_name = project_primary_metric` and preserves each row's actual metric under `native_metric_name`. `task_family` and `primary_metric_name` are the first fields to read when comparing rows. `metric_direction` and `metric_semantics` make the numeric meaning explicit without flattening project-native evaluation contracts. Every shared benchmark row keeps the same public timing keys; phases that do not apply stay `null` in JSON and empty in CSV. Only one public `project_specific_metric_name/value` pair is exposed on each row; remaining diagnostics stay inside each child project's `native_metrics`.
 
 ## Default Benchmark
 
@@ -32,6 +36,7 @@ Repository-level comparison rows keep these stable fields:
 - Current main sample projects for this path: `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, `GE_DDRL_R`
 - The formal comparison surface reads five explicit shared batch benchmark reports, one from each main sample project over the same `shared_eval` OD set where applicable.
 - The current generated snapshot is stored in [`outputs/comparison_total_table.json`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_total_table.json) and [`outputs/comparison_review.md`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_review.md).
+- Until the five maintained sample projects are rerun after the primary-metric refactor, treat the checked-in generated snapshot as a pre-audit baseline rather than the final reviewed result.
 
 Default read-only entrypoint:
 
@@ -46,24 +51,24 @@ conda run -n wangdao python comparison/scripts/run_all_tracks.py
 - Aggregate project reports such as matrix-level benchmark summaries are skipped by default.
 - Set `include_aggregate_reports: true` only when a track is intentionally built on project-level aggregate benchmark reports, such as the current shared batch comparison surface.
 - Missing project reports are hard failures.
-- This surface now keeps one public metric family across all five sample rows: `on_time_rate`.
-- Read `comparison_metric_name` as the shared label only; read `native_metric_name`, `metric_direction`, and `metric_semantics` before comparing values.
+- This surface now keeps one shared comparison label `project_primary_metric`, but different projects can expose different `primary_metric_name` values on the same benchmark family.
+- Read `task_family`, `primary_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics` before comparing values.
 
 Current shared batch snapshot:
 
-- `CTD_R`: shared-eval aggregate benchmark over repeated per-OD CTD runs; latest `on_time_rate = 0.7431640625`
-- `SEGAC_R`: multi-OD training and evaluation benchmark; latest `on_time_rate = 0.273333340883255`
-- `FMA_R`: non-learning batch summary benchmark; latest `on_time_rate = 0.835`
-- `GP4_R`: Gaussian GP4 online-rollout batch benchmark; latest `on_time_rate = 0.71875`
-- `GE_DDRL_R`: training-core shared-eval aggregate benchmark; latest `on_time_rate = 0.7734375`
+- `CTD_R`: `task_family = Mean-Std`; shared-eval aggregate benchmark over repeated per-OD CTD runs
+- `SEGAC_R`: `task_family = SOTA`; multi-OD training and evaluation benchmark
+- `FMA_R`: `task_family = Bound/Approximation`; non-learning batch summary benchmark
+- `GP4_R`: `task_family = SOTA`; Gaussian GP4 online-rollout batch benchmark
+- `GE_DDRL_R`: `task_family = Universal`; training-core shared-eval aggregate benchmark and also a supplementary source for other paper tables
 
 Interpret those rows with their contracts:
 
 - `CTD_R` batch is an aggregate over repeated single-OD runs on the shared eval set.
 - `SEGAC_R` batch is a true multi-OD training and evaluation run.
-- `FMA_R` batch is a non-learning multi-OD summary and keeps `offline_time_s` and `total_time_s` on the reference-plus-reproduction path.
-- `GP4_R` batch is an aggregate over repeated single-OD Gaussian GP4 rollouts and keeps `offline_time_s` aligned to setup because the maintained path has no training phase.
-- `GE_DDRL_R` batch is an aggregate over repeated single-OD `training_core` runs and keeps `offline_time_s` dominated by training time on the maintained path.
+- `FMA_R` batch keeps `sota_lower_bound` as its public primary metric and also exposes `empirical_sota_at_T` plus one public bound-gap field.
+- `GP4_R` batch keeps `empirical_sota_at_T` as its public primary metric and also exposes `empirical_mean`, `empirical_std`, and `backbone_sample_count`.
+- `GE_DDRL_R` batch keeps `task_family = Universal` while exposing `empirical_sota_at_T`, `empirical_mean`, `empirical_std`, `empirical_t_alpha`, and one public distribution-training-loss field.
 - `GP4_R` no longer stays at `1.0` after the canonical root variance update; the current formal shared snapshot is `0.71875`, and the maintained child traces still remain close to shortest-path behavior rather than showing a clearly different public routing policy.
 
 ## Outputs

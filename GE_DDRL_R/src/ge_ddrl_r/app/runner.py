@@ -55,7 +55,7 @@ def _standardize_timing(*, setup_time_s: float, train_time_s: float, decision_ti
 
 
 def _normalize_benchmark_metric_name(benchmark: Mapping[str, object]) -> str:
-    return str(benchmark.get("metric_name", "on_time_rate"))
+    return str(benchmark.get("metric_name", "empirical_sota_at_T"))
 
 
 def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[str, object] | None) -> list[dict[str, object]]:
@@ -96,6 +96,20 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[st
             "status": str(result.get("status", "completed")),
             "metric_name": _normalize_benchmark_metric_name(benchmark),
             "metric_value": _optional_float(metric_value),
+            "task_family": "Universal",
+            "primary_metric_name": str(result.get("primary_metric_name", _normalize_benchmark_metric_name(benchmark))),
+            "primary_metric_value": _optional_float(result.get("primary_metric_value", metric_value)),
+            "empirical_mean": _optional_float(result.get("empirical_mean")),
+            "empirical_std": _optional_float(result.get("empirical_std")),
+            "empirical_t_alpha": _optional_float(result.get("empirical_t_alpha")),
+            "empirical_sota_at_T": _optional_float(result.get("empirical_sota_at_T", metric_value)),
+            "empirical_mean_std_objective": _optional_float(result.get("empirical_mean_std_objective")),
+            "prior_knowledge": "samples",
+            "output_type": "distribution_model",
+            "supports_unseen_destination": True,
+            "supports_dynamic_policy": True,
+            "project_specific_metric_name": "distribution_train_loss",
+            "project_specific_metric_value": _optional_float(result.get("project_specific_metric_value")),
             "record_count": result.get("record_count"),
             "od_pair_count": result.get("od_pair_count", result.get("record_count")),
             "episodes_to_within_1pct": None,
@@ -133,6 +147,8 @@ def _attach_benchmark_report(
         "scenario": result.get("scenario"),
         "result_path": result_path.as_posix(),
         "log_path": log_path,
+        "task_family": "Universal",
+        "primary_metric_name": result.get("primary_metric_name", _normalize_benchmark_metric_name(benchmark)),
         "benchmark_rows": benchmark_rows,
         "native_metrics": result.get("native_metrics", {}),
     }
@@ -244,8 +260,15 @@ def run_single(config: Union[str, Path, Mapping[str, object]]) -> dict[str, obje
         "rsp_parameter": float(payload.get("rsp_parameter", 1.0)),
         "episodes": int(payload.get("episodes", 0)),
         "dataset_mode": str(payload.get("dataset_mode", "unknown")),
-        "metric_name": "on_time_rate",
+        "metric_name": "empirical_sota_at_T",
         "metric_value": float(training_result.success_rate),
+        "primary_metric_name": "empirical_sota_at_T",
+        "primary_metric_value": float(training_result.success_rate),
+        "empirical_mean": float(training_result.empirical_mean_time),
+        "empirical_std": float(training_result.empirical_std_time),
+        "empirical_t_alpha": float(training_result.empirical_t_alpha),
+        "empirical_sota_at_T": float(training_result.success_rate),
+        "empirical_mean_std_objective": None,
         "sample_count": int(training_result.sample_count),
         "origin_selection_mode": str(training_result.origin_selection_mode),
         "candidate_origin_count": int(training_result.candidate_origin_count),
@@ -272,6 +295,7 @@ def run_single(config: Union[str, Path, Mapping[str, object]]) -> dict[str, obje
             "policy_trace_scores": list(training_result.policy_trace_scores),
             "policy_trace_quantiles": list(training_result.policy_trace_quantiles),
         },
+        "project_specific_metric_value": training_result.training_meta.get("training_last_loss"),
     }
 
     _attach_benchmark_report(
@@ -361,8 +385,27 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, objec
         "seed": int(payload.get("seed", 0)),
         "rsp_parameter": float(payload.get("rsp_parameter", 1.0)),
         "dataset_mode": str(payload.get("dataset_mode", "unknown")),
-        "metric_name": "on_time_rate",
+        "metric_name": "empirical_sota_at_T",
         "metric_value": mean_metric_value,
+        "primary_metric_name": "empirical_sota_at_T",
+        "primary_metric_value": mean_metric_value,
+        "empirical_mean": (
+            float(sum(float(record["empirical_mean"]) for record in records) / len(records))
+            if records and all(record.get("empirical_mean") is not None for record in records)
+            else None
+        ),
+        "empirical_std": (
+            float(sum(float(record["empirical_std"]) for record in records) / len(records))
+            if records and all(record.get("empirical_std") is not None for record in records)
+            else None
+        ),
+        "empirical_t_alpha": (
+            float(sum(float(record["empirical_t_alpha"]) for record in records) / len(records))
+            if records and all(record.get("empirical_t_alpha") is not None for record in records)
+            else None
+        ),
+        "empirical_sota_at_T": mean_metric_value,
+        "empirical_mean_std_objective": None,
         "record_count": len(records),
         "od_pair_count": len(records),
         "sample_count": int(total_sample_count),
@@ -370,7 +413,7 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, objec
         "time_contract": "batch_wall_time_with_child_time_sums",
         "status": "completed",
         "summary": {
-            "metric_name": "on_time_rate",
+            "metric_name": "empirical_sota_at_T",
             "mean_metric_value": mean_metric_value,
             "std_metric_value": _metric_std(metric_values),
             "od_pair_count": len(records),
@@ -392,6 +435,14 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, objec
             "child_result_paths": [record["result_path"] for record in records],
             "child_benchmark_report_paths": [record.get("benchmark_report_path") for record in records],
         },
+        "project_specific_metric_value": (
+            float(
+                sum(float(record["project_specific_metric_value"]) for record in records if record.get("project_specific_metric_value") is not None)
+                / len([record for record in records if record.get("project_specific_metric_value") is not None])
+            )
+            if any(record.get("project_specific_metric_value") is not None for record in records)
+            else None
+        ),
     }
 
     _attach_benchmark_report(
@@ -453,8 +504,10 @@ def run_matrix(config: Union[str, Path, Mapping[str, object]]) -> dict[str, obje
         "mode": "matrix",
         "run_name": str(payload["matrix_name"]),
         "scenario": str(payload["matrix_name"]),
-        "metric_name": "on_time_rate",
+        "metric_name": "empirical_sota_at_T",
         "metric_value": rows[0]["metric_value"] if rows else None,
+        "primary_metric_name": "empirical_sota_at_T",
+        "primary_metric_value": rows[0]["metric_value"] if rows else None,
         "status": "completed",
         "row_count": len(rows),
         "rows": rows,

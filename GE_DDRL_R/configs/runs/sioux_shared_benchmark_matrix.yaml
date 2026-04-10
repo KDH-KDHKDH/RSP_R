@@ -2,7 +2,7 @@ matrix_name: sioux_shared_benchmark_matrix
 benchmark:
   name: siouxfalls_shared_v1
   family: siouxfalls_shared
-  metric_name: on_time_rate
+  metric_name: empirical_sota_at_T
 runs:
   - GE_DDRL_R/configs/runs/sioux_shared_benchmark_batch.yaml
 output:

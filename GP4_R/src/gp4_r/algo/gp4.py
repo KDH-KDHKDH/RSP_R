@@ -292,6 +292,7 @@ def run_gp4_single(config: Mapping[str, object], graph: RoutingGraph) -> dict[st
     ]
     success_flags = [1.0 if record["on_time"] else 0.0 for record in episode_records]
     reached_flags = [1 if record["reached_destination"] else 0 for record in episode_records]
+    observed_total_costs = [float(record["observed_total_cost"]) for record in episode_records]
     representative = episode_records[0]
     candidate_reference = representative["step_traces"][0]["candidate_scores"] if representative["step_traces"] else []
     representative_selected_value = (
@@ -304,9 +305,12 @@ def run_gp4_single(config: Mapping[str, object], graph: RoutingGraph) -> dict[st
         representative_selected_edge_id = int(representative["selected_path_edge_ids"][0])
 
     return {
-        "metric_name": "on_time_rate",
+        "metric_name": "empirical_sota_at_T",
         "metric_value": float(sum(success_flags) / len(success_flags)),
         "on_time_rate": float(sum(success_flags) / len(success_flags)),
+        "empirical_mean": float(sum(observed_total_costs) / len(observed_total_costs)),
+        "empirical_std": float(np.std(observed_total_costs)),
+        "empirical_t_alpha": float(np.quantile(np.asarray(observed_total_costs, dtype=float), 0.95)),
         "reached_count": int(sum(reached_flags)),
         "evaluation_samples": int(evaluation_samples),
         "sample_count": int(sample_count),

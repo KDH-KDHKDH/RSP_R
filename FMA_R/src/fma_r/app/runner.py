@@ -56,6 +56,14 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[st
     metric_value = result.get("metric_value")
     if metric_value is None and summary.get("mean_metric_value") is not None:
         metric_value = summary.get("mean_metric_value")
+    empirical_sota_at_t = result.get("empirical_sota_at_T")
+    if empirical_sota_at_t is None:
+        reproduction = dict(result.get("reproduction") or {})
+        reproduction_metrics = dict(reproduction.get("metrics") or {})
+        empirical_sota_at_t = reproduction_metrics.get("prob_true")
+    bound_gap = result.get("sota_bound_gap")
+    if bound_gap is None and metric_value is not None and empirical_sota_at_t is not None:
+        bound_gap = float(empirical_sota_at_t) - float(metric_value)
     return [
         {
             "schema_version": "benchmark_row.v1",
@@ -85,6 +93,20 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[st
             "status": str(result.get("status", "completed")),
             "metric_name": str(benchmark.get("metric_name", "metric")),
             "metric_value": float(metric_value if metric_value is not None else 0.0),
+            "task_family": "Bound/Approximation",
+            "primary_metric_name": str(result.get("primary_metric_name", benchmark.get("metric_name", "metric"))),
+            "primary_metric_value": float(metric_value if metric_value is not None else 0.0),
+            "empirical_mean": _optional_float(result.get("empirical_mean")),
+            "empirical_std": _optional_float(result.get("empirical_std")),
+            "empirical_t_alpha": _optional_float(result.get("empirical_t_alpha")),
+            "empirical_sota_at_T": _optional_float(empirical_sota_at_t),
+            "empirical_mean_std_objective": _optional_float(result.get("empirical_mean_std_objective")),
+            "prior_knowledge": "moments",
+            "output_type": "a_priori_path",
+            "supports_unseen_destination": False,
+            "supports_dynamic_policy": False,
+            "project_specific_metric_name": "sota_bound_gap",
+            "project_specific_metric_value": _optional_float(bound_gap),
             "metric_std": summary.get("std_metric_value"),
             "record_count": result.get("record_count"),
             "od_pair_count": summary.get("od_pair_count", result.get("record_count")),
@@ -126,6 +148,8 @@ def _attach_benchmark_report(
                 "scenario": result.get("scenario"),
                 "result_path": result_path.as_posix(),
                 "log_path": log_path,
+                "task_family": "Bound/Approximation",
+                "primary_metric_name": result.get("primary_metric_name", benchmark.get("metric_name", "metric")),
                 "benchmark_rows": benchmark_rows,
                 "native_metrics": {
                     "baseline": result.get("baseline"),
@@ -368,6 +392,16 @@ def run_batch(
             "metric_name": summary["metric_name"],
             "metric_value": summary["mean_metric_value"],
             "metric_std": summary["std_metric_value"],
+            "primary_metric_name": "sota_lower_bound",
+            "primary_metric_value": summary["mean_metric_value"],
+            "empirical_sota_at_T": _mean([float(record["baseline_metric_value"]) + float(record["prob_true_diff"]) for record in records]),
+            "empirical_mean": None,
+            "empirical_std": None,
+            "empirical_t_alpha": None,
+            "empirical_mean_std_objective": None,
+            "sota_bound_gap": _mean(
+                [float(record["baseline_metric_value"]) + float(record["prob_true_diff"]) - float(record["metric_value"]) for record in records]
+            ),
             "timing": {
                 "setup_time_s": None,
                 "reference_time_s": summary["total_reference_time_s"],
@@ -625,8 +659,16 @@ def _run_single_case(
         "preset_path": config["preset_path"],
         **_comparison_contract_payload(config, network_csv_path=network_csv_path),
         "variance_mode": variance_mode,
-        "metric_name": "prob_true",
-        "metric_value": float(reproduction["metrics"]["on_time_true"]),
+        "metric_name": "sota_lower_bound",
+        "metric_value": float(reproduction["metrics"]["on_time_lower"]),
+        "primary_metric_name": "sota_lower_bound",
+        "primary_metric_value": float(reproduction["metrics"]["on_time_lower"]),
+        "empirical_sota_at_T": float(reproduction["metrics"]["on_time_true"]),
+        "empirical_mean": None,
+        "empirical_std": None,
+        "empirical_t_alpha": None,
+        "empirical_mean_std_objective": None,
+        "sota_bound_gap": float(reproduction["metrics"]["on_time_true"] - reproduction["metrics"]["on_time_lower"]),
         "status": "completed",
         "timing": {
             "setup_time_s": None,
