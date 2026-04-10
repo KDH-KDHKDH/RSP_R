@@ -1,0 +1,6 @@
+matrix_name: sioux_shared_benchmark_matrix
+runs:
+  - GP4_R/configs/runs/sioux_shared_benchmark_batch.yaml
+output:
+  result_path: GP4_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_matrix/result.json
+  log_dir: GP4_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_matrix/logs

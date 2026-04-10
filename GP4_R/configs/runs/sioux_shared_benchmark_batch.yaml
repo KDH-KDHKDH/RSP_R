@@ -1,0 +1,8 @@
+run_name: sioux_shared_benchmark_batch
+mode: batch
+scenario: sioux_shared_benchmark_batch.yaml
+preset: gp4_shared_default.yaml
+seed: 0
+output:
+  result_path: GP4_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_batch/result.json
+  log_dir: GP4_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_batch/logs

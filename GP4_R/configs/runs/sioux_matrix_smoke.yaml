@@ -1,7 +1,0 @@
-﻿matrix_name: sioux_matrix_smoke
-runs:
-  - GP4_R/configs/runs/sioux_smoke.yaml
-  - GP4_R/configs/runs/sioux_batch_smoke.yaml
-output:
-  result_path: GP4_R/artifacts/tuning/sioux_matrix_smoke.json
-  log_dir: GP4_R/artifacts/logs

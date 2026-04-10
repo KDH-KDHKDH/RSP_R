@@ -1,90 +1,62 @@
-﻿# GP4_R
+# GP4_R
 
-`GP4_R` is the replication workspace for the paper *GP4: Gaussian Process Proactive Path Planning for the Stochastic On Time Arrival Problem*.
+`GP4_R` is the maintained Gaussian GP4 sample project. The formal path now keeps only the shared `SiouxFalls` workflow on repository-root canonical edges plus the standardized benchmark report contract.
 
-Current boundary:
+## Core Idea
 
-- Always treat [`../GP4`](/F:/project/RSPPaperReplication/GP4) as the upstream reference code snapshot.
-- Always implement `GP4_R` as a repository-baseline structured workspace.
-- Always keep upstream mapping and divergence explicitly documented.
-- Never claim full paper-level parity before separate equation-level evidence is complete.
+`GP4_R` preserves the paper's proactive Gaussian path-planning logic while simplifying formal execution, dataset loading, and repository comparison integration.
+The maintained surface does not keep older surrogate variance entrypoints as formal options; shared public runs now use one strict path based on canonical `SiouxFalls` edges and `canonical_edge_var`.
 
-## Current Status
+## Dataset
 
-- Current rating: `Upstream Alignment In Progress`
-- Public entrypoints: `single / batch / matrix` (upstream-aligned phase1 in progress)
-- Upstream reference pin: `GP4` commit `cf7126dbf439f2eda05ac3808f546936d49676d7`
-- Sioux variance source: `canonical_edge_var` by default (read from tracked root `data/datasets/siouxfalls/edges.csv`)
+- Formal runs read [`data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv) and [`data/datasets/siouxfalls/odlists.yaml`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/odlists.yaml).
+- `od_mode: single` reads the first OD from the referenced shared list.
+- `od_mode: multi` reads the full referenced shared list.
+- The maintained default single sample is `1 -> 24`.
+- [`GP4`](/F:/project/RSPPaperReplication/GP4) remains the read-only upstream audit snapshot pinned at commit `cf7126dbf439f2eda05ac3808f546936d49676d7`.
 
-See [docs/project_status.md](/F:/project/RSPPaperReplication/GP4_R/docs/project_status.md) and [docs/upstream_mapping.md](/F:/project/RSPPaperReplication/GP4_R/docs/upstream_mapping.md).
+## Data Flow
 
-## Layout
+1. [`scripts/run_single.py`](/F:/project/RSPPaperReplication/GP4_R/scripts/run_single.py), [`scripts/run_batch.py`](/F:/project/RSPPaperReplication/GP4_R/scripts/run_batch.py), and [`scripts/run_matrix.py`](/F:/project/RSPPaperReplication/GP4_R/scripts/run_matrix.py) load layered YAML from `configs/runs/`.
+2. [`src/gp4_r/app/config.py`](/F:/project/RSPPaperReplication/GP4_R/src/gp4_r/app/config.py) resolves shared OD references, runtime paths, and benchmark metadata.
+3. [`src/gp4_r/eval/io.py`](/F:/project/RSPPaperReplication/GP4_R/src/gp4_r/eval/io.py) loads the canonical root edge table and fails loudly if the formal run requests a non-canonical variance source.
+4. [`src/gp4_r/app/runner.py`](/F:/project/RSPPaperReplication/GP4_R/src/gp4_r/app/runner.py) runs single, batch, and matrix flows, standardizes timing fields, and writes project-side benchmark reports.
 
-```text
-GP4_R/
-  artifacts/
-    official/
-    tuning/
-    logs/
-  configs/
-    scenarios/
-    presets/
-    runs/
-  docs/
-  scripts/
-  src/gp4_r/
-    algo/
-    app/
-    eval/
-  tests/
-```
-
-## Environment
-
-Run:
+## Formal Entrypoints
 
 ```bash
-conda activate wangdao
-python -V
-pip install -r GP4_R/requirements.txt
+conda run -n wangdao python GP4_R/scripts/run_single.py GP4_R/configs/runs/sioux_shared_smoke.yaml
+conda run -n wangdao python GP4_R/scripts/run_batch.py GP4_R/configs/runs/sioux_shared_benchmark_batch.yaml
+conda run -n wangdao python GP4_R/scripts/run_matrix.py GP4_R/configs/runs/sioux_shared_benchmark_matrix.yaml
 ```
 
-## Public Entrypoints
+The formal shared comparison entry is `sioux_shared_benchmark_batch`, which evaluates the shared `shared_eval` OD set and writes one project-side batch benchmark report.
+This batch path is not a training loop; it reruns the maintained Gaussian GP4 online-rollout path over each shared OD pair and then summarizes one aggregate public benchmark row.
+The current goal is framework compliance and stable result contracts on the shared surface; metric optimization remains a later step.
+The current maintained formal defaults live in [`configs/presets/gp4_shared_default.yaml`](/F:/project/RSPPaperReplication/GP4_R/configs/presets/gp4_shared_default.yaml): `zeta: 1.05`, `sampling_count: 16`, `backbone_sample_count: 2`, `evaluation_samples: 32`, and `max_rollout_steps: 64`.
+`GP4_R` still has no training stage. `evaluation_samples` means repeated online-rollout evaluation episodes, not training epochs.
+`backbone_sample_count` is the maintained lightweight proxy for the upstream GP4 backbone sample layer `S`; on the formal path it limits a small alternative-backbone search budget instead of introducing a separate training or offline Monte Carlo phase.
 
-```bash
-python GP4_R/scripts/run_single.py GP4_R/configs/runs/simple_smoke.yaml
-python GP4_R/scripts/run_batch.py GP4_R/configs/runs/simple_batch_smoke.yaml
-python GP4_R/scripts/run_single.py GP4_R/configs/runs/sioux_smoke.yaml
-python GP4_R/scripts/run_batch.py GP4_R/configs/runs/sioux_batch_smoke.yaml
-python GP4_R/scripts/run_matrix.py GP4_R/configs/runs/sioux_matrix_smoke.yaml
-python GP4_R/scripts/run_matrix.py GP4_R/configs/runs/template_matrix_smoke.yaml
-```
+## Outputs
 
-## Data And Artifact Boundary
-
-- Upstream code snapshot lives in `GP4/` and is read-only audit asset.
-- `data/datasets/siouxfalls/edges.csv` provides tracked repository-level Sioux topology, mean travel time, and canonical variance fallback.
-- `GP4_R/data/sioux_network.csv` remains an optional audit-only surrogate when `variance_source=segac_csv_var`.
-- Shared benchmark adaptation: `GP4_R` now adapts repository benchmark `siouxfalls_shared_v1` from the tracked root canonical Sioux edges contract.
-- This `Var` source is a repository-level surrogate and does not claim full upstream covariance parity.
-- Formal outputs go to `artifacts/official/`.
+- Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
+- Each formal run writes `result.json`, `benchmark_report.json`, and `logs/`.
 - Tuning outputs go to `artifacts/tuning/`.
-- Runtime logs go to `artifacts/logs/`.
+- On the shared repository comparison surface, `GP4_R` is treated as one of the four main sample projects together with `CTD_R`, `SEGAC_R`, and `FMA_R`.
+- The shared public benchmark metric is `on_time_rate`, with shared public timing fields `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
+- Native GP4 decision-trace details remain in `native_metrics`, including `selected_edge_id`, `decision_value`, `candidate_scores`, and representative step traces.
+- `train_time_s` stays empty on this public surface.
+- `offline_time_s` currently mirrors GP4 setup time because the maintained path has no separate training phase.
+- With the current `canonical_edge_var` setup, the main observed improvement still comes from relaxing the formal budget multiplier rather than changing the GP4 routing logic.
+- `backbone_sample_count` is now carried through formal results and traces so the shared formal path records the maintained backbone-search budget explicitly without changing the comparison schema.
+- The maintained child traces still remain close to shortest-path behavior, so the present public gain is mainly budget-driven rather than a clearly different routing policy.
 
-## Tests
-
-Run at least:
+## Validation
 
 ```bash
-pytest -q GP4_R/tests/test_phase0_scaffold.py
-pytest -q test_replication_layout.py
+conda run -n wangdao python -m pytest -q GP4_R/tests/test_phase0_scaffold.py
+conda run -n wangdao python GP4_R/scripts/run_batch.py GP4_R/configs/runs/sioux_shared_benchmark_batch.yaml
+conda run -n wangdao python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py test_replication_layout.py
 ```
 
-## Document Map
-
-- [docs/README.md](/F:/project/RSPPaperReplication/GP4_R/docs/README.md)
-- [docs/project_status.md](/F:/project/RSPPaperReplication/GP4_R/docs/project_status.md)
-- [docs/review_standard.md](/F:/project/RSPPaperReplication/GP4_R/docs/review_standard.md)
-- [docs/result_schema.md](/F:/project/RSPPaperReplication/GP4_R/docs/result_schema.md)
-- [docs/result_audit.md](/F:/project/RSPPaperReplication/GP4_R/docs/result_audit.md)
-- [docs/upstream_mapping.md](/F:/project/RSPPaperReplication/GP4_R/docs/upstream_mapping.md)
+`GP4_R/tests/test_phase0_scaffold.py` is intentionally kept small: formal `single / batch / matrix` integration coverage plus one fail-loud boundary for non-canonical variance requests.

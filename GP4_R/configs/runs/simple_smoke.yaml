@@ -1,6 +1,0 @@
-﻿run_name: simple_smoke
-mode: single
-scenario: simple_smoke.yaml
-preset: gp4_smoke.yaml
-seed: 0
-zeta: 1.0

@@ -1,0 +1,13 @@
+scenario_name: sioux_shared_smoke
+benchmark:
+  name: siouxfalls_shared_v1
+  family: siouxfalls_shared
+  metric_name: on_time_rate
+map_name: sioux
+dataset_mode: root_siouxfalls_canonical_edges
+distribution_mode: gaussian_mean_covariance_link_model
+variance_source: canonical_edge_var
+network_path: data/datasets/siouxfalls/edges.csv
+od_mode: single
+train_ods_ref: shared_eval
+eval_ods_ref: shared_eval

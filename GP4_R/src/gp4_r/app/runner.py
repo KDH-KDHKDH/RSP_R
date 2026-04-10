@@ -1,9 +1,9 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import json
 from pathlib import Path
 from time import perf_counter
-from typing import Mapping, Union
+from typing import Any, Mapping, Union
 
 from gp4_r.algo.gp4 import run_gp4_single
 from gp4_r.app.config import load_matrix_config, load_run_config
@@ -11,201 +11,406 @@ from gp4_r.app.runlog import create_run_logger
 from gp4_r.eval.io import load_graph
 
 
-
 def _write_json(path: Path, payload: Mapping[str, object]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
+
+def _benchmark_report_path(result_path: Path) -> Path:
+    return result_path.parent / "benchmark_report.json"
+
+
+def _optional_float(value: object) -> float | None:
+    if value is None:
+        return None
+    return float(value)
+
+
+def _standardize_timing(*, setup_time_s: float, decision_time_s: float) -> dict[str, float | None]:
+    return {
+        "setup_time_s": float(setup_time_s),
+        "offline_time_s": float(setup_time_s),
+        "online_time_s": float(decision_time_s),
+        "train_time_s": None,
+        "decision_time_s": float(decision_time_s),
+        "total_time_s": float(setup_time_s + decision_time_s),
+    }
+
+
+def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[str, object] | None) -> list[dict[str, object]]:
+    if not isinstance(benchmark, Mapping) or not benchmark.get("name"):
+        return []
+    timing = dict(result.get("timing") or {})
+    is_batch = str(result.get("mode")) == "batch"
+    summary = dict(result.get("summary") or {})
+    metric_value = result.get("metric_value")
+    if metric_value is None:
+        metric_value = summary.get("mean_metric_value")
+    return [
+        {
+            "schema_version": "benchmark_row.v1",
+            "track": str(benchmark["name"]),
+            "benchmark_name": str(benchmark["name"]),
+            "benchmark_family": benchmark.get("family"),
+            "environment_name": "wangdao",
+            "track_group": "benchmark",
+            "paper_role": "project_report",
+            "maturity_level": "project_side",
+            "algorithm": str(result.get("algorithm", "GP4")),
+            "project": "GP4_R",
+            "variant": str(result.get("algorithm", "GP4")),
+            "run_name": result.get("run_name"),
+            "scenario": result.get("scenario"),
+            "origin": None if is_batch else result.get("origin"),
+            "destination": None if is_batch else result.get("destination"),
+            "seed": result.get("seed"),
+            "requested_device": "cpu",
+            "resolved_device": "cpu",
+            "setup_time_s": timing.get("setup_time_s"),
+            "offline_time_s": timing.get("offline_time_s"),
+            "online_time_s": timing.get("online_time_s"),
+            "train_time_s": timing.get("train_time_s"),
+            "decision_time_s": timing.get("decision_time_s"),
+            "total_time_s": timing.get("total_time_s"),
+            "status": str(result.get("status", "completed")),
+            "metric_name": str(benchmark.get("metric_name", "on_time_rate")),
+            "metric_value": _optional_float(metric_value),
+            "record_count": result.get("record_count"),
+            "od_pair_count": result.get("od_pair_count", result.get("record_count")),
+            "episodes_to_within_1pct": None,
+            "best_metric": None,
+            "episodes_ran": result.get("evaluation_samples"),
+            "budget_alpha": result.get("zeta"),
+            "config_path": result.get("config_path"),
+            "dataset_mode": result.get("dataset_mode"),
+            "evaluation_contract": result.get("evaluation_contract"),
+            "time_contract": result.get("time_contract"),
+        }
+    ]
+
+
+def _attach_benchmark_report(
+    result: dict[str, Any],
+    *,
+    benchmark: Mapping[str, object] | None,
+    result_path: Path,
+    log_path: str,
+) -> None:
+    if not isinstance(benchmark, Mapping) or not benchmark.get("name"):
+        return
+    benchmark_rows = _build_benchmark_rows(result, benchmark=benchmark)
+    report_path = _benchmark_report_path(result_path)
+    report_payload = {
+        "schema_version": "project_benchmark.v1",
+        "report_kind": str(result.get("mode", "single")),
+        "is_aggregate": bool(result.get("mode") in {"batch", "matrix"}),
+        "project": "GP4_R",
+        "benchmark_name": benchmark.get("name"),
+        "benchmark_family": benchmark.get("family"),
+        "metric_name": benchmark.get("metric_name", "on_time_rate"),
+        "run_name": result.get("run_name"),
+        "scenario": result.get("scenario"),
+        "result_path": result_path.as_posix(),
+        "log_path": log_path,
+        "benchmark_rows": benchmark_rows,
+        "native_metrics": result.get("native_metrics", {}),
+    }
+    _write_json(report_path, report_payload)
+    result["benchmark_name"] = benchmark.get("name")
+    result["benchmark_family"] = benchmark.get("family")
+    result["benchmark_metric_name"] = benchmark.get("metric_name", "on_time_rate")
+    result["benchmark_rows"] = benchmark_rows
+    result["benchmark_report_path"] = report_path.as_posix()
 
 
 def _resolve_result_path(output: Mapping[str, object], fallback: str) -> Path:
     return Path(str(output.get("result_path", fallback)))
 
 
-def _resolve_batch_single_result_path(
-    *,
-    output: Mapping[str, object],
-    run_name: str,
-    idx: int,
-    origin: int,
-    destination: int,
-) -> str:
-    result_path_pattern = output.get("result_path_pattern")
-    if result_path_pattern is not None:
-        pattern = str(result_path_pattern)
-        return pattern.format(
-            run_name=run_name,
-            idx=idx,
-            origin=origin,
-            destination=destination,
-        )
-    return f"GP4_R/artifacts/tuning/{run_name}.json"
+def _default_batch_single_result_path(*, batch_result_path: Path, origin: int, destination: int) -> Path:
+    return batch_result_path.parent / "children" / f"od_{origin}_{destination}" / "result.json"
 
 
-
-def run_single(config: Union[str, Path, Mapping[str, object]]) -> dict[str, object]:
+def run_single(config: Union[str, Path, Mapping[str, object]]) -> dict[str, Any]:
     payload = load_run_config(config) if not isinstance(config, Mapping) else dict(config)
     if str(payload.get("mode")) != "single":
         raise ValueError("run_single requires mode=single")
 
-    output = dict(payload.get("output", {}))
-    result_path = _resolve_result_path(output, "GP4_R/artifacts/official/single.json")
+    output = dict(payload.get("output") or {})
+    result_path = _resolve_result_path(output, "GP4_R/artifacts/official/gp4_single/result.json")
     logger = create_run_logger(str(payload["run_name"]), "single", output)
-
-    t0 = perf_counter()
-    graph = load_graph(payload)
-    t_build = perf_counter() - t0
 
     logger.log(
         "run_start",
-        run_name=payload["run_name"],
+        algorithm="GP4",
         mode="single",
+        run_name=payload["run_name"],
         config_path=payload.get("config_path"),
         origin=payload.get("origin"),
         destination=payload.get("destination"),
         zeta=payload.get("zeta"),
     )
 
+    t0 = perf_counter()
+    graph = load_graph(payload)
+    setup_time_s = perf_counter() - t0
+
     t1 = perf_counter()
     gp4_result = run_gp4_single(payload, graph)
-    t_algo = perf_counter() - t1
+    decision_time_s = perf_counter() - t1
+    timing = _standardize_timing(setup_time_s=setup_time_s, decision_time_s=decision_time_s)
 
+    representative_episode = dict(gp4_result["native_metrics"]["representative_episode"])
     result = {
-        "schema_version": "gp4_r.v1",
+        "schema_version": "gp4_r.v2",
         "algorithm": str(payload.get("algorithm", "GP4")),
         "mode": "single",
         "run_name": str(payload["run_name"]),
         "scenario": str(payload.get("scenario_name", "unknown")),
-        "origin": int(payload.get("origin", 0)),
-        "destination": int(payload.get("destination", 0)),
+        "origin": int(payload["origin"]),
+        "destination": int(payload["destination"]),
+        "seed": int(payload.get("seed", 0)),
         "zeta": float(payload.get("zeta", 1.0)),
-        "on_time_arrival_probability": float(gp4_result["on_time_arrival_probability"]),
-        "offline_time_s": float(t_build + t_algo),
-        "online_time_s": 0.0,
-        "total_time_s": float(t_build + t_algo),
+        "metric_name": str(gp4_result["metric_name"]),
+        "metric_value": float(gp4_result["metric_value"]),
+        "evaluation_samples": int(gp4_result["evaluation_samples"]),
+        "sample_count": int(gp4_result["sample_count"]),
+        "backbone_sample_count": int(gp4_result["backbone_sample_count"]),
+        "reached_count": int(gp4_result["reached_count"]),
+        "time_budget": float(gp4_result["time_budget"]),
+        "baseline_shortest_path": list(gp4_result["baseline_shortest_path"]),
+        "baseline_path_mean": float(gp4_result["baseline_path_mean"]),
+        "baseline_path_var": float(gp4_result["baseline_path_var"]),
+        "selected_edge_id": gp4_result["selected_edge_id"],
+        "selected_path_edge_ids": list(gp4_result["selected_path_edge_ids"]),
+        "decision_value": float(gp4_result["decision_value"]),
         "dataset_mode": str(payload.get("dataset_mode", "unknown")),
-        "distribution_mode": str(gp4_result.get("distribution_mode", payload.get("distribution_mode", "unknown"))),
+        "distribution_mode": str(gp4_result["distribution_mode"]),
         "variance_source": str(payload.get("variance_source", graph.variance_source)),
         "evaluation_contract": str(gp4_result["evaluation_contract"]),
-        "time_contract": "offline_equals_total_phase1_single",
+        "time_contract": str(gp4_result["time_contract"]),
+        "status": str(gp4_result["status"]),
+        "timing": timing,
         "config_path": str(payload.get("config_path", "")),
-        "selected_edge_id": int(gp4_result["selected_edge_id"]),
-        "selected_path_edge_ids": list(gp4_result["selected_path_edge_ids"]),
-        "baseline_shortest_path": list(gp4_result["baseline_shortest_path"]),
-        "decision_value": float(gp4_result["decision_value"]),
-        "candidate_scores": list(gp4_result["candidate_scores"]),
-        "time_budget": float(gp4_result["time_budget"]),
-        "sample_count": int(gp4_result["sample_count"]),
-        "graph_name": graph.graph_name,
-        "graph_variance_source": graph.variance_source,
         "result_path": result_path.as_posix(),
         "log_path": logger.log_path.as_posix(),
+        "native_metrics": {
+            "representative_episode": representative_episode,
+            "candidate_scores": list(gp4_result["candidate_scores"]),
+            "backbone_sample_count": int(gp4_result["backbone_sample_count"]),
+            "mean_observed_total_cost": gp4_result["native_metrics"]["mean_observed_total_cost"],
+            "expected_positive_part_reference": gp4_result["native_metrics"]["expected_positive_part_reference"],
+            "episode_records": gp4_result["native_metrics"]["episode_records"],
+            "graph_name": graph.graph_name,
+            "graph_variance_source": graph.variance_source,
+        },
     }
 
+    _attach_benchmark_report(
+        result,
+        benchmark=payload.get("benchmark") if isinstance(payload.get("benchmark"), Mapping) else None,
+        result_path=result_path,
+        log_path=logger.log_path.as_posix(),
+    )
     _write_json(result_path, result)
     logger.log(
         "run_done",
         result_path=result_path.as_posix(),
-        on_time_arrival_probability=result["on_time_arrival_probability"],
-        selected_edge_id=result["selected_edge_id"],
-        total_time_s=result["total_time_s"],
+        metric_name=result["metric_name"],
+        metric_value=result["metric_value"],
+        total_time_s=timing["total_time_s"],
     )
     return result
 
 
-
-def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, object]:
+def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, Any]:
     payload = load_run_config(config) if not isinstance(config, Mapping) else dict(config)
     if str(payload.get("mode")) != "batch":
         raise ValueError("run_batch requires mode=batch")
 
-    records = []
+    output = dict(payload.get("output") or {})
+    batch_result_path = _resolve_result_path(output, "GP4_R/artifacts/official/gp4_batch/result.json")
+    logger = create_run_logger(str(payload["run_name"]), "batch", output)
+    logger.log(
+        "run_start",
+        algorithm="GP4",
+        mode="batch",
+        run_name=payload["run_name"],
+        config_path=payload.get("config_path"),
+        od_pair_count=len(payload.get("od_pairs") or []),
+    )
+
+    batch_start = perf_counter()
+    records: list[dict[str, Any]] = []
+    total_setup_time_s = 0.0
+    total_offline_time_s = 0.0
+    total_online_time_s = 0.0
+    total_decision_time_s = 0.0
+    total_evaluation_samples = 0
     seen_result_paths: set[str] = set()
-    pairs = payload.get("od_pairs", [])
-    for idx, pair in enumerate(pairs):
-        single_payload = dict(payload)
-        single_payload["mode"] = "single"
-        single_payload["origin"] = int(pair[0])
-        single_payload["destination"] = int(pair[1])
-        single_payload["run_name"] = f"{payload['run_name']}_{idx}"
-        single_payload["output"] = dict(payload.get("output", {}))
-        single_result_path = _resolve_batch_single_result_path(
-            output=single_payload["output"],
-            run_name=str(single_payload["run_name"]),
-            idx=idx,
-            origin=int(single_payload["origin"]),
-            destination=int(single_payload["destination"]),
+
+    for od_pair in payload.get("od_pairs") or []:
+        origin, destination = int(od_pair[0]), int(od_pair[1])
+        child_result_path = _default_batch_single_result_path(
+            batch_result_path=batch_result_path,
+            origin=origin,
+            destination=destination,
         )
-        if single_result_path in seen_result_paths:
-            raise ValueError(
-                "batch result path collision detected: "
-                f"{single_result_path}. configure output.result_path_pattern to ensure uniqueness."
-            )
-        seen_result_paths.add(single_result_path)
-        single_payload["output"]["result_path"] = single_result_path
-        records.append(run_single(single_payload))
+        if child_result_path.as_posix() in seen_result_paths:
+            raise ValueError(f"duplicate child result path generated for GP4_R batch: {child_result_path}")
+        seen_result_paths.add(child_result_path.as_posix())
 
-    mean_prob = 0.0
-    mean_offline = 0.0
-    if records:
-        mean_prob = sum(float(item["on_time_arrival_probability"]) for item in records) / len(records)
-        mean_offline = sum(float(item["offline_time_s"]) for item in records) / len(records)
+        child_payload = dict(payload)
+        child_payload["mode"] = "single"
+        child_payload["origin"] = origin
+        child_payload["destination"] = destination
+        child_payload["run_name"] = f"{payload['run_name']}_od_{origin}_{destination}"
+        child_output = dict(output)
+        child_output["result_path"] = child_result_path.as_posix()
+        child_output.setdefault("log_dir", output.get("log_dir", "GP4_R/artifacts/logs"))
+        child_payload["output"] = child_output
+        child_result = run_single(child_payload)
+        records.append(child_result)
 
-    result = {
-        "schema_version": "gp4_r.v1",
+        timing = dict(child_result.get("timing") or {})
+        total_setup_time_s += float(timing.get("setup_time_s", 0.0) or 0.0)
+        total_offline_time_s += float(timing.get("offline_time_s", 0.0) or 0.0)
+        total_online_time_s += float(timing.get("online_time_s", 0.0) or 0.0)
+        total_decision_time_s += float(timing.get("decision_time_s", 0.0) or 0.0)
+        total_evaluation_samples += int(child_result.get("evaluation_samples", 0) or 0)
+
+    batch_wall_time_s = perf_counter() - batch_start
+    metric_values = [float(record["metric_value"]) for record in records]
+    batch_result = {
+        "schema_version": "gp4_r.v2",
         "algorithm": str(payload.get("algorithm", "GP4")),
         "mode": "batch",
         "run_name": str(payload["run_name"]),
         "scenario": str(payload.get("scenario_name", "unknown")),
+        "seed": int(payload.get("seed", 0)),
+        "zeta": float(payload.get("zeta", 1.0)),
+        "backbone_sample_count": int(payload.get("backbone_sample_count", 2)),
+        "metric_name": "on_time_rate",
+        "metric_value": float(sum(metric_values) / len(metric_values)) if metric_values else 0.0,
         "dataset_mode": str(payload.get("dataset_mode", "unknown")),
-        "distribution_mode": str(payload.get("distribution_mode", "unknown")),
+        "distribution_mode": "gaussian_mean_covariance_link_model",
+        "variance_source": str(payload.get("variance_source", "canonical_edge_var")),
         "record_count": len(records),
+        "od_pair_count": len(records),
+        "evaluation_samples": int(total_evaluation_samples),
+        "evaluation_contract": "shared_eval_aggregate_of_single_gp4_rollouts",
+        "time_contract": "batch_wall_time_with_child_time_sums",
+        "status": "completed",
         "summary": {
-            "metric_name": "on_time_arrival_probability",
-            "mean_metric_value": float(mean_prob),
-            "mean_offline_time_s": float(mean_offline),
+            "metric_name": "on_time_rate",
+            "mean_metric_value": float(sum(metric_values) / len(metric_values)) if metric_values else 0.0,
+            "std_metric_value": (
+                0.0
+                if len(metric_values) < 2
+                else float(
+                    (
+                        sum(
+                            (value - (sum(metric_values) / len(metric_values))) ** 2
+                            for value in metric_values
+                        )
+                        / len(metric_values)
+                    )
+                    ** 0.5
+                )
+            ),
+            "od_pair_count": len(records),
         },
+        "timing": {
+            "setup_time_s": total_setup_time_s,
+            "offline_time_s": total_offline_time_s,
+            "online_time_s": total_online_time_s,
+            "train_time_s": None,
+            "decision_time_s": total_decision_time_s,
+            "total_time_s": float(batch_wall_time_s),
+        },
+        "config_path": str(payload.get("config_path", "")),
+        "result_path": batch_result_path.as_posix(),
+        "log_path": logger.log_path.as_posix(),
         "records": records,
+        "native_metrics": {
+            "child_result_paths": [record["result_path"] for record in records],
+            "child_benchmark_report_paths": [record.get("benchmark_report_path") for record in records],
+        },
     }
 
-    output = dict(payload.get("output", {}))
-    batch_result_path = output.get("batch_result_path")
-    if batch_result_path:
-        _write_json(Path(str(batch_result_path)), result)
-    return result
+    _attach_benchmark_report(
+        batch_result,
+        benchmark=payload.get("benchmark") if isinstance(payload.get("benchmark"), Mapping) else None,
+        result_path=batch_result_path,
+        log_path=logger.log_path.as_posix(),
+    )
+    _write_json(batch_result_path, batch_result)
+    logger.log(
+        "run_done",
+        result_path=batch_result_path.as_posix(),
+        metric_name=batch_result["metric_name"],
+        metric_value=batch_result["metric_value"],
+        total_time_s=batch_result["timing"]["total_time_s"],
+    )
+    return batch_result
 
 
-
-def run_matrix(config: Union[str, Path, Mapping[str, object]]) -> dict[str, object]:
+def run_matrix(config: Union[str, Path, Mapping[str, object]]) -> dict[str, Any]:
     payload = load_matrix_config(config) if not isinstance(config, Mapping) else dict(config)
-    rows = []
+    output = dict(payload.get("output") or {})
+    result_path = _resolve_result_path(output, "GP4_R/artifacts/official/gp4_matrix/result.json")
+    logger = create_run_logger(str(payload["matrix_name"]), "matrix", output)
+    logger.log(
+        "run_start",
+        algorithm="GP4",
+        mode="matrix",
+        matrix_name=payload["matrix_name"],
+        config_path=payload.get("config_path"),
+    )
+
+    rows: list[dict[str, Any]] = []
+    child_benchmark_rows: list[dict[str, Any]] = []
     for run_path in payload["run_paths"]:
         run_payload = load_run_config(run_path)
-        mode = str(run_payload.get("mode"))
-        if mode == "single":
+        if str(run_payload["mode"]) == "single":
             row_result = run_single(run_payload)
-        elif mode == "batch":
+        elif str(run_payload["mode"]) == "batch":
             row_result = run_batch(run_payload)
         else:
-            raise ValueError(f"unsupported mode in matrix run list: {mode}")
-        row = {
-            "run_name": run_payload["run_name"],
-            "mode": mode,
-            "result": row_result,
-        }
-        if mode == "batch":
-            row["mean_metric_value"] = float(row_result["summary"]["mean_metric_value"])
-            row["record_count"] = int(row_result["record_count"])
-        elif mode == "single":
-            row["mean_metric_value"] = float(row_result["on_time_arrival_probability"])
-            row["record_count"] = 1
-        rows.append(row)
+            raise ValueError(f"unsupported mode in matrix run list: {run_payload['mode']}")
+        rows.append(
+            {
+                "run_name": row_result["run_name"],
+                "mode": row_result["mode"],
+                "metric_name": row_result["metric_name"],
+                "metric_value": row_result["metric_value"],
+                "record_count": row_result.get("record_count", 1),
+                "result_path": row_result["result_path"],
+                "benchmark_report_path": row_result.get("benchmark_report_path"),
+            }
+        )
+        child_benchmark_rows.extend(list(row_result.get("benchmark_rows") or []))
 
-    return {
-        "schema_version": "gp4_r.v1",
+    matrix_result = {
+        "schema_version": "gp4_r.v2",
         "algorithm": "GP4",
         "mode": "matrix",
-        "matrix_name": payload["matrix_name"],
+        "run_name": str(payload["matrix_name"]),
+        "scenario": str(payload["matrix_name"]),
+        "metric_name": "on_time_rate",
+        "metric_value": rows[0]["metric_value"] if rows else None,
+        "status": "completed",
         "row_count": len(rows),
         "rows": rows,
+        "config_path": str(payload.get("config_path", "")),
+        "result_path": result_path.as_posix(),
+        "log_path": logger.log_path.as_posix(),
+        "native_metrics": {
+            "child_benchmark_rows": child_benchmark_rows,
+        },
     }
+    if child_benchmark_rows:
+        matrix_result["benchmark_rows"] = child_benchmark_rows
+    _write_json(result_path, matrix_result)
+    logger.log("run_done", result_path=result_path.as_posix(), row_count=len(rows))
+    return matrix_result
