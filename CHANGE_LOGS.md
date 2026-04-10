@@ -1,3 +1,15 @@
+## 2026-04-10 - 补充 MyPaper 学校模板约束与只读边界
+
+- 阅读 `MyPaper/docs/` 中的学校格式模板与管理办法原始文件，并在 `MyPaper/README.md` 中补充学校模板要求、使用方式和正文结构示例。
+- 在 `MyPaper/README.md` 中明确这两份学校原始文件为只读参考资产，不允许直接修改或覆盖。
+- 将题名页、摘要、关键词、标题层级、版面参数、声明页、AI 工具使用声明等模板约束纳入论文工作区说明，便于后续正文继续填充。
+
+## 2026-04-10 - 新建 MyPaper 论文工作区规划文档
+
+- 在 `MyPaper/README.md` 中固定本科论文的主题方向、写作边界、禁止项、证据来源优先级与双数据集范围，明确本文定位为“统一可靠导航算法复现与横向比较系统”的工程化论文，而不是七篇论文读书报告。
+- 在 `MyPaper/PLAN.md` 中落地当前论文状态、稳定章节骨架、证据映射、占位写法与后续填充顺序，明确 `Sioux Falls` 是当前正式基线，`Chengdu` 已纳入论文正式范围但结果仍待补齐。
+- 保持论文工作区先收敛“结构与约束”，不提前写死未完成实验结果、图表和结论。
+
 ## 2026-04-10 - 同步 GP4_R 当前 shared batch 状态到仓库文档
 
 - 更新仓库级 `README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`comparison/README.md`、`comparison/outputs/README.md`，显式写出当前四个 shared batch 主样板项目的最新指标：`CTD_R = 0.646240234375`、`SEGAC_R = 0.41333335638046265`、`FMA_R = 0.9950524795913955`、`GP4_R = 1.0`。
@@ -365,3 +377,15 @@
 - 调整 `CTD_R` maintained shared path，让 `sioux_falls_smoke` 与 `sioux_shared_benchmark_batch` 正式路径直接读取 canonical `cost_std/cost_var`，不再在 shared path 使用 `nu + seed` 生成方差；同时补齐单跑、batch 和目录契约测试。
 - 收敛 `comparison` 默认 `siouxfalls_shared_v1` 到四个 shared sample 项目 `CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`，同步更新 README、benchmark metadata、输出说明和 comparison runner tests。
 - 同步更新 `README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`、`data/README.md`、`data/ADAPTER_MAPPING.md`、`CTD_R/README.md`、`CTD_R/PLAN.md`、`FMA_R/README.md`、`SEGAC_R/README.md`、`GP4_R/README.md`，删除失真的五项目默认面、旧 `nu` shared 说明和样板结果陈述。
+## 2026-04-10 - 收敛 GE_DDRL_R formal path 并纳入默认 shared comparison
+- 将 `GE_DDRL_R` 的 maintained formal backend 收敛为唯一的 `training_core`，删除不再维护的 legacy backend 模块与旧 smoke 配置，保留小而明确的 `single / batch / matrix` 正式入口。
+- 将 `GE_DDRL_R` 的 maintained 数据路径切到仓库根 `data/datasets/siouxfalls/edges.csv`，formal path 直接读取 canonical `cost_mean / cost_std / cost_var`，不再在维护路径上生成项目私有方差 surrogate。
+- 新增 `GE_DDRL_R` 的 shared `SiouxFalls` formal 配置与 `PLAN.md`，将正式输出统一写入 `GE_DDRL_R/artifacts/official/benchmarks/siouxfalls_shared_v1/...`，并补齐 `result.json + benchmark_report.json + logs/` 契约。
+- 将 `GE_DDRL_R` 直接纳入默认 `comparison/configs/siouxfalls_shared_v1.yaml` 主表面，统一对外公共指标为 `on_time_rate`，同步更新 benchmark metadata、仓库 README/PLAN、项目索引、数据索引、comparison README 与输出说明。
+- 重写 `GE_DDRL_R/tests/test_phase0_scaffold.py`，同步更新 `comparison/tests/test_runner.py` 与 `test_replication_layout.py`，覆盖 shared config、canonical 数据读取、single/batch/matrix benchmark report、默认 comparison 接入与 fail-loud 边界。
+- 验证通过：
+  - `conda run -n wangdao python -m pytest -q GE_DDRL_R/tests/test_phase0_scaffold.py`
+  - `conda run -n wangdao python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py test_replication_layout.py`
+  - `conda run -n wangdao python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/runs/sioux_shared_benchmark_batch.yaml`
+  - `conda run -n wangdao python comparison/scripts/run_all_tracks.py`
+  - 当前 `GE_DDRL_R` shared batch 正式结果为 `on_time_rate = 0.7734375`

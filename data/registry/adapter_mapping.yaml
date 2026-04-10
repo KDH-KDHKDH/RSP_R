@@ -153,15 +153,16 @@ projects:
       - from
       - to
       - cost_mean
+      - cost_std
+      - cost_var
     adapter_fields:
       edge_id: edge_id
       origin: from
       destination: to
       mean_cost: cost_mean
-      std_cost: deterministic_from_edge_id_and_cost_mean
-    derived_runtime_assets:
-      - ge_ddrl_network_xlsx
+      std_cost: cost_std
+      var_cost: cost_var
     dataset_support:
       siouxfalls: supported_by_adapter
       chengdu: planned
-      anaheim: supported_by_source_assets
+      anaheim: planned

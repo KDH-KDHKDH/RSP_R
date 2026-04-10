@@ -10,7 +10,7 @@ This page summarizes how each project maps the canonical `data/` contract into i
 | `SEGAC_R` | `from`, `to`, `cost_mean`, `cost_var` | `odlists.yaml` | CSV with `From`, `To`, `Cost`, `Var` |
 | `FMA_R` | `from`, `to`, `cost_mean` | `odlists.yaml` | CSV with optional variance sidecar |
 | `GP4_R` | `from`, `to`, `cost_mean`, `cost_var` | `odlists.yaml` | graph edges with explicit mean and variance |
-| `GE_DDRL_R` | `edge_id`, `from`, `to`, `cost_mean` | `odlists.yaml` | xlsx-like edge table with deterministic sigma derivation |
+| `GE_DDRL_R` | `edge_id`, `from`, `to`, `cost_mean`, `cost_std`, `cost_var` | `odlists.yaml` | canonical edge table consumed directly by `training_core` |
 
 Dataset support snapshot:
 
@@ -22,7 +22,7 @@ Dataset support snapshot:
 | `SEGAC_R` | adapter-ready | planned | source assets exist |
 | `FMA_R` | adapter-ready | planned | source assets exist |
 | `GP4_R` | adapter-ready | planned | planned |
-| `GE_DDRL_R` | adapter-ready | planned | source assets exist |
+| `GE_DDRL_R` | adapter-ready | planned | planned |
 
 Authoritative machine-readable mapping:
 

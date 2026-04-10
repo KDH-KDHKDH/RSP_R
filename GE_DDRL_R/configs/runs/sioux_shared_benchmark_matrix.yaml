@@ -1,0 +1,10 @@
+matrix_name: sioux_shared_benchmark_matrix
+benchmark:
+  name: siouxfalls_shared_v1
+  family: siouxfalls_shared
+  metric_name: on_time_rate
+runs:
+  - GE_DDRL_R/configs/runs/sioux_shared_benchmark_batch.yaml
+output:
+  result_path: GE_DDRL_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_matrix/result.json
+  log_dir: GE_DDRL_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_matrix/logs

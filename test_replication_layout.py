@@ -552,6 +552,9 @@ def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
     ctd_batch = json.loads((REPO_ROOT / "CTD_R/configs/scenarios/sioux_shared_benchmark_batch.json").read_text(encoding="utf-8"))
     segac_batch = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8"))
     fma_batch = yaml.safe_load((REPO_ROOT / "FMA_R/configs/scenarios/sioux_shared_benchmark.yaml").read_text(encoding="utf-8"))
+    ge_ddrl_batch = yaml.safe_load(
+        (REPO_ROOT / "GE_DDRL_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8")
+    )
     compare_track = yaml.safe_load((REPO_ROOT / "comparison/configs/siouxfalls_shared_v1.yaml").read_text(encoding="utf-8"))
 
     assert ctd_batch["od_mode"] == "multi"
@@ -568,7 +571,11 @@ def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
     assert fma_batch["train_ods_ref"] == "shared_eval"
     assert fma_batch["eval_ods_ref"] == "shared_eval"
 
-    assert [entry["project"] for entry in compare_track["entries"]] == ["CTD_R", "SEGAC_R", "FMA_R", "GP4_R"]
+    assert ge_ddrl_batch["od_mode"] == "multi"
+    assert ge_ddrl_batch["train_ods_ref"] == "shared_eval"
+    assert ge_ddrl_batch["eval_ods_ref"] == "shared_eval"
+
+    assert [entry["project"] for entry in compare_track["entries"]] == ["CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"]
 
 
 def test_ctd_and_segac_sample_defaults_share_same_sioux_contract() -> None:
@@ -635,6 +642,7 @@ def test_ge_ddrl_reference_assets_exist() -> None:
 def test_ge_ddrl_replication_docs_exist() -> None:
     expected_docs = [
         "GE_DDRL_R/README.md",
+        "GE_DDRL_R/PLAN.md",
         "GE_DDRL_R/configs/README.md",
         "GE_DDRL_R/scripts/README.md",
         "GE_DDRL_R/artifacts/README.md",
@@ -656,18 +664,23 @@ def test_ge_ddrl_python_scaffold_exists() -> None:
         "GE_DDRL_R/src/ge_ddrl_r/__init__.py",
         "GE_DDRL_R/src/ge_ddrl_r/paper_inventory.py",
         "GE_DDRL_R/src/ge_ddrl_r/algo/__init__.py",
-        "GE_DDRL_R/src/ge_ddrl_r/algo/ge_ddrl.py",
+        "GE_DDRL_R/src/ge_ddrl_r/algo/agent.py",
+        "GE_DDRL_R/src/ge_ddrl_r/algo/embedding.py",
+        "GE_DDRL_R/src/ge_ddrl_r/algo/env.py",
+        "GE_DDRL_R/src/ge_ddrl_r/algo/fqf_models.py",
+        "GE_DDRL_R/src/ge_ddrl_r/algo/training_core.py",
         "GE_DDRL_R/src/ge_ddrl_r/eval/__init__.py",
         "GE_DDRL_R/src/ge_ddrl_r/eval/io.py",
         "GE_DDRL_R/src/ge_ddrl_r/app/__init__.py",
         "GE_DDRL_R/src/ge_ddrl_r/app/config.py",
         "GE_DDRL_R/src/ge_ddrl_r/app/runlog.py",
         "GE_DDRL_R/src/ge_ddrl_r/app/runner.py",
-        "GE_DDRL_R/configs/scenarios/sioux_smoke.yaml",
-        "GE_DDRL_R/configs/presets/ge_ddrl_smoke.yaml",
-        "GE_DDRL_R/configs/runs/sioux_smoke.yaml",
-        "GE_DDRL_R/configs/runs/sioux_batch_smoke.yaml",
-        "GE_DDRL_R/configs/runs/template_matrix_smoke.yaml",
+        "GE_DDRL_R/configs/scenarios/sioux_shared_smoke.yaml",
+        "GE_DDRL_R/configs/scenarios/sioux_shared_benchmark_batch.yaml",
+        "GE_DDRL_R/configs/presets/ge_ddrl_shared_default.yaml",
+        "GE_DDRL_R/configs/runs/sioux_shared_smoke.yaml",
+        "GE_DDRL_R/configs/runs/sioux_shared_benchmark_batch.yaml",
+        "GE_DDRL_R/configs/runs/sioux_shared_benchmark_matrix.yaml",
         "GE_DDRL_R/tests/test_phase0_scaffold.py",
     ]
     for relative_path in expected_paths:

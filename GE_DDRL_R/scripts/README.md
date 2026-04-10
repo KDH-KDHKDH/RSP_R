@@ -6,13 +6,11 @@ Public entrypoints:
 - `run_batch.py`
 - `run_matrix.py`
 
-Use in `wangdao` environment:
+Use in the verified environment:
 
 ```bash
-conda activate wangdao
-python GE_DDRL_R/scripts/run_single.py GE_DDRL_R/configs/runs/sioux_smoke.yaml
+conda run -n wangdao python GE_DDRL_R/scripts/run_single.py GE_DDRL_R/configs/runs/sioux_shared_smoke.yaml
 ```
 
-Default `sioux_smoke.yaml` runs the verified `training_core` path on `SiouxFalls`.
+Maintained scripts should point only at the shared `SiouxFalls` formal configs.
 
-Use legacy backends only when explicitly testing migration behavior.

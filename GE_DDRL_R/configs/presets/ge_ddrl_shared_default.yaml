@@ -1,0 +1,19 @@
+algorithm: GE-DDRL
+seed: 7
+rsp_parameter: 1.05
+episodes: 64
+train_episodes: 8
+embedding_dim: 8
+batch_size: 16
+layer_size: 64
+buffer_size: 256
+learning_rate: 0.001
+tau: 0.01
+gamma: 1.0
+n_step: 1
+num_quantiles: 8
+embedding_num_walks: 12
+embedding_walk_length: 12
+epsilon_episodes: 8
+min_epsilon: 0.05
+

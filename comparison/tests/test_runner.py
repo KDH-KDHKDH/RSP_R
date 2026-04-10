@@ -105,6 +105,7 @@ def test_run_track_config_reads_project_reports_only() -> None:
         _write_report(report_root / "SEGAC_R" / "run_b" / "benchmark_report.json", project="SEGAC_R", run_name="run_b", metric_value=0.73)
         _write_report(report_root / "FMA_R" / "run_c" / "benchmark_report.json", project="FMA_R", run_name="run_c", metric_value=0.81)
         _write_report(report_root / "GP4_R" / "run_d" / "benchmark_report.json", project="GP4_R", run_name="run_d", metric_value=0.67)
+        _write_report(report_root / "GE_DDRL_R" / "run_e" / "benchmark_report.json", project="GE_DDRL_R", run_name="run_e", metric_value=0.77)
 
         track_config_path = tmp_path / "track.yaml"
         track_config_path.write_text(
@@ -127,6 +128,8 @@ def test_run_track_config_reads_project_reports_only() -> None:
                     f"    report_glob: {report_root.as_posix()}/FMA_R/*/benchmark_report.json",
                     f"  - project: GP4_R",
                     f"    report_glob: {report_root.as_posix()}/GP4_R/*/benchmark_report.json",
+                    f"  - project: GE_DDRL_R",
+                    f"    report_glob: {report_root.as_posix()}/GE_DDRL_R/*/benchmark_report.json",
                     "output:",
                     f"  output_root: {tmp_path.as_posix()}/outputs",
                     "  json_name: track.json",
@@ -141,8 +144,8 @@ def test_run_track_config_reads_project_reports_only() -> None:
 
         payload = run_track_config(track_config_path)
         assert payload["track"] == "siouxfalls_shared_v1"
-        assert len(payload["rows"]) == 4
-        assert {row["project"] for row in payload["rows"]} == {"CTD_R", "SEGAC_R", "FMA_R", "GP4_R"}
+        assert len(payload["rows"]) == 5
+        assert {row["project"] for row in payload["rows"]} == {"CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"}
         assert {row["metric_name"] for row in payload["rows"]} == {"on_time_rate"}
         assert {row["comparison_metric_name"] for row in payload["rows"]} == {"project_primary_metric"}
         ctd_row = next(row for row in payload["rows"] if row["project"] == "CTD_R")

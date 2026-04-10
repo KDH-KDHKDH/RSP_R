@@ -4,7 +4,7 @@
     "replication_repo": "GE_DDRL_R",
     "upstream_remote": "https://github.com/YoZo-X/GE-DDRL",
     "upstream_commit": "c3812692bf1535a12307fe53a1972c9dbdbeb711",
-    "current_rating": "Upstream Alignment In Progress",
+    "current_rating": "Partially Implemented",
     "upstream_files": [
         "main.py",
         "Env.py",
@@ -20,7 +20,6 @@
         "src/ge_ddrl_r/algo/embedding.py",
         "src/ge_ddrl_r/algo/env.py",
         "src/ge_ddrl_r/algo/fqf_models.py",
-        "src/ge_ddrl_r/algo/ge_ddrl.py",
         "src/ge_ddrl_r/algo/training_core.py",
         "src/ge_ddrl_r/eval/io.py",
     ],

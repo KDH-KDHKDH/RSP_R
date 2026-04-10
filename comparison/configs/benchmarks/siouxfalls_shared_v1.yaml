@@ -16,16 +16,20 @@ project_adapters:
   CTD_R:
     scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_tables
-    adaptation: Acts as one of the four current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` and `data/datasets/siouxfalls/demand.csv` through the public CTD_R loader, consumes canonical `cost_std/cost_var` on the maintained shared path, and exposes one shared batch benchmark report over the repository-level `shared_eval` OD set.
+    adaptation: Acts as one of the five current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` and `data/datasets/siouxfalls/demand.csv` through the public CTD_R loader, consumes canonical `cost_std/cost_var` on the maintained shared path, and exposes one shared batch benchmark report over the repository-level `shared_eval` OD set.
   SEGAC_R:
     scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Acts as one of the four current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` through the existing `MapInfo` CSV contract and exposes one shared batch benchmark report over the repository-level `shared_eval` OD set.
+    adaptation: Acts as one of the five current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` through the existing `MapInfo` CSV contract and exposes one shared batch benchmark report over the repository-level `shared_eval` OD set.
   FMA_R:
     scenario_family: sioux_shared_benchmark
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Acts as one of the four current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for the migrated RFMA reproduction path, uses the shared `shared_eval` OD set for its formal batch benchmark, shares the same public metric `on_time_rate`, and still keeps the baseline comparison reference on the upstream `FMA/Networks` assets.
+    adaptation: Acts as one of the five current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for the migrated RFMA reproduction path, uses the shared `shared_eval` OD set for its formal batch benchmark, shares the same public metric `on_time_rate`, and still keeps the baseline comparison reference on the upstream `FMA/Networks` assets.
   GP4_R:
     scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Acts as one of the four current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and canonical edge variance, runs one maintained Gaussian GP4 path over each OD in the shared `shared_eval` set, and exposes one shared batch benchmark report through project-side aggregation.
+    adaptation: Acts as one of the five current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and canonical edge variance, runs one maintained Gaussian GP4 path over each OD in the shared `shared_eval` set, and exposes one shared batch benchmark report through project-side aggregation.
+  GE_DDRL_R:
+    scenario_family: sioux_shared_benchmark_batch
+    dataset_mode: root_siouxfalls_canonical_edges
+    adaptation: Acts as one of the five current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` directly through the maintained `training_core` path, uses the shared `shared_eval` OD set, and exposes one shared batch benchmark report through project-side aggregation.

@@ -1,3 +1,3 @@
-﻿# GE_DDRL_R Tuning Outputs
+# GE_DDRL_R Tuning Outputs
 
-Smoke runs and exploratory outputs.
+Smoke runs and config-only tuning outputs.

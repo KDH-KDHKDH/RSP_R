@@ -16,30 +16,31 @@ Read first:
 | `GP3_R` | Main GP3 Python replication and dual-source audit directory | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `outputs/` is a compatibility directory and checkpoints are allowed only in `single` mode |
 | `SEGAC_R` | Templated replication directory for SE-GAC | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | Root `algo/` and `utils/` still support the migrated code path; flat root entrypoints and flat root configs have been removed |
 | `GP4_R` | Gaussian GP4 shared-benchmark sample workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `GP4/` is a read-only upstream audit asset |
-| `GE_DDRL_R` | Templated replication workspace for GE-DDRL | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `GE_DDRL/` is a read-only upstream audit asset |
+| `GE_DDRL_R` | Shared-benchmark GE-DDRL training-core sample workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `GE_DDRL/` is a read-only upstream audit asset |
 
 ## Current Progress Snapshot
 
 - All seven `*_R` projects now expose formal `scripts/run_single.py`, `run_batch.py`, and `run_matrix.py`.
 - All maintained projects can emit project-side benchmark reports for repository-level aggregation.
-- `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` now act as the cleaned shared-benchmark sample projects for this repository phase.
+- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now act as the cleaned shared-benchmark sample projects for this repository phase.
 - `CTD_R` and `SEGAC_R` now share the same cleaned default `SiouxFalls` teaching contract: canonical root data, shared root OD lists, `od_mode + train_ods_ref + eval_ods_ref`, and evaluation budget `alpha = 1.05`.
 - `FMA_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths, shares the same public comparison metric, and preserves its own fourth-moment / budgeted probability evaluation semantics in native fields.
 - `GP4_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths and keeps `canonical_edge_var` as the only maintained formal variance path.
-- `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` now expose one shared batch benchmark report each over the same `shared_eval` OD set, which defines the current repository-level default comparison surface.
+- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now expose one shared batch benchmark report each over the same `shared_eval` OD set, which defines the current repository-level default comparison surface.
 - `CTD_R` uses that batch surface as a shared-eval aggregate over repeated single-OD runs, `SEGAC_R` uses it as true multi-OD train/eval, and `FMA_R` uses it as non-learning multi-OD batch summarization.
 - `GP4_R` uses that batch surface as a shared-eval aggregate over repeated single-OD Gaussian GP4 rollouts.
+- `GE_DDRL_R` uses that batch surface as a shared-eval aggregate over repeated single-OD `training_core` runs.
 - `GP4_R` is now framework-aligned on that surface with `zeta: 1.05` and `backbone_sample_count: 2`, but its current public child traces still largely match shortest-path behavior.
+- `GE_DDRL_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths and keeps `training_core` as the only maintained formal backend.
 - Under that shared contract, `single` reads the first OD and `multi` reads the full list.
 - `SEGAC_R` matrix support is implemented rather than left as a placeholder path.
-- `GE_DDRL_R` remains an upstream-aligned repository baseline and is not part of the current default shared comparison surface.
-- `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` now consume the repository-root shared dataset in their maintained runtime paths.
+- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now consume the repository-root shared dataset in their maintained runtime paths.
 - The latest generated shared batch snapshot reports one row per main sample project in `comparison/outputs/comparison_total_table.json`.
 
 ## Current Working Goal
 
 - Keep `SiouxFalls` as the default shared benchmark across the repository.
-- Use `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` as the style and contract reference for the remaining projects.
+- Use `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the style and contract reference for the remaining projects.
 - Simplify each remaining project by removing unnecessary formal-path compatibility layers rather than adding new wrappers.
 - Keep `chengdu` and `anaheim` as later explicit scenario families instead of default paths in the current cleanup phase.
 

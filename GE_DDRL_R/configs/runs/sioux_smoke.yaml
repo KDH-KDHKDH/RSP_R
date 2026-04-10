@@ -1,4 +1,0 @@
-﻿run_name: ge_ddrl_sioux_smoke
-mode: single
-scenario: sioux_smoke.yaml
-preset: ge_ddrl_smoke.yaml

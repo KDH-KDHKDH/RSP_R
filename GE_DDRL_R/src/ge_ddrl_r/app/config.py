@@ -1,7 +1,7 @@
 ﻿from __future__ import annotations
 
 from pathlib import Path
-from typing import Union
+from typing import Any, Union
 
 import yaml
 
@@ -9,9 +9,10 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 REPO_ROOT = PROJECT_ROOT.parent
 CONFIG_ROOT = PROJECT_ROOT / "configs"
+SHARED_ODLIST_PATH = REPO_ROOT / "data" / "datasets" / "siouxfalls" / "odlists.yaml"
 
 
-def _read_yaml(path: Path) -> dict:
+def _read_yaml(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as handle:
         payload = yaml.safe_load(handle)
     if not isinstance(payload, dict):
@@ -19,7 +20,20 @@ def _read_yaml(path: Path) -> dict:
     return payload
 
 
-def _deep_merge(base: dict, override: dict) -> dict:
+def _read_shared_odlists() -> dict[str, list[list[int]]]:
+    payload = _read_yaml(SHARED_ODLIST_PATH)
+    od_lists = payload.get("od_lists")
+    if not isinstance(od_lists, dict):
+        raise ValueError(f"shared odlists missing od_lists mapping: {SHARED_ODLIST_PATH}")
+    normalized: dict[str, list[list[int]]] = {}
+    for ref_name, pairs in od_lists.items():
+        if not isinstance(pairs, list):
+            raise ValueError(f"shared od list must be a list: {ref_name}")
+        normalized[ref_name] = [[int(pair[0]), int(pair[1])] for pair in pairs]
+    return normalized
+
+
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     merged = dict(base)
     for key, value in override.items():
         if isinstance(value, dict) and isinstance(merged.get(key), dict):
@@ -49,7 +63,59 @@ def _resolve_layer_path(layer: str, ref: str) -> Path:
     return (CONFIG_ROOT / layer / ref).resolve()
 
 
-def _normalize_run_fields(config: dict, *, config_path: Path) -> dict:
+def _resolve_od_pairs(config: dict[str, Any]) -> list[list[int]]:
+    od_mode = str(config.get("od_mode", "single"))
+    shared_odlists = _read_shared_odlists()
+    ref_name = str(config.get("eval_ods_ref") or config.get("train_ods_ref") or "").strip()
+    if ref_name:
+        if ref_name not in shared_odlists:
+            raise ValueError(f"unknown shared od ref: {ref_name}")
+        pairs = shared_odlists[ref_name]
+    else:
+        explicit_pairs = config.get("od_pairs")
+        if isinstance(explicit_pairs, list):
+            pairs = [[int(pair[0]), int(pair[1])] for pair in explicit_pairs]
+        elif config.get("origin") is not None and config.get("destination") is not None:
+            pairs = [[int(config["origin"]), int(config["destination"])]]
+        else:
+            raise ValueError(
+                "GE_DDRL_R run config requires eval_ods_ref, explicit od_pairs, or origin/destination"
+            )
+
+    if od_mode == "single":
+        if not pairs:
+            raise ValueError("single od_mode requires at least one od pair")
+        return [pairs[0]]
+    if od_mode == "multi":
+        if not pairs:
+            raise ValueError("multi od_mode requires at least one od pair")
+        return pairs
+    raise ValueError(f"unsupported od_mode: {od_mode}")
+
+
+def _normalize_benchmark(config: dict[str, Any]) -> dict[str, Any] | None:
+    benchmark = config.get("benchmark")
+    if benchmark is None:
+        return None
+    if not isinstance(benchmark, dict):
+        raise ValueError("benchmark config must be a mapping")
+    if not benchmark.get("name"):
+        raise ValueError("benchmark config missing required field: name")
+    return {
+        "name": str(benchmark["name"]),
+        "family": benchmark.get("family"),
+        "metric_name": str(benchmark.get("metric_name", "on_time_rate")),
+    }
+
+
+def _normalize_output(config: dict[str, Any], *, config_path: Path) -> dict[str, Any]:
+    output = dict(config.get("output") or {})
+    output.setdefault("result_path", f"GE_DDRL_R/artifacts/official/{config_path.stem}.json")
+    output.setdefault("log_dir", "GE_DDRL_R/artifacts/logs")
+    return output
+
+
+def _normalize_run_fields(config: dict[str, Any], *, config_path: Path) -> dict[str, Any]:
     if "mode" not in config:
         raise ValueError("run config missing required field: mode")
     if "scenario" not in config:
@@ -58,14 +124,21 @@ def _normalize_run_fields(config: dict, *, config_path: Path) -> dict:
         raise ValueError("run config missing required field: preset")
 
     mode = str(config["mode"])
-    if mode not in {"single", "batch", "matrix"}:
+    if mode not in {"single", "batch"}:
         raise ValueError(f"unsupported run mode: {mode}")
 
     config["run_name"] = str(config.get("run_name", config_path.stem))
+    config["algorithm"] = str(config.get("algorithm", "GE-DDRL"))
     config["seed"] = int(config.get("seed", 0))
     config["rsp_parameter"] = float(config.get("rsp_parameter", 1.0))
-    config["policy_backend"] = str(config.get("policy_backend", "training_core"))
-    config["embedding_backend"] = str(config.get("embedding_backend", "upstream_path2vec"))
+    raw_policy_backend = config.get("policy_backend", "training_core")
+    if raw_policy_backend != "training_core":
+        raise ValueError(f"unsupported policy_backend for maintained path: {raw_policy_backend}")
+    raw_embedding_backend = config.get("embedding_backend", "upstream_path2vec")
+    if raw_embedding_backend != "upstream_path2vec":
+        raise ValueError(f"unsupported embedding_backend for maintained path: {raw_embedding_backend}")
+    config["policy_backend"] = "training_core"
+    config["embedding_backend"] = "upstream_path2vec"
     config["embedding_dim"] = int(config.get("embedding_dim", 16))
     config["train_episodes"] = int(config.get("train_episodes", 10))
     config["batch_size"] = int(config.get("batch_size", 8))
@@ -80,23 +153,6 @@ def _normalize_run_fields(config: dict, *, config_path: Path) -> dict:
     config["embedding_walk_length"] = int(config.get("embedding_walk_length", 100))
     config["epsilon_episodes"] = int(config.get("epsilon_episodes", max(config["train_episodes"], 1)))
     config["min_epsilon"] = float(config.get("min_epsilon", 0.05))
-    config["fqf_scorer_backend"] = str(config.get("fqf_scorer_backend", "numpy_shell"))
-    raw_checkpoint_mode = config.get("fqf_scorer_checkpoint_mode", "off")
-    if raw_checkpoint_mode is False:
-        # YAML implicit bool parsing can turn unquoted "off" into False.
-        raw_checkpoint_mode = "off"
-    elif raw_checkpoint_mode is True:
-        raise ValueError(
-            "fqf_scorer_checkpoint_mode cannot be boolean true; "
-            "use one of: off/load/save/load_or_save"
-        )
-    config["fqf_scorer_checkpoint_mode"] = str(raw_checkpoint_mode)
-    config["fqf_scorer_checkpoint_path"] = (
-        None
-        if config.get("fqf_scorer_checkpoint_path") in {None, ""}
-        else str(config.get("fqf_scorer_checkpoint_path"))
-    )
-    config["fqf_num_quantiles"] = int(config.get("fqf_num_quantiles", 32))
     if config["rsp_parameter"] <= 0:
         raise ValueError(f"rsp_parameter must be > 0, got {config['rsp_parameter']}")
     if config["embedding_dim"] <= 0:
@@ -127,34 +183,20 @@ def _normalize_run_fields(config: dict, *, config_path: Path) -> dict:
         raise ValueError(f"epsilon_episodes must be > 0, got {config['epsilon_episodes']}")
     if config["min_epsilon"] < 0 or config["min_epsilon"] > 1:
         raise ValueError(f"min_epsilon must be in [0, 1], got {config['min_epsilon']}")
-    if config["fqf_num_quantiles"] <= 1:
-        raise ValueError(f"fqf_num_quantiles must be > 1, got {config['fqf_num_quantiles']}")
-    if config["fqf_scorer_backend"] not in {"numpy_shell", "torch_shell"}:
-        raise ValueError(f"unsupported fqf_scorer_backend: {config['fqf_scorer_backend']}")
-    if config["fqf_scorer_checkpoint_mode"] not in {"off", "load", "save", "load_or_save"}:
-        raise ValueError(f"unsupported fqf_scorer_checkpoint_mode: {config['fqf_scorer_checkpoint_mode']}")
 
-    for key in ["origin", "destination", "episodes"]:
-        if key in config and config[key] is not None:
-            config[key] = int(config[key])
-
-    output = dict(config.get("output", {}))
-    output.setdefault("result_path", f"GE_DDRL_R/artifacts/official/{config['run_name']}.json")
-    output.setdefault("log_dir", "GE_DDRL_R/artifacts/logs")
-    config["output"] = output
-
-    if mode == "batch":
-        pairs = config.get("od_pairs", [])
-        if not isinstance(pairs, list):
-            raise ValueError("od_pairs must be a list for batch mode")
-        normalized_pairs: list[list[int]] = []
-        for idx, pair in enumerate(pairs):
-            if not isinstance(pair, (list, tuple)):
-                raise ValueError(f"od_pairs[{idx}] must be a 2-item list/tuple")
-            if len(pair) != 2:
-                raise ValueError(f"od_pairs[{idx}] must contain exactly 2 items")
-            normalized_pairs.append([int(pair[0]), int(pair[1])])
-        config["od_pairs"] = normalized_pairs
+    config["benchmark"] = _normalize_benchmark(config)
+    config["output"] = _normalize_output(config, config_path=config_path)
+    od_pairs = _resolve_od_pairs(config)
+    config["od_pairs"] = od_pairs
+    if mode == "single":
+        config["origin"] = int(config.get("origin", od_pairs[0][0]))
+        config["destination"] = int(config.get("destination", od_pairs[0][1]))
+    else:
+        config["origin"] = None
+        config["destination"] = None
+    config["episodes"] = int(config.get("episodes", 32))
+    if config["episodes"] <= 0:
+        raise ValueError(f"episodes must be > 0, got {config['episodes']}")
     return config
 
 
@@ -183,10 +225,14 @@ def load_matrix_config(config_path: Union[str, Path]) -> dict:
     runs = matrix_config.get("runs")
     if not isinstance(runs, list) or not runs:
         raise ValueError("matrix config must provide a non-empty runs list")
+    output = dict(matrix_config.get("output") or {})
+    output.setdefault("result_path", f"GE_DDRL_R/artifacts/official/{matrix_path.stem}.json")
+    output.setdefault("log_dir", "GE_DDRL_R/artifacts/logs")
     return {
         "mode": "matrix",
         "matrix_name": str(matrix_config.get("matrix_name", matrix_path.stem)),
         "run_paths": [str(_resolve_config_path(run_ref)) for run_ref in runs],
         "config_path": matrix_path.as_posix(),
-        "output": dict(matrix_config.get("output", {})),
+        "output": output,
+        "benchmark": _normalize_benchmark(matrix_config) if matrix_config.get("benchmark") is not None else None,
     }

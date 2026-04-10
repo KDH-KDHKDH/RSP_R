@@ -1,5 +1,6 @@
-﻿# GE_DDRL_R Artifacts
+# GE_DDRL_R Artifacts
 
 - `official/`: formal accepted outputs
-- `tuning/`: smoke and exploratory outputs
+- `tuning/`: smoke and config-only tuning outputs
 - `logs/`: runtime logs
+

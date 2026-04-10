@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import random
+from time import perf_counter
 
 import numpy as np
 import torch
@@ -31,6 +32,8 @@ class TrainingRunResult:
     policy_trace_scores: tuple[float, ...]
     policy_trace_quantiles: tuple[dict[str, float], ...]
     training_meta: dict[str, float | int | None]
+    train_time_s: float
+    decision_time_s: float
 
 
 def run_training_core(
@@ -115,6 +118,7 @@ def run_training_core(
         seed=seed,
         num_quantiles=num_quantiles,
     )
+    train_start = perf_counter()
     history = agent.all_train(
         env=env,
         episodes=train_episodes,
@@ -122,6 +126,9 @@ def run_training_core(
         epsilon_episodes=epsilon_episodes,
         min_epsilon=min_epsilon,
     )
+    train_time_s = perf_counter() - train_start
+
+    decision_start = perf_counter()
     total_reward, walk, decision_scores = agent.full_path(env=env, origin=selected_origin)
     selected_edge_ids = env.selected_edge_ids_from_walk(walk)
 
@@ -131,6 +138,7 @@ def run_training_core(
     time_budget = float(planned_mean_time * rsp_parameter)
     sampled = sample_total_travel_time(path_edges=path_edges, seed=seed, sample_count=episodes)
     success_rate = float(sum(1 for value in sampled if value <= time_budget) / len(sampled))
+    decision_time_s = perf_counter() - decision_start
 
     training_last_loss = None if not history else float(history[-1].quantile_loss)
     return TrainingRunResult(
@@ -157,4 +165,6 @@ def run_training_core(
             "batch_size": int(batch_size),
             "num_quantiles": int(num_quantiles),
         },
+        train_time_s=float(train_time_s),
+        decision_time_s=float(decision_time_s),
     )

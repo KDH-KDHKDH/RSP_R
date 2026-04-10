@@ -31,7 +31,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - The current canonical `siouxfalls` edge table now keeps the maintained non-zero variance baseline directly in `edges.csv`; formal consumers should not depend on temporary sibling edge variants.
   - `data/datasets/chengdu/` and `data/datasets/anaheim/` still exist as canonical file scaffolds.
   - `data/registry/datasets.yaml` now marks `siouxfalls` as `canonical_ready`, while `chengdu` and `anaheim` remain `scaffold_only`.
-  - `CTD_R`, `SEGAC_R`, and `FMA_R` now use the repository-root shared `SiouxFalls` dataset in their maintained runtime paths.
+  - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now use the repository-root shared `SiouxFalls` dataset in their maintained runtime paths.
   - Remaining projects may still be transitional until their adapters are simplified.
 
 ## Shared Public Benchmark Layer
@@ -45,6 +45,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `SEGAC_R`
   - `FMA_R`
   - `GP4_R`
+  - `GE_DDRL_R`
 - Current maintained default OD usage:
   - `shared_eval` is the maintained formal train/eval OD set for the repository-level shared batch comparison surface.
   - `shared_smoke` is retained only for smoke-style project checks.
@@ -53,7 +54,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - Root canonical files were generated from `CTD_R/data/TransportationNetworks/SiouxFalls/`.
   - The maintained runtime surface is intentionally flat at the dataset-family level: `edges.csv`, `demand.csv`, `odlists.yaml`, and `meta.yaml` stay together under `data/datasets/siouxfalls/`.
   - Projects may adapt the shared benchmark into project-local formats, but the benchmark name and OD definitions stay repository-level.
-  - Root `data/` is now the canonical source for the `SiouxFalls` family, and the current main sample runtime paths of `CTD_R`, `SEGAC_R`, `FMA_R`, and `GP4_R` already consume it directly.
+  - Root `data/` is now the canonical source for the `SiouxFalls` family, and the current main sample runtime paths of `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` already consume it directly.
   - `CTD_R` maintained shared runs now read canonical `cost_std/cost_var` from the root edge table directly; `nu + seed` sigma generation is no longer part of the maintained shared path.
 
 ## DDP_R
@@ -132,7 +133,6 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - Canonical data roots:
   - `data/datasets/siouxfalls/edges.csv` as the default verified runtime input
   - `GE_DDRL/` upstream reference code snapshot
-  - `GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx` as an audit-only legacy compatibility input
 - Repository-level canonical target:
   - `data/datasets/siouxfalls/`
   - `data/datasets/anaheim/`
@@ -140,7 +140,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `GE_DDRL_R/configs/scenarios/*.yaml`
   - `GE_DDRL_R/src/ge_ddrl_r/eval/io.py`
 - Shared benchmark adaptation:
-  - `siouxfalls_shared_v1` is adapted through the canonical root edge table `data/datasets/siouxfalls/edges.csv`
+  - `siouxfalls_shared_v1` is adapted directly through the canonical root edge table `data/datasets/siouxfalls/edges.csv`, with maintained `cost_std/cost_var` consumed from that table on the `training_core` formal path
 - Notes:
   - `GE_DDRL/` is read-only audit/reference code, not a formal runtime entrypoint.
   - `GE_DDRL_R` formal runs and outputs should stay inside its own `scripts/` and `artifacts/`.
