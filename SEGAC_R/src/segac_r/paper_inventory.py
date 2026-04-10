@@ -3,15 +3,10 @@ PAPER_INVENTORY = {
     "baseline_repo": "SEGAC",
     "replication_repo": "SEGAC_R",
     "current_rating": "Partial Reproduction",
-    "legacy_entrypoints": [
-        "run.py",
-        "test.py",
-        "algo/test.py",
-    ],
+    "legacy_entrypoints": [],
     "template_entrypoints": [
         "scripts/run_single.py",
         "scripts/run_batch.py",
         "scripts/run_matrix.py",
     ],
 }
-

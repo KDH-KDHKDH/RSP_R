@@ -1,12 +1,12 @@
 scenario_name: sioux_single_smoke
+benchmark:
+  name: siouxfalls_shared_v1
+  family: siouxfalls_shared
+  metric_name: on_time_rate
 dataset:
   csv_name: sioux_network
   csv_path: data/datasets/siouxfalls/edges.csv
-  origin: 1
-  destination: 24
-  max_steps: 20
-ods:
-  train:
-    - [1, 24]
-  eval:
-    - [24, 1]
+  max_steps: 24
+od_mode: single
+train_ods_ref: shared_eval
+eval_ods_ref: shared_eval

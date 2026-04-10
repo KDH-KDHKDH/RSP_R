@@ -43,28 +43,148 @@ def _get_t_let(env: Env, origin: int) -> float:
 def _resolve_dataset_csv(config: dict) -> str:
     dataset_cfg = config["dataset"]
     explicit_path = dataset_cfg.get("csv_path")
-    if explicit_path:
-        candidate = Path(str(explicit_path))
-        if candidate.is_absolute():
-            csv_path = candidate
-        else:
-            repo_relative = (REPO_ROOT / candidate).resolve()
-            project_relative = (PROJECT_ROOT / candidate).resolve()
-            csv_path = repo_relative if repo_relative.exists() else project_relative
-        if not csv_path.exists():
-            raise FileNotFoundError(f"csv not found: {csv_path}")
-        return csv_path.as_posix()
-    csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
-    csv_path = PROJECT_ROOT / "maps" / f"{csv_name}.csv"
+    if not explicit_path:
+        raise ValueError("SEGAC_R formal runs require dataset.csv_path from repository root data; project-local maps fallback has been removed")
+    candidate = Path(str(explicit_path))
+    if candidate.is_absolute():
+        csv_path = candidate.resolve()
+    else:
+        csv_path = (REPO_ROOT / candidate).resolve()
     if not csv_path.exists():
         raise FileNotFoundError(f"csv not found: {csv_path}")
+    datasets_root = (REPO_ROOT / "data" / "datasets").resolve()
+    if datasets_root not in csv_path.parents:
+        raise ValueError(f"SEGAC_R formal runs only accept repository root datasets under {datasets_root}: {csv_path}")
     return csv_path.as_posix()
 
 
 def _resolve_dataset_mode(*, csv_path: str) -> str:
     if Path(csv_path).resolve() == (REPO_ROOT / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
         return "root_siouxfalls_canonical_edges"
-    return "segac_sioux_csv"
+    return "root_shared_dataset_edges"
+
+
+def _benchmark_report_path(result_path: str) -> Path:
+    return Path(result_path).parent / "benchmark_report.json"
+
+
+def _optional_float(value: object) -> float | None:
+    if value is None:
+        return None
+    return float(value)
+
+
+def _standardize_timing(timing: dict) -> dict:
+    warm_start_time_s = _optional_float(timing.get("warm_start_time_s"))
+    train_time_s = _optional_float(timing.get("train_time_s"))
+    training_time_s = train_time_s if warm_start_time_s is None else float(warm_start_time_s or 0.0) + float(train_time_s or 0.0)
+    after_train_eval_time_s = _optional_float(timing.get("after_train_eval_time_s"))
+    after_load_eval_time_s = _optional_float(timing.get("after_load_eval_time_s"))
+    decision_time_s = _optional_float(timing.get("decision_time_s"))
+    if after_train_eval_time_s is not None or after_load_eval_time_s is not None:
+        decision_time_s = float(after_train_eval_time_s or 0.0) + float(after_load_eval_time_s or 0.0)
+    standardized = dict(timing)
+    standardized["setup_time_s"] = _optional_float(timing.get("setup_time_s"))
+    standardized["train_time_s"] = training_time_s
+    standardized["decision_time_s"] = decision_time_s
+    standardized["offline_time_s"] = _optional_float(timing.get("offline_time_s"))
+    if standardized["offline_time_s"] is None:
+        standardized["offline_time_s"] = training_time_s
+    standardized["online_time_s"] = _optional_float(timing.get("online_time_s"))
+    if standardized["online_time_s"] is None:
+        standardized["online_time_s"] = decision_time_s
+    standardized["total_time_s"] = float(
+        timing.get("total_time_s", float(training_time_s or 0.0) + float(decision_time_s or 0.0))
+    )
+    return standardized
+
+
+def _build_benchmark_rows(result: dict, *, benchmark: dict | None) -> list[dict[str, object]]:
+    if not isinstance(benchmark, dict) or not benchmark.get("name"):
+        return []
+    timing = dict(result.get("timing") or {})
+    is_batch = str(result.get("mode")) == "batch"
+    return [
+        {
+            "schema_version": "benchmark_row.v1",
+            "track": str(benchmark["name"]),
+            "benchmark_name": str(benchmark["name"]),
+            "benchmark_family": benchmark.get("family"),
+            "environment_name": "wangdao",
+            "track_group": "benchmark",
+            "paper_role": "project_report",
+            "maturity_level": "project_side",
+            "algorithm": str(result.get("policy_mode", "SE-GAC")),
+            "project": "SEGAC_R",
+            "variant": str(result.get("policy_mode", "SE-GAC")),
+            "run_name": result.get("run_name"),
+            "scenario": result.get("scenario"),
+            "origin": None if is_batch else result.get("origin"),
+            "destination": None if is_batch else result.get("destination"),
+            "seed": result.get("seed"),
+            "requested_device": result.get("requested_device"),
+            "resolved_device": result.get("resolved_device"),
+            "setup_time_s": timing.get("setup_time_s"),
+            "offline_time_s": timing.get("offline_time_s"),
+            "online_time_s": timing.get("online_time_s"),
+            "train_time_s": timing.get("train_time_s"),
+            "decision_time_s": timing.get("decision_time_s"),
+            "total_time_s": timing.get("total_time_s"),
+            "status": "completed",
+            "metric_name": str(benchmark.get("metric_name", "metric")),
+            "metric_value": result.get("mean_score"),
+            "metric_std": result.get("std_score"),
+            "record_count": len(result.get("records") or []),
+            "od_pair_count": result.get("eval_od_count"),
+            "episodes_to_within_1pct": None,
+            "best_metric": result.get("best_metric"),
+            "episodes_ran": result.get("episodes_ran"),
+            "budget_alpha": result.get("budget_alpha"),
+            "config_path": result.get("result_path"),
+            "dataset_mode": result.get("dataset_mode"),
+            "evaluation_contract": result.get("evaluation_contract"),
+            "time_contract": result.get("time_contract"),
+        }
+    ]
+
+
+def _attach_benchmark_report(result: dict, *, benchmark: dict | None, result_path: str, log_path: str) -> None:
+    if not isinstance(benchmark, dict) or not benchmark.get("name"):
+        return
+    benchmark_rows = _build_benchmark_rows(result, benchmark=benchmark)
+    report_path = _benchmark_report_path(result_path)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "project_benchmark.v1",
+                "report_kind": str(result.get("mode", "single")),
+                "is_aggregate": bool(result.get("mode") in {"batch", "matrix"}),
+                "project": "SEGAC_R",
+                "benchmark_name": benchmark.get("name"),
+                "benchmark_family": benchmark.get("family"),
+                "metric_name": benchmark.get("metric_name", "metric"),
+                "run_name": result.get("run_name"),
+                "scenario": result.get("scenario"),
+                "result_path": result_path,
+                "log_path": log_path,
+                "benchmark_rows": benchmark_rows,
+                "native_metrics": {
+                    "records": result.get("records"),
+                    "best_metric": result.get("best_metric"),
+                    "train_mean_score": result.get("train_mean_score"),
+                },
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    result["benchmark_name"] = benchmark.get("name")
+    result["benchmark_family"] = benchmark.get("family")
+    result["benchmark_metric_name"] = benchmark.get("metric_name", "metric")
+    result["benchmark_rows"] = benchmark_rows
+    result["benchmark_report_path"] = report_path.as_posix()
 
 
 def _eval_over_alphas(
@@ -163,6 +283,7 @@ def execute_run_config(config: dict) -> dict:
     set_seed(seed, deterministic=deterministic)
 
     dataset_cfg = config["dataset"]
+    benchmark_cfg = dict(config.get("benchmark") or {})
     train_ods, eval_ods = parse_ods_config(config)
     if not train_ods:
         raise ValueError("Single runner requires at least one training OD in ods.train.")
@@ -404,6 +525,9 @@ def execute_run_config(config: dict) -> dict:
             "run_name": config["run_name"],
             "scenario": config.get("scenario_name"),
             "seed": seed,
+            "od_mode": config.get("od_mode"),
+            "train_ods_ref": config.get("train_ods_ref"),
+            "eval_ods_ref": config.get("eval_ods_ref"),
             "requested_device": requested_device,
             "resolved_device": device,
             "config_path": config["config_path"],
@@ -415,6 +539,8 @@ def execute_run_config(config: dict) -> dict:
             "time_contract": "offline_warm_start_plus_train_online_eval",
             "origin": origin,
             "destination": destination,
+            "train_od_count": len(train_ods),
+            "eval_od_count": len(eval_ods),
             "budget": time_budget,
             "budget_alpha": alpha_train,
             "budget_source": budget_source,
@@ -441,8 +567,11 @@ def execute_run_config(config: dict) -> dict:
             },
             "records": [{"od": od, "mean_score": score} for od, score in load_means],
         }
+        result["timing"] = _standardize_timing(dict(result["timing"]))
         result_file = Path(result_path)
         result_file.parent.mkdir(parents=True, exist_ok=True)
+        result_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        _attach_benchmark_report(result, benchmark=benchmark_cfg, result_path=result_file.as_posix(), log_path=str(logger.log_path))
         result_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.log("result_written", result_path=result_file, log_path=logger.log_path)
         logger.log(

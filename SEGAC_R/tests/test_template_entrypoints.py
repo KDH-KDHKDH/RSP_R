@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import sys
 
@@ -21,17 +22,44 @@ def test_load_run_config_merges_single_layers() -> None:
     assert config["run_name"] == "sioux_single_smoke"
     assert config["execution_mode"] == "single"
     assert config["mode"] == "off-policy"
+    assert config["od_mode"] == "single"
+    assert config["train_ods_ref"] == "shared_eval"
+    assert config["eval_ods_ref"] == "shared_eval"
     assert config["dataset"]["csv_name"] == "sioux_network"
     assert config["dataset"]["csv_path"] == "data/datasets/siouxfalls/edges.csv"
-    assert config["output"]["result_path"].endswith("SEGAC_R/artifacts/official/sioux_single_smoke.json")
+    assert config["dataset"]["origin"] == 1
+    assert config["dataset"]["destination"] == 24
+    assert config["dataset"]["max_steps"] == 24
+    assert config["ods"]["train"] == [[1, 24]]
+    assert config["ods"]["eval"] == [[1, 24]]
+    assert config["benchmark"]["name"] == "siouxfalls_shared_v1"
+    assert config["output"]["result_path"].endswith("SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_single_smoke/result.json")
 
 
-def test_load_run_config_reads_cpu_compare_run() -> None:
-    config = load_run_config("SEGAC_R/configs/runs/sioux_single_compare_cpu.yaml")
-    assert config["run_name"] == "sioux_single_compare_cpu"
-    assert config["execution_mode"] == "single"
-    assert config["device"] == "cpu"
+def test_load_run_config_merges_batch_layers_with_same_shared_od() -> None:
+    config = load_run_config("SEGAC_R/configs/runs/sioux_batch_smoke.yaml")
+    assert config["run_name"] == "sioux_batch_smoke"
+    assert config["execution_mode"] == "batch"
+    assert config["od_mode"] == "multi"
+    assert config["train_ods_ref"] == "shared_eval"
+    assert config["eval_ods_ref"] == "shared_eval"
+    assert config["dataset"]["origin"] == 1
+    assert config["dataset"]["destination"] == 24
+    assert config["dataset"]["max_steps"] == 24
+    assert config["ods"]["train"] == [[1, 24], [2, 13]]
+    assert config["ods"]["eval"] == [[1, 24], [2, 13]]
     assert config["budget"]["alpha"] == 1.05
+
+
+def test_load_run_config_reads_shared_benchmark_batch_run() -> None:
+    config = load_run_config("SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml")
+    assert config["run_name"] == "sioux_shared_benchmark_batch"
+    assert config["execution_mode"] == "batch"
+    assert config["device"] == "cpu"
+    assert config["train_ods_ref"] == "shared_eval"
+    assert config["eval_ods_ref"] == "shared_eval"
+    assert config["ods"]["train"] == [[1, 24], [2, 13]]
+    assert config["ods"]["eval"] == [[1, 24], [2, 13]]
 
 
 def test_load_matrix_config_reads_run_list() -> None:
@@ -39,7 +67,7 @@ def test_load_matrix_config_reads_run_list() -> None:
     assert config["execution_mode"] == "matrix"
     assert config["matrix_name"] == "template_matrix_smoke"
     assert len(config["run_paths"]) == 2
-    assert config["output"]["result_path"].endswith("SEGAC_R/artifacts/official/template_matrix_smoke.json")
+    assert config["output"]["result_path"].endswith("SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/template_matrix_smoke/result.json")
 
 
 def test_run_single_writes_structured_result() -> None:
@@ -57,13 +85,21 @@ def test_run_single_writes_structured_result() -> None:
     assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
     assert result["evaluation_contract"] == "loaded_policy_mean_score_eval"
     assert result["time_contract"] == "offline_warm_start_plus_train_online_eval"
+    assert result["od_mode"] == "single"
+    assert result["train_ods_ref"] == "shared_eval"
+    assert result["eval_ods_ref"] == "shared_eval"
     assert Path(result["network"]).name == "edges.csv"
     assert result["budget_alpha"] > 0.0
     assert result["budget_source"] == "alpha_times_t_let"
     assert result["t_let"] > 0.0
     assert result["budget"] == pytest.approx(result["budget_alpha"] * result["t_let"])
-    assert result["timing"]["offline_time_s"] >= 0.0
-    assert result["timing"]["online_time_s"] >= 0.0
+    assert result["benchmark_name"] == "siouxfalls_shared_v1"
+    assert result["timing"]["setup_time_s"] is None
+    assert result["timing"]["train_time_s"] >= 0.0
+    assert result["timing"]["decision_time_s"] >= 0.0
+    assert Path(result["benchmark_report_path"]).is_file()
+    benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
+    assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text
     assert "setup" in log_text
@@ -83,7 +119,20 @@ def test_run_batch_writes_structured_result() -> None:
     assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
     assert result["evaluation_contract"] == "loaded_policy_mean_score_eval"
     assert result["time_contract"] == "offline_train_online_eval"
+    assert result["od_mode"] == "multi"
+    assert result["train_ods_ref"] == "shared_eval"
+    assert result["eval_ods_ref"] == "shared_eval"
     assert len(result["records"]) == 2
+    assert result["requested_device"] == "cpu"
+    assert result["resolved_device"] == "cpu"
+    assert result["timing"]["setup_time_s"] is None
+    assert result["timing"]["train_time_s"] >= 0.0
+    assert result["timing"]["decision_time_s"] >= 0.0
+    assert Path(result["benchmark_report_path"]).is_file()
+    benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
+    assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
+    assert benchmark_report["benchmark_rows"][0]["record_count"] == 2
+    assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 2
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text
     assert "epoch" in log_text
@@ -99,10 +148,13 @@ def test_run_matrix_writes_structured_summary() -> None:
     assert result["mode"] == "matrix"
     assert result["row_count"] == 2
     assert Path(result["log_path"]).is_file()
-    assert Path("SEGAC_R/artifacts/official/template_matrix_smoke.json").is_file()
-    assert Path("SEGAC_R/artifacts/official/template_matrix_smoke.csv").is_file()
+    assert Path("SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/template_matrix_smoke/result.json").is_file()
+    assert Path("SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/template_matrix_smoke/rows.csv").is_file()
     assert {row["execution_mode"] for row in result["rows"]} == {"single", "batch"}
     assert {row["metric_name"] for row in result["rows"]} == {"mean_score"}
+    assert {row["train_ods_ref"] for row in result["rows"]} == {"shared_eval"}
+    assert {row["eval_ods_ref"] for row in result["rows"]} == {"shared_eval"}
+    assert Path(result["benchmark_report_path"]).is_file()
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "matrix_case_start" in log_text
     assert "matrix_case_done" in log_text

@@ -4,13 +4,14 @@ import csv
 import json
 import os
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 
 from segac_r.algo.segac_trainer import EarlyStopController, GeneralizedAC
 from segac_r.app.config import load_matrix_config, load_run_config
 from segac_r.app.runlog import create_run_logger
-from segac_r.app.runner import run_single
+from segac_r.app.runner import _attach_benchmark_report, _benchmark_report_path, _standardize_timing, run_single
 from segac_r.eval.env import Env
 from segac_r.eval.map_info import MapInfo
 from utils.reporting import format_od, format_ods, mean_score
@@ -36,28 +37,25 @@ def _get_t_let(env: Env, origin: int) -> float:
 def _resolve_dataset_csv(config: dict) -> str:
     dataset_cfg = config["dataset"]
     explicit_path = dataset_cfg.get("csv_path")
-    if explicit_path:
-        candidate = Path(str(explicit_path))
-        if candidate.is_absolute():
-            csv_path = candidate
-        else:
-            repo_relative = (REPO_ROOT / candidate).resolve()
-            project_relative = (PROJECT_ROOT / candidate).resolve()
-            csv_path = repo_relative if repo_relative.exists() else project_relative
-        if not csv_path.exists():
-            raise FileNotFoundError(f"csv not found: {csv_path}")
-        return csv_path.as_posix()
-    csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
-    csv_path = PROJECT_ROOT / "maps" / f"{csv_name}.csv"
+    if not explicit_path:
+        raise ValueError("SEGAC_R formal runs require dataset.csv_path from repository root data; project-local maps fallback has been removed")
+    candidate = Path(str(explicit_path))
+    if candidate.is_absolute():
+        csv_path = candidate.resolve()
+    else:
+        csv_path = (REPO_ROOT / candidate).resolve()
     if not csv_path.exists():
         raise FileNotFoundError(f"csv not found: {csv_path}")
+    datasets_root = (REPO_ROOT / "data" / "datasets").resolve()
+    if datasets_root not in csv_path.parents:
+        raise ValueError(f"SEGAC_R formal runs only accept repository root datasets under {datasets_root}: {csv_path}")
     return csv_path.as_posix()
 
 
 def _resolve_dataset_mode(*, csv_path: str) -> str:
     if Path(csv_path).resolve() == (REPO_ROOT / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
         return "root_siouxfalls_canonical_edges"
-    return "segac_sioux_csv"
+    return "root_shared_dataset_edges"
 
 
 def _eval_one_od(
@@ -111,6 +109,7 @@ def run_batch(config_path: str | dict) -> dict:
     set_seed(seed, deterministic=False)
 
     dataset_cfg = config["dataset"]
+    benchmark_cfg = dict(config.get("benchmark") or {})
     csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
     max_steps = int(dataset_cfg.get("max_steps", 0))
     csv_path = _resolve_dataset_csv(config)
@@ -242,6 +241,7 @@ def run_batch(config_path: str | dict) -> dict:
         eval_pointer = 0
         epochs_ran = 0
 
+        train_started = perf_counter()
         for epoch in range(epochs):
             did_warm_start = False
             collect_scores: list[float] = []
@@ -339,6 +339,7 @@ def run_batch(config_path: str | dict) -> dict:
             else:
                 logger.log("epoch_eval", step=f"{epoch + 1}/{epochs}", sampled=f"0/{len(eval_ods)}")
 
+        train_time_s = perf_counter() - train_started
         trainer.save(last_ckpt_path)
         logger.log("checkpoint", kind="last", path=last_ckpt_path)
 
@@ -346,6 +347,7 @@ def run_batch(config_path: str | dict) -> dict:
         load_source = "best" if load_path == best_ckpt_path else "last"
         trainer.load(load_path, load_opt=False)
 
+        decision_started = perf_counter()
         records = []
         if eval_ods:
             for eval_origin, eval_destination in eval_ods:
@@ -374,6 +376,7 @@ def run_batch(config_path: str | dict) -> dict:
                 best_step=monitor.status()["best_step"],
                 mean=final_mean,
             )
+        decision_time_s = perf_counter() - decision_started
 
         result = {
             "schema_version": "segac_r.v1",
@@ -383,6 +386,11 @@ def run_batch(config_path: str | dict) -> dict:
             "run_name": config["run_name"],
             "scenario": config.get("scenario_name"),
             "seed": seed,
+            "od_mode": config.get("od_mode"),
+            "train_ods_ref": config.get("train_ods_ref"),
+            "eval_ods_ref": config.get("eval_ods_ref"),
+            "requested_device": str(config.get("device", "auto")),
+            "resolved_device": device,
             "config_path": config["config_path"],
             "scenario_path": config["scenario_path"],
             "preset_path": config["preset_path"],
@@ -403,11 +411,19 @@ def run_batch(config_path: str | dict) -> dict:
             "last_checkpoint_path": last_ckpt_path,
             "best_checkpoint_path": best_ckpt_path,
             "log_path": str(logger.log_path),
+            "timing": {
+                "train_time_s": train_time_s,
+                "decision_time_s": decision_time_s,
+                "total_time_s": train_time_s + decision_time_s,
+            },
             "records": records,
         }
+        result["timing"] = _standardize_timing(dict(result.get("timing") or {}))
         result_file = Path(result_path)
         result_file.parent.mkdir(parents=True, exist_ok=True)
         result["result_path"] = result_file.as_posix()
+        result_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        _attach_benchmark_report(result, benchmark=benchmark_cfg, result_path=result_file.as_posix(), log_path=str(logger.log_path))
         result_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.log("result_written", result_path=result_file, log_path=logger.log_path)
         logger.log(
@@ -471,6 +487,9 @@ def run_matrix(config_path: str | dict) -> dict:
                 "execution_mode": execution_mode,
                 "scenario": run_config.get("scenario_name"),
                 "policy_mode": run_config.get("mode"),
+                "od_mode": row_result.get("od_mode"),
+                "train_ods_ref": row_result.get("train_ods_ref"),
+                "eval_ods_ref": row_result.get("eval_ods_ref"),
                 "result_path": row_result.get("result_path"),
                 "log_path": row_result.get("log_path"),
                 "metric_name": "mean_score",
@@ -500,6 +519,51 @@ def run_matrix(config_path: str | dict) -> dict:
             "row_count": len(rows),
             "rows": rows,
         }
+        benchmark_name = None
+        benchmark_family = None
+        benchmark_metric_name = None
+        benchmark_rows: list[dict[str, object]] = []
+        for row in rows:
+            row_result_path = row.get("result_path")
+            if not isinstance(row_result_path, str):
+                continue
+            report_path = _benchmark_report_path(row_result_path)
+            if not report_path.is_file():
+                continue
+            report_payload = json.loads(report_path.read_text(encoding="utf-8"))
+            benchmark_name = report_payload.get("benchmark_name", benchmark_name)
+            benchmark_family = report_payload.get("benchmark_family", benchmark_family)
+            benchmark_metric_name = report_payload.get("metric_name", benchmark_metric_name)
+            benchmark_rows.extend(list(report_payload.get("benchmark_rows") or []))
+        if benchmark_name is not None:
+            payload["benchmark_name"] = benchmark_name
+            payload["benchmark_family"] = benchmark_family
+            payload["benchmark_metric_name"] = benchmark_metric_name
+            payload["benchmark_rows"] = benchmark_rows
+            report_path = _benchmark_report_path(str(result_path))
+            report_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "project_benchmark.v1",
+                        "report_kind": "matrix",
+                        "is_aggregate": True,
+                        "project": "SEGAC_R",
+                        "benchmark_name": benchmark_name,
+                        "benchmark_family": benchmark_family,
+                        "metric_name": benchmark_metric_name,
+                        "run_name": config["matrix_name"],
+                        "scenario": config["matrix_name"],
+                        "result_path": str(result_path),
+                        "log_path": str(logger.log_path),
+                        "benchmark_rows": benchmark_rows,
+                        "native_metrics": {"rows": rows},
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            payload["benchmark_report_path"] = report_path.as_posix()
         _write_json(result_path, payload)
         _write_csv(csv_path, rows)
         logger.log("result_written", result_path=result_path, csv_path=csv_path, log_path=logger.log_path)

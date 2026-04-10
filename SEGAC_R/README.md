@@ -1,75 +1,49 @@
 # SEGAC_R
 
-`SEGAC_R` is the templated replication directory for `SE-GAC`.
+`SEGAC_R` is the maintained `SE-GAC` sample project. The formal path now keeps only layered YAML entrypoints plus the repository-root shared dataset contract.
 
-Current status:
+## Core Idea
 
-- established `docs/`, `configs/`, `artifacts/`, `scripts/`, and `src/segac_r/`
-- provided formal entrypoints `scripts/run_single.py`, `scripts/run_batch.py`, and `scripts/run_matrix.py`
-- unified layered YAML configs
-- `run_matrix.py` now dispatches structured `single / batch` run configs and writes a matrix summary
-- root-level legacy `run.py`, `test.py`, `config*.yaml`, `logs/`, and `checkpoints/` remain migration-audit assets only and are no longer formal entrypoints
+`SEGAC_R` trains and evaluates a stochastic policy on a shared routing benchmark. The maintained code keeps the paper's training logic and score semantics, but formal runtime, output, and comparison surfaces are reduced to one shared dataset source and one benchmark report schema.
 
-For the consolidated index, read [`../docs/R_PROJECTS_INDEX.md`](/F:/project/RSPPaperReplication/docs/R_PROJECTS_INDEX.md). For the dataset guide, read [`docs/data_inventory.md`](/F:/project/RSPPaperReplication/SEGAC_R/docs/data_inventory.md).
+## Dataset
 
-## Environment
+- Formal runs require [`data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv).
+- Shared OD lists come from [`data/datasets/siouxfalls/odlists.yaml`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/odlists.yaml).
+- Project-local `maps/` fallback has been removed from the maintained runtime path.
+- The maintained shared path reads canonical non-zero variance from the root edge table through the `Var` adapter column and does not keep a deterministic-zero formal fallback.
+- The maintained default single sample is `1 -> 24`, with `max_steps = 24` and `alpha = 1.05`.
 
-```bash
-conda activate wangdao
-python -V
-pip install -r SEGAC_R/requirements.txt
-```
+## Data Flow
+
+1. [`scripts/run_single.py`](/F:/project/RSPPaperReplication/SEGAC_R/scripts/run_single.py), [`scripts/run_batch.py`](/F:/project/RSPPaperReplication/SEGAC_R/scripts/run_batch.py), and [`scripts/run_matrix.py`](/F:/project/RSPPaperReplication/SEGAC_R/scripts/run_matrix.py) load layered YAML from `configs/runs/`.
+2. [`src/segac_r/app/config.py`](/F:/project/RSPPaperReplication/SEGAC_R/src/segac_r/app/config.py) resolves scenarios, presets, shared ODs, and artifact paths.
+3. [`src/segac_r/app/runner.py`](/F:/project/RSPPaperReplication/SEGAC_R/src/segac_r/app/runner.py) executes the single-run training/eval path and standardizes metrics and timing.
+4. [`src/segac_r/app/experiment.py`](/F:/project/RSPPaperReplication/SEGAC_R/src/segac_r/app/experiment.py) aggregates batch and matrix runs.
 
 ## Formal Entrypoints
 
 ```bash
-python SEGAC_R/scripts/run_single.py SEGAC_R/configs/runs/sioux_single_smoke.yaml
-python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/sioux_batch_smoke.yaml
-python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/runs/template_matrix_smoke.yaml
+conda run -n wangdao python SEGAC_R/scripts/run_single.py SEGAC_R/configs/runs/sioux_single_smoke.yaml
+conda run -n wangdao python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml
+conda run -n wangdao python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/sioux_batch_smoke.yaml
+conda run -n wangdao python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/runs/template_matrix_smoke.yaml
 ```
 
-Comparison-ready entrypoints:
-
-- `SEGAC_R/configs/runs/sioux_single_compare_cpu.yaml` as the fair-timing baseline
-- `SEGAC_R/configs/runs/sioux_single_compare.yaml` as the best-effort hardware run
+The formal shared comparison entry is `sioux_shared_benchmark_batch`, which trains and evaluates on the shared `shared_eval` OD set and writes one batch benchmark report for repository-level comparison.
+This batch path is the maintained multi-OD learning benchmark for the current repository comparison surface.
 
 ## Outputs
 
-- formal results go to `artifacts/official/`
-- formal logs go to `artifacts/official/logs/`
-- formal checkpoints go to `artifacts/official/checkpoints/`
-- `outputs/` remains a legacy compatibility path and is no longer the formal result root
+- Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
+- Each formal run writes `result.json`, `benchmark_report.json`, checkpoints, and `logs/`.
+- Tuning outputs go to `artifacts/tuning/`.
+- Public benchmark rows keep `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
+- Native SEGAC metrics remain in `native_metrics`.
 
-## Data and Legacy
-
-- Formal configs keep `dataset.csv_name` for stable naming, but current public `SiouxFalls` runs resolve `dataset.csv_path` to repository-root canonical `data/datasets/siouxfalls/edges.csv`.
-- Shared benchmark adaptation: `SEGAC_R` now adapts repository benchmark `siouxfalls_shared_v1` from the tracked root canonical Sioux edges contract through the existing `MapInfo` CSV loader.
-- [`origin_maps/`](/F:/project/RSPPaperReplication/SEGAC_R/origin_maps) remains a legacy reference dataset
-- top-level `algo/` and `utils/` still serve the legacy training chain and wrapper layers and are not migrated hard in this round
-- top-level `run.py`, `test.py`, and flat `config*.yaml` files are legacy audit entrypoints
-
-## Tests
+## Validation
 
 ```bash
-pytest -q SEGAC_R/tests/test_template_scaffold.py
-pytest -q SEGAC_R/tests/test_template_entrypoints.py
-pytest -q SEGAC_R/tests
-pytest -q test_replication_layout.py
+conda run -n wangdao python -m pytest -q SEGAC_R/tests/test_template_entrypoints.py
+conda run -n wangdao python -m pytest -q test_replication_layout.py
 ```
-
-## Docs
-
-- `docs/project_status.md`
-- `docs/review_standard.md`
-- `docs/result_schema.md`
-- `docs/result_audit.md`
-- `docs/comparison_plan.md`
-- `docs/comparison_review_standard.md`
-- `docs/data_inventory.md`
-
-## Structured Logging
-
-- formal entrypoints `scripts/run_single.py` and `scripts/run_batch.py` write logs through `src/segac_r/app/runlog.py`
-- log format follows `DDP_R`: `[YYYY-MM-DD HH:MM:SS] event key=value ...`
-- training events such as `warm_start`, `train`, `epoch_eval`, `checkpoint`, and `final` enter the formal log
-- legacy `run.py` and `test.py` keep their original print behavior but are not part of the templated formal entrypoints

@@ -78,6 +78,7 @@ def load_run_config(config_path: Union[str, Path]) -> dict:
 
     merged = _deep_merge(scenario_config, preset_config)
     merged = _deep_merge(merged, run_config)
+    merged = _materialize_od_contract(merged)
     merged["config_path"] = config_path.as_posix()
     merged["scenario_path"] = scenario_path.as_posix()
     merged["preset_path"] = preset_path.as_posix()
@@ -127,3 +128,53 @@ def load_matrix_config(config_path: Union[str, Path]) -> dict:
         "run_paths": [_resolve_config_path(run_ref).as_posix() for run_ref in run_refs],
         "output": output,
     }
+
+
+def _materialize_od_contract(config: dict) -> dict:
+    train_ods_ref = config.get("train_ods_ref")
+    eval_ods_ref = config.get("eval_ods_ref")
+    od_mode = str(config.get("od_mode", "")).strip().lower()
+    if not isinstance(train_ods_ref, str) or not train_ods_ref:
+        raise ValueError("formal run config missing required field: train_ods_ref")
+    if not isinstance(eval_ods_ref, str) or not eval_ods_ref:
+        raise ValueError("formal run config missing required field: eval_ods_ref")
+    if od_mode not in {"single", "multi"}:
+        raise ValueError("formal run config missing required field: od_mode=single|multi")
+
+    odlists_path = REPO_ROOT / "data" / "datasets" / "siouxfalls" / "odlists.yaml"
+    odlists_payload = _read_yaml(odlists_path)
+    od_lists = odlists_payload.get("od_lists")
+    if not isinstance(od_lists, dict):
+        raise ValueError(f"shared SiouxFalls odlists missing `od_lists`: {odlists_path}")
+    if train_ods_ref not in od_lists:
+        raise KeyError(f"unknown train_ods_ref '{train_ods_ref}' in {odlists_path}")
+    if eval_ods_ref not in od_lists:
+        raise KeyError(f"unknown eval_ods_ref '{eval_ods_ref}' in {odlists_path}")
+
+    train_ods = _normalize_od_pairs(train_ods_ref, od_lists[train_ods_ref])
+    eval_ods = _normalize_od_pairs(eval_ods_ref, od_lists[eval_ods_ref])
+    if od_mode == "single":
+        train_ods = train_ods[:1]
+        eval_ods = eval_ods[:1]
+
+    merged = dict(config)
+    dataset = dict(merged.get("dataset", {}))
+    dataset["origin"] = int(train_ods[0][0])
+    dataset["destination"] = int(train_ods[0][1])
+    merged["dataset"] = dataset
+    merged["od_mode"] = od_mode
+    merged["train_ods_ref"] = train_ods_ref
+    merged["eval_ods_ref"] = eval_ods_ref
+    merged["ods"] = {"train": train_ods, "eval": eval_ods}
+    return merged
+
+
+def _normalize_od_pairs(name: str, payload: object) -> list[list[int]]:
+    if not isinstance(payload, list) or not payload:
+        raise ValueError(f"shared od list `{name}` must be a non-empty list")
+    normalized: list[list[int]] = []
+    for item in payload:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            raise ValueError(f"invalid od pair in shared list `{name}`: {item!r}")
+        normalized.append([int(item[0]), int(item[1])])
+    return normalized
