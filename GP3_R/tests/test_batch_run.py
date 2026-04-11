@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from pathlib import Path
 import sys
@@ -68,7 +69,15 @@ def test_run_batch_shared_siouxfalls_adapter_writes_summary() -> None:
     assert len(result["records"]) == 2
     assert result["scenario"] == "siouxfalls_shared_v1"
     assert result["records"][0]["origin"] == 1
-    assert result["records"][1]["destination"] == 23
+    assert result["records"][1]["destination"] == 13
+    assert result["metric_name"] == "empirical_mean_std_objective"
+    assert result["mean_std_objective_source"] == "equal_weight_mean_of_child_empirical_path_rollout_mean_plus_zeta_std"
+    assert result["summary"]["mean_empirical_mean_std_objective"] == pytest.approx(result["metric_value"])
+    assert Path(result["benchmark_report_path"]).is_file()
+    report_payload = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
+    assert report_payload["metric_name"] == "empirical_mean_std_objective"
+    assert report_payload["benchmark_rows"][0]["task_family"] == "Mean-Std"
+    assert report_payload["benchmark_rows"][0]["project_specific_metric_name"] == "max_relative_gap"
     assert run_config.output_path.is_file()
 
 

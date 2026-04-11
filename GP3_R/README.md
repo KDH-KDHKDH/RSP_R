@@ -25,7 +25,7 @@
   - `task_family = Mean-Std`
   - public primary metric keeps `empirical_mean_std_objective`
   - public benchmark rows keep `mean_std_objective_source`
-  - public benchmark rows keep the maintained planning-gap field as the single public project-specific metric
+  - public benchmark rows keep `max_relative_gap` as the single public project-specific metric
 
 ## Environment
 

@@ -478,6 +478,31 @@ def _annotate_metric_metadata(row: dict[str, object]) -> None:
     row.setdefault("native_metric_name", metric_name)
     row.setdefault("metric_direction", _metric_direction(metric_name))
     row.setdefault("metric_semantics", _metric_semantics(metric_name))
+    _annotate_scientific_comparison_fields(row)
+
+
+def _annotate_scientific_comparison_fields(row: dict[str, object]) -> None:
+    benchmark_name = str(row.get("benchmark_name") or "")
+    project = str(row.get("project") or "")
+    if benchmark_name != "siouxfalls_shared_v1":
+        return
+    scientific_mapping = {
+        "CTD_R": ("strict_leaderboard", "strict_mean_std_rsp"),
+        "GP3_R": ("strict_leaderboard", "strict_mean_std_rsp"),
+        "SEGAC_R": ("strict_leaderboard", "strict_sota"),
+        "GP4_R": ("strict_leaderboard", "strict_sota"),
+        "GE_DDRL_R": ("strict_leaderboard", "strict_sota"),
+        "FMA_R": ("observation_group", "observation_only"),
+        "DDP_R": ("observation_group", "observation_only"),
+    }
+    group_info = scientific_mapping.get(project)
+    if group_info is None:
+        return
+    group_kind, group_name = group_info
+    row.setdefault("scientific_group_kind", group_kind)
+    row.setdefault("scientific_group_name", group_name)
+    row.setdefault("strictly_comparable", group_kind == "strict_leaderboard")
+    row.setdefault("capability_portrait_group", "siouxfalls_shared_v1_all_projects")
 
 
 def _prepare_project_imports(project: str) -> None:
@@ -527,7 +552,7 @@ def _build_review_markdown(track_payloads: list[Mapping[str, object]]) -> str:
             "- Aggregate reports such as matrix-level summaries are skipped by default. The current shared batch comparison surface opts in explicitly because each project contributes one project-level batch benchmark report.",
             "- Read `native_metric_name`, `metric_direction`, and `metric_semantics` before reading `metric_value`.",
             "- Compare rows only when `benchmark_name`, `metric_semantics`, `evaluation_contract`, and `time_contract` are compatible.",
-            "- `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are the current shared benchmark sample projects. They share one public comparison surface while preserving project-native semantics in `native_metrics` and contract fields.",
+            "- `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are the current shared benchmark sample projects. They share one public comparison surface while preserving project-native semantics in `native_metrics` and contract fields.",
             "",
         ]
     )
@@ -659,6 +684,82 @@ def _build_total_review_markdown(
                     time_contracts=row.get("time_contracts") or "-",
                 )
             )
+    scientific_layers = total_summary.get("scientific_layers")
+    if isinstance(scientific_layers, Mapping):
+        strict_rows = scientific_layers.get("strict_leaderboards")
+        if isinstance(strict_rows, list) and strict_rows:
+            lines.extend(
+                [
+                    "",
+                    "## Strict Leaderboards",
+                    "",
+                    "| leaderboard | projects | primary_metrics | task_families | evaluation_contracts | time_contracts |",
+                    "| --- | --- | --- | --- | --- | --- |",
+                ]
+            )
+            for row in strict_rows:
+                if not isinstance(row, Mapping):
+                    raise TypeError("strict leaderboard summary row must be a mapping")
+                lines.append(
+                    "| {group_name} | {projects} | {primary_metrics} | {task_families} | {evaluation_contracts} | {time_contracts} |".format(
+                        group_name=row.get("scientific_group_name"),
+                        projects=row.get("projects") or "-",
+                        primary_metrics=row.get("primary_metric_names") or "-",
+                        task_families=row.get("task_families") or "-",
+                        evaluation_contracts=row.get("evaluation_contracts") or "-",
+                        time_contracts=row.get("time_contracts") or "-",
+                    )
+                )
+        observation_rows = scientific_layers.get("observation_groups")
+        if isinstance(observation_rows, list) and observation_rows:
+            lines.extend(
+                [
+                    "",
+                    "## Observation Group",
+                    "",
+                    "| group | projects | primary_metrics | task_families | reason |",
+                    "| --- | --- | --- | --- | --- |",
+                ]
+            )
+            for row in observation_rows:
+                if not isinstance(row, Mapping):
+                    raise TypeError("observation summary row must be a mapping")
+                lines.append(
+                    "| {group_name} | {projects} | {primary_metrics} | {task_families} | {reason} |".format(
+                        group_name=row.get("scientific_group_name"),
+                        projects=row.get("projects") or "-",
+                        primary_metrics=row.get("primary_metric_names") or "-",
+                        task_families=row.get("task_families") or "-",
+                        reason=row.get("reason") or "-",
+                    )
+                )
+        capability_rows = scientific_layers.get("capability_portrait_rows")
+        if isinstance(capability_rows, list) and capability_rows:
+            lines.extend(
+                [
+                    "",
+                    "## Capability Portrait",
+                    "",
+                    "| project | task_family | prior_knowledge | output_type | dynamic_policy | unseen_destination | primary_metric | evaluation_contract | time_contract |",
+                    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+                ]
+            )
+            for row in capability_rows:
+                if not isinstance(row, Mapping):
+                    raise TypeError("capability portrait row must be a mapping")
+                lines.append(
+                    "| {project} | {task_family} | {prior_knowledge} | {output_type} | {supports_dynamic_policy} | {supports_unseen_destination} | {primary_metric_name} | {evaluation_contract} | {time_contract} |".format(
+                        project=row.get("project"),
+                        task_family=row.get("task_family") or "-",
+                        prior_knowledge=row.get("prior_knowledge") or "-",
+                        output_type=row.get("output_type") or "-",
+                        supports_dynamic_policy=row.get("supports_dynamic_policy"),
+                        supports_unseen_destination=row.get("supports_unseen_destination"),
+                        primary_metric_name=row.get("primary_metric_name") or "-",
+                        evaluation_contract=row.get("evaluation_contract") or "-",
+                        time_contract=row.get("time_contract") or "-",
+                    )
+                )
     lines.extend(
         [
             "",
@@ -667,12 +768,22 @@ def _build_total_review_markdown(
             "- Read `task_family`, `primary_metric_name`, `comparison_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics` together before reading `metric_value`.",
             "- Read `benchmark_name` before comparing rows from different tracks; the total table keeps one shared index across multiple benchmark contracts.",
             "- Read `evaluation_contract` and `time_contract` before comparing time numbers across projects.",
+            "- `strict_mean_std_rsp` is the only maintained strictly comparable Mean-Std RSP leaderboard on the shared SiouxFalls surface and currently includes `CTD_R` plus `GP3_R`.",
+            "- `strict_sota` is the only maintained strictly comparable SOTA leaderboard on the shared SiouxFalls surface and currently includes `SEGAC_R`, `GP4_R`, and `GE_DDRL_R`.",
+            "- `observation_only` keeps heterogeneous rows such as `FMA_R` and `DDP_R` visible without misrepresenting them as a unified leaderboard.",
+            "- `capability_portrait_group = siouxfalls_shared_v1_all_projects` is the maintained cross-project horizontal view over task family, prior knowledge, output type, and evaluation or time contracts.",
         ]
     )
     ddp_rows = [row for row in total_rows if isinstance(row, Mapping) and row.get("project") == "DDP_R"]
     if ddp_rows:
         lines.append(
             "- `DDP_R` stays tagged as `CTP`: its public primary metric is `empirical_mean_std_objective`, but this row represents Mean-Std CTP rather than plain Mean-Std RSP and should only be read when the contract is compatible."
+        )
+    gp3_rows = [row for row in total_rows if isinstance(row, Mapping) and row.get("project") == "GP3_R"]
+    ctd_rows = [row for row in total_rows if isinstance(row, Mapping) and row.get("project") == "CTD_R"]
+    if gp3_rows and ctd_rows:
+        lines.append(
+            "- `GP3_R` and `CTD_R` both appear under `Mean-Std`, but `GP3_R` is a planning-style `a_priori_path` method while `CTD_R` is sample-based policy learning. Do not treat them as the same implementation family."
         )
     lines.extend(["", ""])
     return "\n".join(lines) + "\n"
@@ -741,6 +852,10 @@ def _render_track_section(payload: Mapping[str, object]) -> list[str]:
             ddp_rows = [row for row in rows if isinstance(row, Mapping) and row.get("project") == "DDP_R"]
             if ddp_rows:
                 lines.append("- `DDP_R` stays tagged as `CTP`: its public primary metric is `empirical_mean_std_objective`, but this row represents Mean-Std CTP rather than plain Mean-Std RSP and should only be read when the contract is compatible.")
+            gp3_rows = [row for row in rows if isinstance(row, Mapping) and row.get("project") == "GP3_R"]
+            ctd_rows = [row for row in rows if isinstance(row, Mapping) and row.get("project") == "CTD_R"]
+            if gp3_rows and ctd_rows:
+                lines.append("- `GP3_R` and `CTD_R` both stay on the `Mean-Std` surface, but `GP3_R` is a planning-style `a_priori_path` method while `CTD_R` is sample-based policy learning.")
             lines.append("")
     if str(payload.get("track")) == "routing":
         aggregates = payload.get("aggregates")
@@ -1296,7 +1411,7 @@ def _build_track_aggregates(*, track_name: str, rows: list[dict[str, object]]) -
         }
     project_groups = _group_rows(rows=rows, key_fn=lambda row: (str(row.get("project")),))
     project_metric_groups = _group_rows(rows=rows, key_fn=lambda row: (str(row.get("project")), str(row.get("metric_name"))))
-    return {
+    aggregates = {
         "project_summaries": [
             _summarize_generic_project_rows(group_rows, project=group_key[0])
             for group_key, group_rows in sorted(project_groups.items())
@@ -1306,6 +1421,12 @@ def _build_track_aggregates(*, track_name: str, rows: list[dict[str, object]]) -
             for group_key, group_rows in sorted(project_metric_groups.items())
         ],
     }
+    if track_name == "siouxfalls_shared_v1":
+        scientific_layers = _build_scientific_layer_summary(rows)
+        aggregates["strict_leaderboard_summaries"] = scientific_layers["strict_leaderboards"]
+        aggregates["observation_group_summaries"] = scientific_layers["observation_groups"]
+        aggregates["capability_portrait_rows"] = scientific_layers["capability_portrait_rows"]
+    return aggregates
 
 
 def _group_rows(*, rows: list[dict[str, object]], key_fn):
@@ -1407,7 +1528,14 @@ def _summarize_generic_project_rows(rows: list[dict[str, object]], *, project: s
 
 def _flatten_aggregate_rows(aggregates: Mapping[str, object]) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
-    for section_name in ("project_summaries", "project_zeta_summaries", "project_metric_summaries"):
+    for section_name in (
+        "project_summaries",
+        "project_zeta_summaries",
+        "project_metric_summaries",
+        "strict_leaderboard_summaries",
+        "observation_group_summaries",
+        "capability_portrait_rows",
+    ):
         section_rows = aggregates.get(section_name)
         if not isinstance(section_rows, list):
             continue
@@ -1541,6 +1669,7 @@ def _build_total_table_summary(total_rows: list[dict[str, object]]) -> dict[str,
             }
             for group_key, group_rows in sorted(benchmark_project_groups.items())
         ],
+        "scientific_layers": _build_scientific_layer_summary(total_rows),
     }
 
 
@@ -1585,6 +1714,10 @@ def _write_csv(output_path: Path, rows: list[dict[str, object]]) -> None:
         "native_metric_name",
         "metric_direction",
         "metric_semantics",
+        "scientific_group_kind",
+        "scientific_group_name",
+        "strictly_comparable",
+        "capability_portrait_group",
         "metric_value",
         "primary_metric_name",
         "primary_metric_value",
@@ -1686,6 +1819,86 @@ def _mean_present(values) -> float | None:
     if not present_values:
         return None
     return sum(present_values) / len(present_values)
+
+
+def _build_scientific_layer_summary(rows: list[dict[str, object]]) -> dict[str, object]:
+    scientific_rows = [
+        row
+        for row in rows
+        if str(row.get("capability_portrait_group") or "") == "siouxfalls_shared_v1_all_projects"
+    ]
+    strict_groups = _group_rows(
+        rows=[row for row in scientific_rows if str(row.get("scientific_group_kind")) == "strict_leaderboard"],
+        key_fn=lambda row: (str(row.get("scientific_group_name")),),
+    )
+    observation_groups = _group_rows(
+        rows=[row for row in scientific_rows if str(row.get("scientific_group_kind")) == "observation_group"],
+        key_fn=lambda row: (str(row.get("scientific_group_name")),),
+    )
+    capability_groups = _group_rows(rows=scientific_rows, key_fn=lambda row: (str(row.get("project")),))
+    return {
+        "strict_leaderboards": [
+            _summarize_scientific_group_rows(group_rows, scientific_group_name=group_key[0])
+            for group_key, group_rows in sorted(strict_groups.items())
+        ],
+        "observation_groups": [
+            _summarize_scientific_group_rows(group_rows, scientific_group_name=group_key[0])
+            for group_key, group_rows in sorted(observation_groups.items())
+        ],
+        "capability_portrait_rows": [
+            _summarize_capability_portrait_rows(group_rows, project=group_key[0])
+            for group_key, group_rows in sorted(capability_groups.items())
+        ],
+    }
+
+
+def _summarize_scientific_group_rows(
+    rows: list[dict[str, object]],
+    *,
+    scientific_group_name: str,
+) -> dict[str, object]:
+    if not rows:
+        raise ValueError("cannot summarize empty scientific comparison group")
+    reason_by_group = {
+        "strict_mean_std_rsp": "Strict Mean-Std RSP leaderboard; compare only the shared empirical mean-plus-zeta-std objective rows.",
+        "strict_sota": "Strict SOTA leaderboard; compare only shared on-time-arrival probability rows.",
+        "observation_only": "Observation-only bucket for heterogeneous objective or task-contract rows that should remain visible without being ranked together.",
+    }
+    return {
+        "scientific_group_name": scientific_group_name,
+        "scientific_group_kind": _single_distinct_value(rows, "scientific_group_kind"),
+        "row_count": len(rows),
+        "projects": ", ".join(sorted({str(row.get("project")) for row in rows if row.get("project")})),
+        "task_families": ", ".join(sorted({str(row.get("task_family")) for row in rows if row.get("task_family")})),
+        "primary_metric_names": ", ".join(
+            sorted({str(row.get("primary_metric_name")) for row in rows if row.get("primary_metric_name")})
+        ),
+        "evaluation_contracts": ", ".join(
+            sorted({str(row.get("evaluation_contract")) for row in rows if row.get("evaluation_contract")})
+        ),
+        "time_contracts": ", ".join(
+            sorted({str(row.get("time_contract")) for row in rows if row.get("time_contract")})
+        ),
+        "reason": reason_by_group.get(scientific_group_name),
+    }
+
+
+def _summarize_capability_portrait_rows(rows: list[dict[str, object]], *, project: str) -> dict[str, object]:
+    if not rows:
+        raise ValueError("cannot summarize empty capability portrait row")
+    row = rows[0]
+    return {
+        "project": project,
+        "task_family": row.get("task_family"),
+        "prior_knowledge": row.get("prior_knowledge"),
+        "output_type": row.get("output_type"),
+        "supports_dynamic_policy": row.get("supports_dynamic_policy"),
+        "supports_unseen_destination": row.get("supports_unseen_destination"),
+        "primary_metric_name": row.get("primary_metric_name"),
+        "evaluation_contract": row.get("evaluation_contract"),
+        "time_contract": row.get("time_contract"),
+        "scientific_group_name": row.get("scientific_group_name"),
+    }
 
 
 def _std_present(values) -> float | None:

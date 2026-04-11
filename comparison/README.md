@@ -33,10 +33,10 @@ Repository-level comparison rows keep these stable fields:
 
 - Shared benchmark config: [`configs/siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/siouxfalls_shared_v1.yaml)
 - Shared benchmark metadata: [`configs/benchmarks/siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/benchmarks/siouxfalls_shared_v1.yaml)
-- Current main sample projects for this path: `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, `GE_DDRL_R`
-- The formal comparison surface reads six explicit shared batch benchmark reports, one from each main sample project over the same `shared_eval` OD set where applicable.
+- Current main sample projects for this path: `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, `GE_DDRL_R`
+- The formal comparison surface reads seven explicit shared batch benchmark reports, one from each main sample project over the same `shared_eval` OD set where applicable.
 - The current generated snapshot is stored in [`outputs/comparison_total_table.json`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_total_table.json) and [`outputs/comparison_review.md`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_review.md).
-- The checked-in generated snapshot is now the maintained audited baseline for the six-project shared sample surface.
+- The checked-in generated snapshot is now the maintained audited baseline for the seven-project shared sample surface.
 
 Default read-only entrypoint:
 
@@ -54,10 +54,20 @@ conda run -n wangdao python comparison/scripts/run_all_tracks.py
 - This surface now keeps one shared comparison label `project_primary_metric`, but different projects can expose different `primary_metric_name` values on the same benchmark family.
 - Read `task_family`, `primary_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics` before comparing values.
 
+## Scientific Layering
+
+- `comparison_total_table.json` and `comparison_total_review.md` now expose a layered structure instead of a mixed seven-project total ranking.
+- Strict leaderboard `strict_mean_std_rsp`: `CTD_R`, `GP3_R`
+- Strict leaderboard `strict_sota`: `SEGAC_R`, `GP4_R`, `GE_DDRL_R`
+- Observation group `observation_only`: `FMA_R`, `DDP_R`
+- Capability portrait `siouxfalls_shared_v1_all_projects`: all seven projects, compared only on capability fields such as `task_family`, `prior_knowledge`, `output_type`, `supports_dynamic_policy`, `supports_unseen_destination`, `primary_metric_name`, `evaluation_contract`, and `time_contract`
+- Use [`docs/siouxfalls_shared_scientific_audit.md`](/F:/project/RSPPaperReplication/comparison/docs/siouxfalls_shared_scientific_audit.md) for the compact evidence matrix behind that grouping.
+
 Current shared batch snapshot:
 
 - `CTD_R`: `task_family = Mean-Std`; shared-eval aggregate benchmark over repeated per-OD CTD runs
 - `DDP_R`: `task_family = CTP`; shared-eval batch benchmark over DDP policy fit plus Monte Carlo evaluation
+- `GP3_R`: `task_family = Mean-Std`; planning-style shared-eval batch benchmark over GP3 exact solve plus Gaussian path rollout evaluation
 - `SEGAC_R`: `task_family = SOTA`; multi-OD training and evaluation benchmark
 - `FMA_R`: `task_family = Bound/Approximation`; non-learning batch summary benchmark
 - `GP4_R`: `task_family = SOTA`; Gaussian GP4 online-rollout batch benchmark
@@ -67,6 +77,7 @@ Interpret those rows with their contracts:
 
 - `DDP_R` batch is a `Mean-Std CTP` row. Its public primary metric is `empirical_mean_std_objective`, while `competitive_ratio` remains the single DDP-specific companion metric. Do not read it as if it were the same task contract as plain `Mean-Std` RSP rows.
 - `CTD_R` batch is an aggregate over repeated single-OD runs on the shared eval set. Its formal primary metric is the equal-weight mean of child `empirical_mean + zeta * empirical_std`, while `empirical_sota_at_T` stays supplementary.
+- `GP3_R` batch is a planning-style `Mean-Std` row. Its public primary metric is `empirical_mean_std_objective`, but its output stays `a_priori_path` and its public companion metric is `max_relative_gap` rather than a learning-progress field.
 - `SEGAC_R` batch is a true multi-OD training and evaluation run.
 - `FMA_R` batch keeps `sota_lower_bound` as its public primary metric and also exposes `empirical_sota_at_T` plus one public bound-gap field.
 - `GP4_R` batch keeps `empirical_sota_at_T` as its public primary metric and also exposes `empirical_mean`, `empirical_std`, and `backbone_sample_count`.

@@ -175,6 +175,25 @@ def test_run_track_config_reads_project_reports_only() -> None:
                 "project_specific_metric_value": 1.11,
             },
         )
+        _write_report(
+            report_root / "GP3_R" / "run_g" / "benchmark_report.json",
+            project="GP3_R",
+            run_name="run_g",
+            metric_value=12.1,
+            metric_name="empirical_mean_std_objective",
+            task_family="Mean-Std",
+            extra_row_fields={
+                "empirical_mean": 11.0,
+                "empirical_std": 1.1,
+                "zeta": 1.0,
+                "mean_std_objective_source": "empirical_path_rollout_mean_plus_zeta_std",
+                "project_specific_metric_name": "max_relative_gap",
+                "project_specific_metric_value": 0.02,
+                "output_type": "a_priori_path",
+                "supports_dynamic_policy": False,
+                "prior_knowledge": "covariance",
+            },
+        )
 
         track_config_path = tmp_path / "track.yaml"
         track_config_path.write_text(
@@ -201,6 +220,8 @@ def test_run_track_config_reads_project_reports_only() -> None:
                     f"    report_glob: {report_root.as_posix()}/GE_DDRL_R/*/benchmark_report.json",
                     f"  - project: DDP_R",
                     f"    report_glob: {report_root.as_posix()}/DDP_R/*/benchmark_report.json",
+                    f"  - project: GP3_R",
+                    f"    report_glob: {report_root.as_posix()}/GP3_R/*/benchmark_report.json",
                     "output:",
                     f"  output_root: {tmp_path.as_posix()}/outputs",
                     "  json_name: track.json",
@@ -215,8 +236,8 @@ def test_run_track_config_reads_project_reports_only() -> None:
 
         payload = run_track_config(track_config_path)
         assert payload["track"] == "siouxfalls_shared_v1"
-        assert len(payload["rows"]) == 6
-        assert {row["project"] for row in payload["rows"]} == {"CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R", "DDP_R"}
+        assert len(payload["rows"]) == 7
+        assert {row["project"] for row in payload["rows"]} == {"CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R", "DDP_R", "GP3_R"}
         assert {row["task_family"] for row in payload["rows"]} == {"Mean-Std", "SOTA", "Bound/Approximation", "Universal", "CTP"}
         assert {row["comparison_metric_name"] for row in payload["rows"]} == {"project_primary_metric"}
         ctd_row = next(row for row in payload["rows"] if row["project"] == "CTD_R")
@@ -231,6 +252,10 @@ def test_run_track_config_reads_project_reports_only() -> None:
             ctd_row["supplementary_success_eval_contract"]
             == "single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha"
         )
+        assert ctd_row["scientific_group_kind"] == "strict_leaderboard"
+        assert ctd_row["scientific_group_name"] == "strict_mean_std_rsp"
+        assert ctd_row["strictly_comparable"] is True
+        assert ctd_row["capability_portrait_group"] == "siouxfalls_shared_v1_all_projects"
         ddp_row = next(row for row in payload["rows"] if row["project"] == "DDP_R")
         assert ddp_row["task_family"] == "CTP"
         assert ddp_row["native_metric_name"] == "empirical_mean_std_objective"
@@ -238,6 +263,16 @@ def test_run_track_config_reads_project_reports_only() -> None:
         assert ddp_row["project_specific_metric_value"] == 1.11
         assert ddp_row["mean_std_objective_source"] == "empirical_policy_rollout_mean_plus_zeta_std"
         assert ddp_row["uncertainty_contract"] == "edge_traversability_plus_gaussian_travel_time"
+        assert ddp_row["scientific_group_kind"] == "observation_group"
+        assert ddp_row["scientific_group_name"] == "observation_only"
+        assert ddp_row["strictly_comparable"] is False
+        gp3_row = next(row for row in payload["rows"] if row["project"] == "GP3_R")
+        assert gp3_row["task_family"] == "Mean-Std"
+        assert gp3_row["native_metric_name"] == "empirical_mean_std_objective"
+        assert gp3_row["mean_std_objective_source"] == "empirical_path_rollout_mean_plus_zeta_std"
+        assert gp3_row["project_specific_metric_name"] == "max_relative_gap"
+        assert gp3_row["scientific_group_name"] == "strict_mean_std_rsp"
+        assert gp3_row["output_type"] == "a_priori_path"
         assert all("report_path" in row for row in payload["rows"])
         assert Path(payload["json_path"]).is_file()
         assert Path(payload["csv_path"]).is_file()
@@ -529,5 +564,8 @@ def test_write_index_and_review_collects_total_table() -> None:
         assert total_payload["rows"][0]["comparison_metric_name"] == "project_primary_metric"
         assert total_payload["rows"][0]["native_metric_name"] == "on_time_rate"
         assert total_payload["rows"][0]["task_family"] == "SOTA"
+        assert total_payload["rows"][0]["scientific_group_name"] == "strict_mean_std_rsp"
+        assert total_payload["summary"]["scientific_layers"]["strict_leaderboards"][0]["scientific_group_name"] == "strict_mean_std_rsp"
+        assert total_payload["summary"]["scientific_layers"]["capability_portrait_rows"][0]["project"] == "CTD_R"
     finally:
         shutil.rmtree(tmp_path, ignore_errors=True)

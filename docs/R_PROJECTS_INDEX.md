@@ -8,15 +8,15 @@ Read first:
 
 ## Project Matrix
 
-| Project | Positioning | Current Rating | Formal Entry | Config Format | Legacy Boundary |
-| --- | --- | --- | --- | --- | --- |
-| `DDP_R` | Main Python replication directory for DDP | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | maintained `chengdu` public paths now read root canonical scenario tables while shared `SiouxFalls` follows the maintained CTP benchmark-report path |
-| `CTD_R` | Lightweight shared-dataset CTD sample project | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered JSON | Project-local legacy/demo paths have been removed from the maintained surface |
-| `FMA_R` | Shared-dataset FMA/RFMA comparison workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | Project-local simple/legacy paths have been removed from the maintained surface |
-| `GP3_R` | Main GP3 Python replication and dual-source audit directory | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | Shared `SiouxFalls` now follows the maintained benchmark-report path while `chengdu` remains an approximate public path over root canonical scenario tables |
-| `SEGAC_R` | Templated replication directory for SE-GAC | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | Root `algo/` and `utils/` still support the migrated code path; flat root entrypoints and flat root configs have been removed |
-| `GP4_R` | Gaussian GP4 shared-benchmark sample workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `GP4/` is a read-only upstream audit asset |
-| `GE_DDRL_R` | Shared-benchmark GE-DDRL training-core sample workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `GE_DDRL/` is a read-only upstream audit asset |
+| Project | Positioning | Current Rating | Formal Entry | Config Format | Scientific Placement | Legacy Boundary |
+| --- | --- | --- | --- | --- | --- | --- |
+| `DDP_R` | Main Python replication directory for DDP | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `observation_only`; Mean-Std CTP row, not strict Mean-Std RSP | maintained `chengdu` public paths now read root canonical scenario tables while shared `SiouxFalls` follows the maintained CTP benchmark-report path |
+| `CTD_R` | Lightweight shared-dataset CTD sample project | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered JSON | `strict_mean_std_rsp` | Project-local legacy/demo paths have been removed from the maintained surface |
+| `FMA_R` | Shared-dataset FMA/RFMA comparison workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `observation_only`; lower-bound row, not strict SOTA | Project-local simple/legacy paths have been removed from the maintained surface |
+| `GP3_R` | Main GP3 Python replication and dual-source audit directory | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `strict_mean_std_rsp`; planning-style `a_priori_path` row | Shared `SiouxFalls` now follows the maintained benchmark-report path while `chengdu` remains an approximate public path over root canonical scenario tables |
+| `SEGAC_R` | Templated replication directory for SE-GAC | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `strict_sota` | Root `algo/` and `utils/` still support the migrated code path; flat root entrypoints and flat root configs have been removed |
+| `GP4_R` | Gaussian GP4 shared-benchmark sample workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `strict_sota` | `GP4/` is a read-only upstream audit asset |
+| `GE_DDRL_R` | Shared-benchmark GE-DDRL training-core sample workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `strict_sota` with explicit universal-capability emphasis in the portrait layer | `GE_DDRL/` is a read-only upstream audit asset |
 
 ## Current Progress Snapshot
 
@@ -27,8 +27,9 @@ Read first:
 - `FMA_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths, shares the same public comparison metric, and preserves its own fourth-moment / budgeted probability evaluation semantics in native fields.
 - `GP4_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths and keeps `canonical_edge_var` as the only maintained formal variance path.
 - `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now expose one shared batch benchmark report each over the same `shared_eval` OD set, which defines the current repository-level default comparison surface.
+- The maintained shared comparison surface is now explicitly layered rather than read as one mixed total ranking: `strict_mean_std_rsp`, `strict_sota`, `observation_only`, and one all-project capability portrait.
 - `DDP_R` now uses that batch surface as the admitted `CTP` sample row: public primary metric `empirical_mean_std_objective`, single public project-specific metric `competitive_ratio`, and `ddp_mean_policy_iterations` retained only inside `native_metrics`.
-- `GP3_R` now uses that batch surface as the admitted planning-style `Mean-Std` row: public primary metric `empirical_mean_std_objective`, visible `mean_std_objective_source`, and one public planning-gap companion metric.
+- `GP3_R` now uses that batch surface as the admitted planning-style `Mean-Std` row: public primary metric `empirical_mean_std_objective`, visible `mean_std_objective_source`, and one public `max_relative_gap` companion metric.
 - `CTD_R` uses that batch surface as a shared-eval aggregate over repeated single-OD runs, `SEGAC_R` uses it as true multi-OD train/eval, and `FMA_R` uses it as non-learning multi-OD batch summarization.
 - `GP4_R` uses that batch surface as a shared-eval aggregate over repeated single-OD Gaussian GP4 rollouts.
 - `GE_DDRL_R` uses that batch surface as a shared-eval aggregate over repeated single-OD `training_core` runs.
@@ -38,6 +39,16 @@ Read first:
 - `SEGAC_R` matrix support is implemented rather than left as a placeholder path.
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now consume the repository-root shared dataset in their maintained runtime paths.
 - The latest generated shared batch snapshot reports one row per main sample project in `comparison/outputs/comparison_total_table.json`.
+
+## Current Audit Snapshot
+
+- `CTD_R`: paper / original repo / reproduction all support keeping it on the strict Mean-Std RSP leaderboard.
+- `GP3_R`: paper and original code use a relative gap from upper/lower bounds; the public reproduction row now exposes `relative_gap / max_relative_gap` instead of the previous ambiguous `final_gap / max_final_gap`.
+- `SEGAC_R`: paper and upstream code remain aligned as a SOTA actor-critic style policy-learning row.
+- `GP4_R`: paper and upstream code remain aligned as a Gaussian-process SOTA dynamic-policy row.
+- `GE_DDRL_R`: paper and upstream code remain aligned as a universal distribution-model row; strict comparison stays on SOTA while capability portrait separately marks unseen-destination support.
+- `FMA_R`: paper and upstream code stay aligned on lower-bound semantics; keep it visible only in the observation group.
+- `DDP_R`: paper and upstream code stay aligned on Mean-Std CTP plus decision-list dynamic policy; keep it visible only in the observation group.
 
 ## Current Working Goal
 

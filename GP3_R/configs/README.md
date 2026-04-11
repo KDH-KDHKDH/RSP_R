@@ -38,7 +38,7 @@ Shared formal `SiouxFalls` contract:
 - shared benchmark outputs now write to `artifacts/official/benchmarks/siouxfalls_shared_v1/<run_name>/`
 - shared benchmark reports keep `metric_name = empirical_mean_std_objective`
 - shared benchmark reports keep `mean_std_objective_source` visible on the public row
-- shared benchmark reports keep one planning-gap companion metric on the public row and retain pooled diagnostics only in `native_metrics`
+- shared benchmark reports keep `max_relative_gap` on the public row and retain pooled diagnostics only in `native_metrics`
 
 ## Comparison Runs
 

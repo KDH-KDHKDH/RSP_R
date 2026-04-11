@@ -9,6 +9,7 @@ Use this directory only for the small set of repository-level comparison rules t
 ## Shared Benchmark Surface
 
 - [`track_layering_plan.md`](/F:/project/RSPPaperReplication/comparison/docs/track_layering_plan.md): how the current default shared benchmark surface is interpreted after cleanup
+- [`siouxfalls_shared_scientific_audit.md`](/F:/project/RSPPaperReplication/comparison/docs/siouxfalls_shared_scientific_audit.md): compact paper/original/reproduction evidence matrix and the maintained strict-vs-observation grouping for the seven-project shared SiouxFalls surface
 
 ## Boundary
 

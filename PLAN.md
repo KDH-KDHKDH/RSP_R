@@ -75,6 +75,12 @@
 - Phase C: canonicalize `chengdu` data at the repository root and migrate every project to that family through explicit thin adapters.
 - Phase D: run the seven-project Chengdu benchmark only after Phase C is complete; until then, treat Chengdu results as transitional or project-local, not as the final paper table.
 
+## Near-Term Next Step
+
+1. Re-run the remaining six maintained `SiouxFalls` shared batch paths (`CTD_R`, `DDP_R`, `FMA_R`, `SEGAC_R`, `GP4_R`, `GE_DDRL_R`) under the current scientific-layering contract so the checked-in comparison baseline is regenerated from one same-round evidence set rather than from mixed rerun dates.
+2. Extend the compact audit note from the current shared `SiouxFalls` surface into one repository-level seven-project paper/original/reproduction audit package that records any repo-paper mismatch and any approximation boundary explicitly before Chengdu admission work continues.
+3. Start the next paper-facing implementation step by generating per-family total tables from the existing layered comparison output so `strict_mean_std_rsp`, `strict_sota`, `observation_only`, and the capability portrait can each be consumed directly without manual regrouping.
+
 ## Paper Metric Implementation Plan
 
 - Keep the paper-facing schema intentionally small and comparison-oriented; never turn project-side benchmark reports into a large diagnostic dump.

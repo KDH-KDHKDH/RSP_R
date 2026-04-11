@@ -114,7 +114,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `data/datasets/chengdu/`
 - Shared benchmark adaptation:
   - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`
-  - maintained shared public rows keep `task_family = Mean-Std`, `empirical_mean_std_objective` as the primary metric, and one planning-gap companion field
+  - maintained shared public rows keep `task_family = Mean-Std`, `empirical_mean_std_objective` as the primary metric, and `max_relative_gap` as the planning-gap companion field
   - maintained public Chengdu scenarios now read `data/datasets/chengdu/edges_<scenario>.csv` directly and use `GP3/chengdu_mapA.mat` only for structure-alignment validation on the approximate public path
 
 ## SEGAC_R
