@@ -179,10 +179,17 @@ def write_index_and_review(
     total_review_path = resolved_output_root / "comparison_total_review.md"
     total_rows = _build_total_table_rows(track_payloads)
     total_summary = _build_total_table_summary(total_rows)
+    scientific_layer_artifacts = _write_scientific_layer_artifacts(
+        output_root=resolved_output_root,
+        generated_at=str(index_payload_generated_at := datetime.now().isoformat(timespec="seconds")),
+        environment=track_payloads[0].get("environment"),
+        total_rows=total_rows,
+        total_summary=total_summary,
+    )
 
     index_payload = {
         "schema_version": SCHEMA_VERSION,
-        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "generated_at": index_payload_generated_at,
         "environment": track_payloads[0].get("environment"),
         "tracks": [
             {
@@ -207,6 +214,7 @@ def write_index_and_review(
             "csv_path": str(total_table_csv_path),
             "review_path": str(total_review_path),
             "row_count": len(total_rows),
+            "scientific_layer_artifacts": scientific_layer_artifacts,
         },
     }
     _write_json(index_path, index_payload)
@@ -216,7 +224,7 @@ def write_index_and_review(
         total_table_json_path,
         {
             "schema_version": SCHEMA_VERSION,
-            "generated_at": index_payload["generated_at"],
+            "generated_at": index_payload_generated_at,
             "environment": index_payload["environment"],
             "rows": total_rows,
             "summary": total_summary,
@@ -478,7 +486,16 @@ def _annotate_metric_metadata(row: dict[str, object]) -> None:
     row.setdefault("native_metric_name", metric_name)
     row.setdefault("metric_direction", _metric_direction(metric_name))
     row.setdefault("metric_semantics", _metric_semantics(metric_name))
+    _annotate_capability_metadata(row)
     _annotate_scientific_comparison_fields(row)
+
+
+def _annotate_capability_metadata(row: dict[str, object]) -> None:
+    supports_unseen_destination = row.get("supports_unseen_destination")
+    if row.get("paper_supports_unseen_destination") is None:
+        row["paper_supports_unseen_destination"] = supports_unseen_destination
+    if row.get("reproduction_supports_unseen_destination") is None:
+        row["reproduction_supports_unseen_destination"] = supports_unseen_destination
 
 
 def _annotate_scientific_comparison_fields(row: dict[str, object]) -> None:
@@ -487,21 +504,64 @@ def _annotate_scientific_comparison_fields(row: dict[str, object]) -> None:
     if benchmark_name != "siouxfalls_shared_v1":
         return
     scientific_mapping = {
-        "CTD_R": ("strict_leaderboard", "strict_mean_std_rsp"),
-        "GP3_R": ("strict_leaderboard", "strict_mean_std_rsp"),
-        "SEGAC_R": ("strict_leaderboard", "strict_sota"),
-        "GP4_R": ("strict_leaderboard", "strict_sota"),
-        "GE_DDRL_R": ("strict_leaderboard", "strict_sota"),
-        "FMA_R": ("observation_group", "observation_only"),
-        "DDP_R": ("observation_group", "observation_only"),
+        "CTD_R": {
+            "group_kind": "strict_leaderboard",
+            "group_name": "strict_mean_std_rsp",
+            "comparison_view_role": "strict_core",
+            "strictly_comparable": True,
+            "shared_metric_comparable": False,
+        },
+        "GP3_R": {
+            "group_kind": "strict_leaderboard",
+            "group_name": "strict_mean_std_rsp",
+            "comparison_view_role": "strict_core",
+            "strictly_comparable": True,
+            "shared_metric_comparable": False,
+        },
+        "SEGAC_R": {
+            "group_kind": "shared_metric_view",
+            "group_name": "shared_on_time_view",
+            "comparison_view_role": "shared_on_time_core",
+            "strictly_comparable": False,
+            "shared_metric_comparable": True,
+        },
+        "GP4_R": {
+            "group_kind": "shared_metric_view",
+            "group_name": "shared_on_time_view",
+            "comparison_view_role": "shared_on_time_core",
+            "strictly_comparable": False,
+            "shared_metric_comparable": True,
+        },
+        "GE_DDRL_R": {
+            "group_kind": "shared_metric_view",
+            "group_name": "shared_on_time_view",
+            "comparison_view_role": "universal_context_row",
+            "strictly_comparable": False,
+            "shared_metric_comparable": True,
+        },
+        "FMA_R": {
+            "group_kind": "observation_group",
+            "group_name": "observation_only",
+            "comparison_view_role": "observation_only",
+            "strictly_comparable": False,
+            "shared_metric_comparable": False,
+        },
+        "DDP_R": {
+            "group_kind": "observation_group",
+            "group_name": "observation_only",
+            "comparison_view_role": "observation_only",
+            "strictly_comparable": False,
+            "shared_metric_comparable": False,
+        },
     }
     group_info = scientific_mapping.get(project)
     if group_info is None:
         return
-    group_kind, group_name = group_info
-    row.setdefault("scientific_group_kind", group_kind)
-    row.setdefault("scientific_group_name", group_name)
-    row.setdefault("strictly_comparable", group_kind == "strict_leaderboard")
+    row.setdefault("scientific_group_kind", group_info["group_kind"])
+    row.setdefault("scientific_group_name", group_info["group_name"])
+    row.setdefault("comparison_view_role", group_info["comparison_view_role"])
+    row.setdefault("strictly_comparable", group_info["strictly_comparable"])
+    row.setdefault("shared_metric_comparable", group_info["shared_metric_comparable"])
     row.setdefault("capability_portrait_group", "siouxfalls_shared_v1_all_projects")
 
 
@@ -686,78 +746,74 @@ def _build_total_review_markdown(
             )
     scientific_layers = total_summary.get("scientific_layers")
     if isinstance(scientific_layers, Mapping):
-        strict_rows = scientific_layers.get("strict_leaderboards")
-        if isinstance(strict_rows, list) and strict_rows:
+        layer_rows = [
+            scientific_layers.get("strict_mean_std_rsp"),
+            scientific_layers.get("shared_on_time_view"),
+            scientific_layers.get("observation_only"),
+        ]
+        if any(isinstance(row, Mapping) for row in layer_rows):
             lines.extend(
                 [
                     "",
-                    "## Strict Leaderboards",
+                    "## Layered Views",
                     "",
-                    "| leaderboard | projects | primary_metrics | task_families | evaluation_contracts | time_contracts |",
+                    "| view | projects | primary_metrics | task_families | comparison_roles | reason |",
                     "| --- | --- | --- | --- | --- | --- |",
                 ]
             )
-            for row in strict_rows:
+            for row in layer_rows:
                 if not isinstance(row, Mapping):
-                    raise TypeError("strict leaderboard summary row must be a mapping")
+                    continue
+                if not row.get("row_count"):
+                    continue
                 lines.append(
-                    "| {group_name} | {projects} | {primary_metrics} | {task_families} | {evaluation_contracts} | {time_contracts} |".format(
+                    "| {group_name} | {projects} | {primary_metrics} | {task_families} | {comparison_roles} | {reason} |".format(
                         group_name=row.get("scientific_group_name"),
                         projects=row.get("projects") or "-",
                         primary_metrics=row.get("primary_metric_names") or "-",
                         task_families=row.get("task_families") or "-",
-                        evaluation_contracts=row.get("evaluation_contracts") or "-",
-                        time_contracts=row.get("time_contracts") or "-",
-                    )
-                )
-        observation_rows = scientific_layers.get("observation_groups")
-        if isinstance(observation_rows, list) and observation_rows:
-            lines.extend(
-                [
-                    "",
-                    "## Observation Group",
-                    "",
-                    "| group | projects | primary_metrics | task_families | reason |",
-                    "| --- | --- | --- | --- | --- |",
-                ]
-            )
-            for row in observation_rows:
-                if not isinstance(row, Mapping):
-                    raise TypeError("observation summary row must be a mapping")
-                lines.append(
-                    "| {group_name} | {projects} | {primary_metrics} | {task_families} | {reason} |".format(
-                        group_name=row.get("scientific_group_name"),
-                        projects=row.get("projects") or "-",
-                        primary_metrics=row.get("primary_metric_names") or "-",
-                        task_families=row.get("task_families") or "-",
+                        comparison_roles=row.get("comparison_view_roles") or "-",
                         reason=row.get("reason") or "-",
                     )
                 )
-        capability_rows = scientific_layers.get("capability_portrait_rows")
+        capability_rows = scientific_layers.get("capability_portrait")
         if isinstance(capability_rows, list) and capability_rows:
             lines.extend(
                 [
                     "",
                     "## Capability Portrait",
                     "",
-                    "| project | task_family | prior_knowledge | output_type | dynamic_policy | unseen_destination | primary_metric | evaluation_contract | time_contract |",
-                    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+                    "| project | task_family | view_role | prior_knowledge | output_type | dynamic_policy | public_unseen_destination | paper_unseen_destination | reproduction_unseen_destination | primary_metric | evaluation_contract | time_contract | mismatch_note |",
+                    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
                 ]
             )
             for row in capability_rows:
                 if not isinstance(row, Mapping):
                     raise TypeError("capability portrait row must be a mapping")
+                paper_unseen = row.get("paper_supports_unseen_destination")
+                if paper_unseen is None:
+                    paper_unseen = "-"
+                reproduction_unseen = row.get("reproduction_supports_unseen_destination")
+                if reproduction_unseen is None:
+                    reproduction_unseen = "-"
+                mismatch_note = row.get("capability_mismatch_note")
+                if mismatch_note is None:
+                    mismatch_note = "-"
                 lines.append(
-                    "| {project} | {task_family} | {prior_knowledge} | {output_type} | {supports_dynamic_policy} | {supports_unseen_destination} | {primary_metric_name} | {evaluation_contract} | {time_contract} |".format(
+                    "| {project} | {task_family} | {comparison_view_role} | {prior_knowledge} | {output_type} | {supports_dynamic_policy} | {supports_unseen_destination} | {paper_supports_unseen_destination} | {reproduction_supports_unseen_destination} | {primary_metric_name} | {evaluation_contract} | {time_contract} | {capability_mismatch_note} |".format(
                         project=row.get("project"),
                         task_family=row.get("task_family") or "-",
+                        comparison_view_role=row.get("comparison_view_role") or "-",
                         prior_knowledge=row.get("prior_knowledge") or "-",
                         output_type=row.get("output_type") or "-",
                         supports_dynamic_policy=row.get("supports_dynamic_policy"),
                         supports_unseen_destination=row.get("supports_unseen_destination"),
+                        paper_supports_unseen_destination=paper_unseen,
+                        reproduction_supports_unseen_destination=reproduction_unseen,
                         primary_metric_name=row.get("primary_metric_name") or "-",
                         evaluation_contract=row.get("evaluation_contract") or "-",
                         time_contract=row.get("time_contract") or "-",
+                        capability_mismatch_note=mismatch_note,
                     )
                 )
     lines.extend(
@@ -768,8 +824,9 @@ def _build_total_review_markdown(
             "- Read `task_family`, `primary_metric_name`, `comparison_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics` together before reading `metric_value`.",
             "- Read `benchmark_name` before comparing rows from different tracks; the total table keeps one shared index across multiple benchmark contracts.",
             "- Read `evaluation_contract` and `time_contract` before comparing time numbers across projects.",
+            "- Read `supports_unseen_destination` as the current public reproduction fact. When paper claims and reproduced capability differ, use `paper_supports_unseen_destination`, `reproduction_supports_unseen_destination`, and `capability_mismatch_note` together.",
             "- `strict_mean_std_rsp` is the only maintained strictly comparable Mean-Std RSP leaderboard on the shared SiouxFalls surface and currently includes `CTD_R` plus `GP3_R`.",
-            "- `strict_sota` is the only maintained strictly comparable SOTA leaderboard on the shared SiouxFalls surface and currently includes `SEGAC_R`, `GP4_R`, and `GE_DDRL_R`.",
+            "- `shared_on_time_view` is the maintained shared on-time comparison view on the shared SiouxFalls surface. `SEGAC_R` and `GP4_R` are its SOTA-style core rows, while `GE_DDRL_R` remains a `Universal` context row instead of being flattened into a pure SOTA method.",
             "- `observation_only` keeps heterogeneous rows such as `FMA_R` and `DDP_R` visible without misrepresenting them as a unified leaderboard.",
             "- `capability_portrait_group = siouxfalls_shared_v1_all_projects` is the maintained cross-project horizontal view over task family, prior knowledge, output type, and evaluation or time contracts.",
         ]
@@ -784,6 +841,16 @@ def _build_total_review_markdown(
     if gp3_rows and ctd_rows:
         lines.append(
             "- `GP3_R` and `CTD_R` both appear under `Mean-Std`, but `GP3_R` is a planning-style `a_priori_path` method while `CTD_R` is sample-based policy learning. Do not treat them as the same implementation family."
+        )
+    segac_rows = [row for row in total_rows if isinstance(row, Mapping) and row.get("project") == "SEGAC_R"]
+    if segac_rows:
+        lines.append(
+            "- `SEGAC_R` keeps `supports_unseen_destination = false` on the current public row because the maintained shared reproduction does not validate unseen-destination evaluation, even though the paper claims destination generalization."
+        )
+    ge_rows = [row for row in total_rows if isinstance(row, Mapping) and row.get("project") == "GE_DDRL_R"]
+    if ge_rows:
+        lines.append(
+            "- `GE_DDRL_R` participates in the shared on-time view through `empirical_sota_at_T`, but its primary task family remains `Universal` and should stay visible in both machine-readable output and review text."
         )
     lines.extend(["", ""])
     return "\n".join(lines) + "\n"
@@ -1423,9 +1490,10 @@ def _build_track_aggregates(*, track_name: str, rows: list[dict[str, object]]) -
     }
     if track_name == "siouxfalls_shared_v1":
         scientific_layers = _build_scientific_layer_summary(rows)
-        aggregates["strict_leaderboard_summaries"] = scientific_layers["strict_leaderboards"]
-        aggregates["observation_group_summaries"] = scientific_layers["observation_groups"]
-        aggregates["capability_portrait_rows"] = scientific_layers["capability_portrait_rows"]
+        aggregates["strict_mean_std_rsp_summary"] = scientific_layers["strict_mean_std_rsp"]
+        aggregates["shared_on_time_view_summary"] = scientific_layers["shared_on_time_view"]
+        aggregates["observation_only_summary"] = scientific_layers["observation_only"]
+        aggregates["capability_portrait_rows"] = scientific_layers["capability_portrait"]
     return aggregates
 
 
@@ -1532,11 +1600,14 @@ def _flatten_aggregate_rows(aggregates: Mapping[str, object]) -> list[dict[str, 
         "project_summaries",
         "project_zeta_summaries",
         "project_metric_summaries",
-        "strict_leaderboard_summaries",
-        "observation_group_summaries",
+        "strict_mean_std_rsp_summary",
+        "shared_on_time_view_summary",
+        "observation_only_summary",
         "capability_portrait_rows",
     ):
         section_rows = aggregates.get(section_name)
+        if isinstance(section_rows, Mapping):
+            section_rows = [section_rows]
         if not isinstance(section_rows, list):
             continue
         for row in section_rows:
@@ -1673,6 +1744,72 @@ def _build_total_table_summary(total_rows: list[dict[str, object]]) -> dict[str,
     }
 
 
+def _write_scientific_layer_artifacts(
+    *,
+    output_root: Path,
+    generated_at: str,
+    environment: object,
+    total_rows: list[dict[str, object]],
+    total_summary: Mapping[str, object],
+) -> dict[str, dict[str, str]]:
+    scientific_layers = total_summary.get("scientific_layers")
+    if not isinstance(scientific_layers, Mapping):
+        return {}
+    artifacts: dict[str, dict[str, str]] = {}
+    layer_names = ("strict_mean_std_rsp", "shared_on_time_view", "observation_only")
+    for layer_name in layer_names:
+        layer_rows = [row for row in total_rows if str(row.get("scientific_group_name")) == layer_name]
+        layer_summary = scientific_layers.get(layer_name)
+        artifacts[layer_name] = _write_scientific_layer_payload(
+            output_root=output_root,
+            layer_name=layer_name,
+            generated_at=generated_at,
+            environment=environment,
+            rows=layer_rows,
+            summary=layer_summary,
+        )
+    capability_rows = scientific_layers.get("capability_portrait")
+    if isinstance(capability_rows, list):
+        artifacts["capability_portrait"] = _write_scientific_layer_payload(
+            output_root=output_root,
+            layer_name="capability_portrait",
+            generated_at=generated_at,
+            environment=environment,
+            rows=[dict(row) for row in capability_rows if isinstance(row, Mapping)],
+            summary={"row_count": len(capability_rows), "group_name": "capability_portrait"},
+        )
+    return artifacts
+
+
+def _write_scientific_layer_payload(
+    *,
+    output_root: Path,
+    layer_name: str,
+    generated_at: str,
+    environment: object,
+    rows: list[dict[str, object]],
+    summary: object,
+) -> dict[str, str]:
+    json_path = output_root / f"comparison_total_table_{layer_name}.json"
+    csv_path = output_root / f"comparison_total_table_{layer_name}.csv"
+    _write_json(
+        json_path,
+        {
+            "schema_version": SCHEMA_VERSION,
+            "generated_at": generated_at,
+            "environment": environment,
+            "layer_name": layer_name,
+            "rows": rows,
+            "summary": summary,
+        },
+    )
+    _write_csv(csv_path, rows)
+    return {
+        "json_path": str(json_path),
+        "csv_path": str(csv_path),
+    }
+
+
 def _write_json(output_path: Path, payload: Mapping[str, object]) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -1716,7 +1853,9 @@ def _write_csv(output_path: Path, rows: list[dict[str, object]]) -> None:
         "metric_semantics",
         "scientific_group_kind",
         "scientific_group_name",
+        "comparison_view_role",
         "strictly_comparable",
+        "shared_metric_comparable",
         "capability_portrait_group",
         "metric_value",
         "primary_metric_name",
@@ -1729,6 +1868,9 @@ def _write_csv(output_path: Path, rows: list[dict[str, object]]) -> None:
         "prior_knowledge",
         "output_type",
         "supports_unseen_destination",
+        "paper_supports_unseen_destination",
+        "reproduction_supports_unseen_destination",
+        "capability_mismatch_note",
         "supports_dynamic_policy",
         "project_specific_metric_name",
         "project_specific_metric_value",
@@ -1827,25 +1969,21 @@ def _build_scientific_layer_summary(rows: list[dict[str, object]]) -> dict[str, 
         for row in rows
         if str(row.get("capability_portrait_group") or "") == "siouxfalls_shared_v1_all_projects"
     ]
-    strict_groups = _group_rows(
-        rows=[row for row in scientific_rows if str(row.get("scientific_group_kind")) == "strict_leaderboard"],
-        key_fn=lambda row: (str(row.get("scientific_group_name")),),
-    )
-    observation_groups = _group_rows(
-        rows=[row for row in scientific_rows if str(row.get("scientific_group_kind")) == "observation_group"],
-        key_fn=lambda row: (str(row.get("scientific_group_name")),),
-    )
     capability_groups = _group_rows(rows=scientific_rows, key_fn=lambda row: (str(row.get("project")),))
     return {
-        "strict_leaderboards": [
-            _summarize_scientific_group_rows(group_rows, scientific_group_name=group_key[0])
-            for group_key, group_rows in sorted(strict_groups.items())
-        ],
-        "observation_groups": [
-            _summarize_scientific_group_rows(group_rows, scientific_group_name=group_key[0])
-            for group_key, group_rows in sorted(observation_groups.items())
-        ],
-        "capability_portrait_rows": [
+        "strict_mean_std_rsp": _summarize_scientific_group_rows(
+            [row for row in scientific_rows if str(row.get("scientific_group_name")) == "strict_mean_std_rsp"],
+            scientific_group_name="strict_mean_std_rsp",
+        ),
+        "shared_on_time_view": _summarize_scientific_group_rows(
+            [row for row in scientific_rows if str(row.get("scientific_group_name")) == "shared_on_time_view"],
+            scientific_group_name="shared_on_time_view",
+        ),
+        "observation_only": _summarize_scientific_group_rows(
+            [row for row in scientific_rows if str(row.get("scientific_group_name")) == "observation_only"],
+            scientific_group_name="observation_only",
+        ),
+        "capability_portrait": [
             _summarize_capability_portrait_rows(group_rows, project=group_key[0])
             for group_key, group_rows in sorted(capability_groups.items())
         ],
@@ -1858,10 +1996,23 @@ def _summarize_scientific_group_rows(
     scientific_group_name: str,
 ) -> dict[str, object]:
     if not rows:
-        raise ValueError("cannot summarize empty scientific comparison group")
+        return {
+            "scientific_group_name": scientific_group_name,
+            "scientific_group_kind": None,
+            "row_count": 0,
+            "projects": "",
+            "task_families": "",
+            "primary_metric_names": "",
+            "evaluation_contracts": "",
+            "time_contracts": "",
+            "comparison_view_roles": "",
+            "strictly_comparable_projects": "",
+            "shared_metric_comparable_projects": "",
+            "reason": None,
+        }
     reason_by_group = {
         "strict_mean_std_rsp": "Strict Mean-Std RSP leaderboard; compare only the shared empirical mean-plus-zeta-std objective rows.",
-        "strict_sota": "Strict SOTA leaderboard; compare only shared on-time-arrival probability rows.",
+        "shared_on_time_view": "Shared on-time view over `empirical_sota_at_T`; `SEGAC_R` and `GP4_R` are the SOTA-style core rows, while `GE_DDRL_R` remains a Universal context row.",
         "observation_only": "Observation-only bucket for heterogeneous objective or task-contract rows that should remain visible without being ranked together.",
     }
     return {
@@ -1879,6 +2030,15 @@ def _summarize_scientific_group_rows(
         "time_contracts": ", ".join(
             sorted({str(row.get("time_contract")) for row in rows if row.get("time_contract")})
         ),
+        "comparison_view_roles": ", ".join(
+            sorted({str(row.get("comparison_view_role")) for row in rows if row.get("comparison_view_role")})
+        ),
+        "strictly_comparable_projects": ", ".join(
+            sorted({str(row.get("project")) for row in rows if row.get("strictly_comparable")})
+        ),
+        "shared_metric_comparable_projects": ", ".join(
+            sorted({str(row.get("project")) for row in rows if row.get("shared_metric_comparable")})
+        ),
         "reason": reason_by_group.get(scientific_group_name),
     }
 
@@ -1890,10 +2050,14 @@ def _summarize_capability_portrait_rows(rows: list[dict[str, object]], *, projec
     return {
         "project": project,
         "task_family": row.get("task_family"),
+        "comparison_view_role": row.get("comparison_view_role"),
         "prior_knowledge": row.get("prior_knowledge"),
         "output_type": row.get("output_type"),
         "supports_dynamic_policy": row.get("supports_dynamic_policy"),
         "supports_unseen_destination": row.get("supports_unseen_destination"),
+        "paper_supports_unseen_destination": row.get("paper_supports_unseen_destination"),
+        "reproduction_supports_unseen_destination": row.get("reproduction_supports_unseen_destination"),
+        "capability_mismatch_note": row.get("capability_mismatch_note"),
         "primary_metric_name": row.get("primary_metric_name"),
         "evaluation_contract": row.get("evaluation_contract"),
         "time_contract": row.get("time_contract"),

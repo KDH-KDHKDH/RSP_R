@@ -1,7 +1,12 @@
 mode: single
-run_name: siouxfalls_shared_smoke
+run_name: sioux_shared_smoke
 scenario: ../scenarios/siouxfalls_shared_v1.yaml
 preset: ../presets/gp3_default.yaml
-output_path: ../../artifacts/official/siouxfalls_shared_smoke.json
+od_mode: single
+output_path: ../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_smoke/result.json
+benchmark:
+  name: siouxfalls_shared_v1
+  family: siouxfalls_shared
+  metric_name: empirical_mean_std_objective
 output:
-  log_dir: ../../artifacts/logs
+  log_dir: ../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_smoke/logs

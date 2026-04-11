@@ -20,7 +20,8 @@ Current canonical summary:
 Current teaching-default sample:
 
 - `shared_smoke` is retained for smoke validation only.
-- `shared_eval` is the current shared-default train/eval list for the four maintained main sample projects on the default repository comparison surface.
+- `shared_eval` is the current tuned shared-default train/eval list for the maintained seven-project comparison surface and now keeps five ODs: `1->24`, `2->13`, `6->20`, `8->16`, and `10->22`.
+- `siouxfalls_shared_v1` now uses this tuned five-OD surface as the maintained comparison baseline.
 - `CTD_R` now reads the first OD in `single` mode and aggregates the full shared-eval list in its maintained batch benchmark path.
 - `SEGAC_R` reads the first OD in `single` mode and the full list in `multi` mode.
 - `FMA_R` reads the first OD in `single` mode and summarizes the full shared-eval list in its maintained batch benchmark path.

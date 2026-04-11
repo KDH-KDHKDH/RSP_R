@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from pathlib import Path
 import sys
@@ -52,6 +53,17 @@ def test_run_matrix_smoke_writes_summary_and_batch_outputs() -> None:
     assert sioux_row["source_dataset_name"] == "SiouxFalls"
     assert result["runtime"]["event_log_path"].endswith(".jsonl")
     assert all(Path(row["batch_json"]).is_file() for row in result["rows"])
+    shared_summary = load_matrix_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_matrix.yaml")
+    shared_run_config = replace(
+        shared_summary,
+        output_root=_prepare_output_root("test_shared_matrix"),
+        output=_test_output_config("shared_matrix"),
+    )
+    shared_result = run_matrix(shared_run_config)
+    assert Path(shared_result["benchmark_report_path"]).is_file()
+    benchmark_report = json.loads(Path(shared_result["benchmark_report_path"]).read_text(encoding="utf-8"))
+    assert benchmark_report["report_kind"] == "matrix"
+    assert benchmark_report["benchmark_rows"]
 
 
 def test_run_matrix_rejects_resume_runtime() -> None:

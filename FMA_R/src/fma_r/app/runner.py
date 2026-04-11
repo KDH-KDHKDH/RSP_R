@@ -104,7 +104,10 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[st
             "prior_knowledge": "moments",
             "output_type": "a_priori_path",
             "supports_unseen_destination": False,
+            "paper_supports_unseen_destination": False,
+            "reproduction_supports_unseen_destination": False,
             "supports_dynamic_policy": False,
+            "public_surface_note": result.get("public_surface_note"),
             "project_specific_metric_name": "sota_bound_gap",
             "project_specific_metric_value": _optional_float(bound_gap),
             "metric_std": summary.get("std_metric_value"),
@@ -402,6 +405,7 @@ def run_batch(
             "sota_bound_gap": _mean(
                 [float(record["baseline_metric_value"]) + float(record["prob_true_diff"]) - float(record["metric_value"]) for record in records]
             ),
+            "public_surface_note": "Shared public row is a bound-focused approximation summary over the reproduced final path selected by policy iteration; it is not a dynamic-policy benchmark row.",
             "timing": {
                 "setup_time_s": None,
                 "reference_time_s": summary["total_reference_time_s"],
@@ -414,6 +418,24 @@ def run_batch(
             },
             "summary": summary,
             "records": records,
+            "baseline": {
+                "surface": "upstream_reference_policy_iteration",
+                "mean_prob_true": _mean([float(record["baseline_metric_value"]) for record in records]),
+                "sample_node_paths": [record["baseline_node_path"] for record in records[:2]],
+            },
+            "reproduction": {
+                "surface": "rfma_reproduced_final_path_summary",
+                "mean_prob_true": _mean(
+                    [float(record["baseline_metric_value"]) + float(record["prob_true_diff"]) for record in records]
+                ),
+                "mean_on_time_lower": summary["mean_metric_value"],
+                "sample_node_paths": [record["reproduction_node_path"] for record in records[:2]],
+            },
+            "diff": {
+                "mean_prob_true_diff": summary["mean_prob_true_diff"],
+                "mean_g_delay_bound_diff": summary["mean_g_delay_bound_diff"],
+                "mean_on_time_lower_diff": summary["mean_on_time_lower_diff"],
+            },
             "result_path": result_path.as_posix(),
             "csv_path": csv_path.as_posix(),
             "log_path": logger.log_path.as_posix(),
@@ -805,6 +827,8 @@ def _build_batch_summary(records: list[dict[str, object]]) -> dict[str, object]:
     reproduction_times = [float(record["reproduction_time_s"]) for record in records]
     total_times = [float(record["total_time_s"]) for record in records]
     prob_true_diffs = [float(record["prob_true_diff"]) for record in records]
+    g_delay_bound_diffs = [float(record["g_delay_bound_diff"]) for record in records]
+    on_time_lower_diffs = [float(record["on_time_lower_diff"]) for record in records]
     return {
         "schema_version": "fma_r.v1",
         "metric_name": str(records[0]["metric_name"]),
@@ -814,6 +838,10 @@ def _build_batch_summary(records: list[dict[str, object]]) -> dict[str, object]:
         "std_metric_value": _std(metric_values),
         "mean_prob_true_diff": _mean(prob_true_diffs),
         "std_prob_true_diff": _std(prob_true_diffs),
+        "mean_g_delay_bound_diff": _mean(g_delay_bound_diffs),
+        "std_g_delay_bound_diff": _std(g_delay_bound_diffs),
+        "mean_on_time_lower_diff": _mean(on_time_lower_diffs),
+        "std_on_time_lower_diff": _std(on_time_lower_diffs),
         "total_reference_time_s": sum(reference_times),
         "mean_reference_time_s": _mean(reference_times),
         "total_reproduction_time_s": sum(reproduction_times),

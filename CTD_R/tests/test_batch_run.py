@@ -49,8 +49,8 @@ def test_load_batch_run_config_reads_shared_od_benchmark() -> None:
     assert config.od_mode == "multi"
     assert config.train_ods_ref == "shared_eval"
     assert config.eval_ods_ref == "shared_eval"
-    assert config.train_ods == ((1, 24), (2, 13))
-    assert config.eval_ods == ((1, 24), (2, 13))
+    assert config.train_ods == ((1, 24), (2, 13), (6, 20), (8, 16), (10, 22))
+    assert config.eval_ods == ((1, 24), (2, 13), (6, 20), (8, 16), (10, 22))
     assert config.nu is None
     assert config.comparison_eval.enabled is True
     assert config.benchmark.name == "siouxfalls_shared_v1"
@@ -123,10 +123,10 @@ def test_run_batch_executes_short_shared_od_benchmark() -> None:
     summary = run_batch(config_path)
     assert summary["mode"] == "batch"
     assert summary["batch_kind"] == "shared_od_benchmark"
-    assert summary["od_pair_count"] == 2
+    assert summary["od_pair_count"] == 5
     assert summary["metric_name"] == "empirical_mean_std_objective"
     assert summary["data_audit"]["edge_variance_source"] == "canonical_cost_std"
-    assert len(summary["records"]) == 2
+    assert len(summary["records"]) == 5
     assert len(summary["benchmark_rows"]) == 1
     assert summary["benchmark_rows"][0]["task_family"] == "Mean-Std"
     assert summary["benchmark_rows"][0]["primary_metric_name"] == "empirical_mean_std_objective"
@@ -148,5 +148,7 @@ def test_run_batch_executes_short_shared_od_benchmark() -> None:
     assert benchmark_row["empirical_mean_std_objective"] == benchmark_row["primary_metric_value"]
     assert benchmark_row["primary_evaluation_contract"] == summary["primary_evaluation_contract"]
     assert benchmark_row["supplementary_success_eval_contract"] == summary["supplementary_success_eval_contract"]
+    assert benchmark_row["paper_supports_unseen_destination"] is False
+    assert benchmark_row["reproduction_supports_unseen_destination"] is False
     assert Path(summary["benchmark_report_path"]).is_file()
     shutil.rmtree(tmp_dir)

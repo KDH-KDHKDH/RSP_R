@@ -5,17 +5,18 @@
 - The repository-level doc spine is already reduced to a small formal surface.
 - `comparison/` is now a read-only aggregator over project-side benchmark reports.
 - `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are now the current shared-benchmark sample projects for shared dataset usage and formal result contracts.
-- The default `siouxfalls_shared_v1` comparison surface is now scoped to one explicit shared batch benchmark report per main sample project, aligned to the same `shared_eval` OD set where applicable.
+- The default `siouxfalls_shared_v1` comparison surface is now the tuned five-OD shared surface, scoped to one explicit shared batch benchmark report per main sample project and aligned to the same five-OD `shared_eval` OD set where applicable.
 - Those seven sample projects now also define the repository's current public timing-field contract: fixed keys with `null` for non-applicable phases instead of fake `0.0` placeholders.
 - Those seven sample projects now emit the maintained paper-facing public fields directly from project-side reports: `task_family`, `primary_metric_name`, `primary_metric_value`, shared empirical statistics, unified timing fields, and one public project-specific metric pair.
 - `comparison` now carries `task_family` and `primary_metric_name` directly into JSON, CSV, and review outputs instead of flattening every row into one fake `on_time_rate` surface.
 - `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now define the seven-project maintained shared sample surface on `SiouxFalls`.
 - The checked-in generated comparison snapshot was rebuilt from regenerated project-side reports and is now the maintained audited baseline for the seven-project shared sample surface.
-- The default shared comparison snapshot now also carries an explicit scientific layering contract: `strict_mean_std_rsp`, `strict_sota`, `observation_only`, and one all-project capability portrait group.
+- The default shared comparison snapshot now also carries an explicit scientific layering contract: `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and one all-project capability portrait group.
 - `CTD_R` now keeps its `Mean-Std` shared batch primary metric on the formal `empirical_mean + zeta * empirical_std` surface, exposes `empirical_sota_at_T` only as a supplementary field, and splits primary versus supplementary evaluation contracts in the public row.
 - `CTD_R` and `GP4_R` matrix paths now also write matrix-level `benchmark_report.json`, and `CTD_R` plus `SEGAC_R` now expose maintained shared-benchmark matrix configs instead of only template smoke wrappers.
 - `DDP_R` now keeps `task_family = CTP` on the shared public surface, exposes `empirical_mean_std_objective` as its primary metric, and keeps `competitive_ratio` as its single public project-specific companion metric.
 - `GP3_R` now keeps `task_family = Mean-Std` on the shared public surface, exposes `empirical_mean_std_objective` as its primary metric, and keeps `max_relative_gap` as its single public project-specific companion metric.
+- The current tuned five-OD `siouxfalls_shared_v1` anchor rows are now `CTD_R = 12.49669616129709`, `GP3_R = 12.485936971393865`, `DDP_R = 11.945378855963902`, `SEGAC_R = 0.4333333373069763`, `GP4_R = 0.69375`, `GE_DDRL_R = 0.74375`, and `FMA_R = 0.9633849617157647` on their respective public primary metrics.
 - `GP4_R` is now stable on the shared formal path with `zeta: 1.05` and `backbone_sample_count: 2`, but the latest public result still mainly reflects budget relaxation rather than a visibly different route choice from shortest path.
 - `GE_DDRL_R` is now admitted on the shared formal path through the maintained `training_core` backend, keeps `task_family = Universal`, and exposes `empirical_sota_at_T` plus supplementary distribution and generalization fields on the shared public row.
 - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with one shared topology file plus maintained scenario edge tables; `DDP_R` and `GP3_R` now read that root family directly, `CTD_R` is still blocked by the missing full-demand contract, and the remaining projects are still planned-only on `chengdu`.
@@ -34,7 +35,7 @@
 
 ## Current Plan
 
-1. Keep `SiouxFalls` as the repository default benchmark and treat the current seven-project shared sample surface as the stable audited style reference while the paper-facing expansion work is prepared.
+1. Keep `SiouxFalls` as the repository default benchmark and treat the current seven-project tuned five-OD shared sample surface as the stable audited style reference while the paper-facing expansion work is prepared.
 2. Keep the regenerated seven-project project-side reports and rebuilt `comparison/outputs/` files as the maintained source of truth unless a later rerun explicitly replaces them.
 3. Reorganize the metric protocol from `MyPaper/docs/metric.md` into one maintained cross-project comparison contract with four fixed layers for every project: primary task metric, shared empirical statistics, efficiency fields, and applicability or generalization fields.
 4. Group paper-facing comparisons by task family instead of forcing one scalar ranking across incompatible objectives: `SOTA`, `Mean-Std`, `alpha-reliable / universal`, `bound / approximation`, and `CTP`; never rank `DDP_R` as if it were the same objective as plain RSP unless a shared CTP dataset contract is explicitly constructed.
@@ -77,14 +78,14 @@
 
 ## Near-Term Next Step
 
-1. Re-run the remaining six maintained `SiouxFalls` shared batch paths (`CTD_R`, `DDP_R`, `FMA_R`, `SEGAC_R`, `GP4_R`, `GE_DDRL_R`) under the current scientific-layering contract so the checked-in comparison baseline is regenerated from one same-round evidence set rather than from mixed rerun dates.
+1. Keep the current tuned five-OD `SiouxFalls` shared batch paths synchronized and regenerate the checked-in comparison baseline only from one same-round evidence set.
 2. Extend the compact audit note from the current shared `SiouxFalls` surface into one repository-level seven-project paper/original/reproduction audit package that records any repo-paper mismatch and any approximation boundary explicitly before Chengdu admission work continues.
-3. Start the next paper-facing implementation step by generating per-family total tables from the existing layered comparison output so `strict_mean_std_rsp`, `strict_sota`, `observation_only`, and the capability portrait can each be consumed directly without manual regrouping.
+3. Keep generating per-layer total tables from the layered comparison output so `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and the capability portrait can each be consumed directly without manual regrouping.
 
 ## Paper Metric Implementation Plan
 
 - Keep the paper-facing schema intentionally small and comparison-oriented; never turn project-side benchmark reports into a large diagnostic dump.
-- Always expose these shared public fields for maintained paper-facing rows: `task_family`, `primary_metric_name`, `primary_metric_value`, `empirical_mean`, `empirical_std`, `offline_time_s`, `online_time_s`, `decision_time_s`, `prior_knowledge`, `output_type`, `supports_unseen_destination`, and `supports_dynamic_policy`.
+- Always expose these shared public fields for maintained paper-facing rows: `task_family`, `primary_metric_name`, `primary_metric_value`, `empirical_mean`, `empirical_std`, `offline_time_s`, `online_time_s`, `decision_time_s`, `prior_knowledge`, `output_type`, `supports_unseen_destination`, `paper_supports_unseen_destination`, `reproduction_supports_unseen_destination`, `capability_mismatch_note`, and `supports_dynamic_policy`.
 - Always keep the primary task metric contract separate from any supplementary evaluation contract when one project row exposes more than one public evaluation surface; `evaluation_contract` should keep the primary task contract and supplementary public fields should expose their own explicit contract labels.
 - Always keep exactly one project-specific public metric pair on each row: `project_specific_metric_name` plus `project_specific_metric_value`; never expose multiple project-specific metric pairs in the paper-facing row contract.
 - Always keep family-specific required fields minimal:

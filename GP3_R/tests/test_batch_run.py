@@ -65,11 +65,14 @@ def test_run_batch_shared_siouxfalls_adapter_writes_summary() -> None:
     )
     result = run_batch(run_config)
 
-    assert result["summary"]["record_count"] == 2
-    assert len(result["records"]) == 2
+    assert result["summary"]["record_count"] == 5
+    assert len(result["records"]) == 5
     assert result["scenario"] == "siouxfalls_shared_v1"
     assert result["records"][0]["origin"] == 1
     assert result["records"][1]["destination"] == 13
+    assert result["records"][2]["destination"] == 20
+    assert result["records"][3]["destination"] == 16
+    assert result["records"][4]["destination"] == 22
     assert result["metric_name"] == "empirical_mean_std_objective"
     assert result["mean_std_objective_source"] == "equal_weight_mean_of_child_empirical_path_rollout_mean_plus_zeta_std"
     assert result["summary"]["mean_empirical_mean_std_objective"] == pytest.approx(result["metric_value"])
@@ -78,6 +81,8 @@ def test_run_batch_shared_siouxfalls_adapter_writes_summary() -> None:
     assert report_payload["metric_name"] == "empirical_mean_std_objective"
     assert report_payload["benchmark_rows"][0]["task_family"] == "Mean-Std"
     assert report_payload["benchmark_rows"][0]["project_specific_metric_name"] == "max_relative_gap"
+    assert report_payload["benchmark_rows"][0]["paper_supports_unseen_destination"] is False
+    assert report_payload["benchmark_rows"][0]["reproduction_supports_unseen_destination"] is False
     assert run_config.output_path.is_file()
 
 

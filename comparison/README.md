@@ -20,22 +20,24 @@ Repository-level comparison rows keep these stable fields:
 - `metric_name`, `comparison_metric_name`, `native_metric_name`, `metric_direction`, `metric_semantics`, `metric_value`, `status`
 - `primary_metric_name`, `primary_metric_value`
 - `empirical_mean`, `empirical_std`, `empirical_t_alpha`, `empirical_sota_at_T`, `empirical_mean_std_objective`
-- `prior_knowledge`, `output_type`, `supports_unseen_destination`, `supports_dynamic_policy`
+- `prior_knowledge`, `output_type`, `supports_unseen_destination`, `paper_supports_unseen_destination`, `reproduction_supports_unseen_destination`, `capability_mismatch_note`, `supports_dynamic_policy`
 - `project_specific_metric_name`, `project_specific_metric_value`
 - `setup_time_s`, `offline_time_s`, `online_time_s`
 - `train_time_s`, `decision_time_s`, `total_time_s`
 - `evaluation_contract`, `primary_evaluation_contract`, `supplementary_success_eval_contract`, `time_contract`
 - `config_path`, `report_path`
 
-`comparison` now keeps one unified label `comparison_metric_name = project_primary_metric` and preserves each row's actual metric under `native_metric_name`. `task_family` and `primary_metric_name` are the first fields to read when comparing rows. `metric_direction` and `metric_semantics` make the numeric meaning explicit without flattening project-native evaluation contracts. Every shared benchmark row keeps the same public timing keys; phases that do not apply stay `null` in JSON and empty in CSV. Only one public `project_specific_metric_name/value` pair is exposed on each row; remaining diagnostics stay inside each child project's `native_metrics`.
+`comparison` now keeps one unified label `comparison_metric_name = project_primary_metric` and preserves each row's actual metric under `native_metric_name`. `task_family` and `primary_metric_name` are the first fields to read when comparing rows. `metric_direction` and `metric_semantics` make the numeric meaning explicit without flattening project-native evaluation contracts. Every shared benchmark row keeps the same public timing keys; phases that do not apply stay `null` in JSON and empty in CSV. Only one public `project_specific_metric_name/value` pair is exposed on each row; remaining diagnostics stay inside each child project's `native_metrics`. `supports_unseen_destination` is the current public reproduction fact; when that differs from the paper claim, the row must also expose `paper_supports_unseen_destination`, `reproduction_supports_unseen_destination`, and `capability_mismatch_note`.
 
 ## Default Benchmark
 
 - Shared benchmark config: [`configs/siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/siouxfalls_shared_v1.yaml)
 - Shared benchmark metadata: [`configs/benchmarks/siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/benchmarks/siouxfalls_shared_v1.yaml)
+- `siouxfalls_shared_v1` is the tuned five-OD shared comparison surface for the current repository baseline.
 - Current main sample projects for this path: `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, `GE_DDRL_R`
-- The formal comparison surface reads seven explicit shared batch benchmark reports, one from each main sample project over the same `shared_eval` OD set where applicable.
+- The formal comparison surface reads seven explicit shared batch benchmark reports, one from each main sample project over the tuned five-OD `shared_eval` OD set where applicable.
 - The current generated snapshot is stored in [`outputs/comparison_total_table.json`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_total_table.json) and [`outputs/comparison_review.md`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_review.md).
+- Each scientific layer is also exported directly as its own machine-readable total table so downstream paper/table tooling does not need to re-split `comparison_total_table.json`.
 - The checked-in generated snapshot is now the maintained audited baseline for the seven-project shared sample surface.
 
 Default read-only entrypoint:
@@ -58,9 +60,9 @@ conda run -n wangdao python comparison/scripts/run_all_tracks.py
 
 - `comparison_total_table.json` and `comparison_total_review.md` now expose a layered structure instead of a mixed seven-project total ranking.
 - Strict leaderboard `strict_mean_std_rsp`: `CTD_R`, `GP3_R`
-- Strict leaderboard `strict_sota`: `SEGAC_R`, `GP4_R`, `GE_DDRL_R`
+- Shared on-time view `shared_on_time_view`: `SEGAC_R`, `GP4_R`, `GE_DDRL_R`
 - Observation group `observation_only`: `FMA_R`, `DDP_R`
-- Capability portrait `siouxfalls_shared_v1_all_projects`: all seven projects, compared only on capability fields such as `task_family`, `prior_knowledge`, `output_type`, `supports_dynamic_policy`, `supports_unseen_destination`, `primary_metric_name`, `evaluation_contract`, and `time_contract`
+- Capability portrait `siouxfalls_shared_v1_all_projects`: all seven projects, compared only on capability fields such as `task_family`, `prior_knowledge`, `output_type`, `supports_dynamic_policy`, `supports_unseen_destination`, `paper_supports_unseen_destination`, `reproduction_supports_unseen_destination`, `capability_mismatch_note`, `primary_metric_name`, `evaluation_contract`, and `time_contract`
 - Use [`docs/siouxfalls_shared_scientific_audit.md`](/F:/project/RSPPaperReplication/comparison/docs/siouxfalls_shared_scientific_audit.md) for the compact evidence matrix behind that grouping.
 
 Current shared batch snapshot:
@@ -78,11 +80,11 @@ Interpret those rows with their contracts:
 - `DDP_R` batch is a `Mean-Std CTP` row. Its public primary metric is `empirical_mean_std_objective`, while `competitive_ratio` remains the single DDP-specific companion metric. Do not read it as if it were the same task contract as plain `Mean-Std` RSP rows.
 - `CTD_R` batch is an aggregate over repeated single-OD runs on the shared eval set. Its formal primary metric is the equal-weight mean of child `empirical_mean + zeta * empirical_std`, while `empirical_sota_at_T` stays supplementary.
 - `GP3_R` batch is a planning-style `Mean-Std` row. Its public primary metric is `empirical_mean_std_objective`, but its output stays `a_priori_path` and its public companion metric is `max_relative_gap` rather than a learning-progress field.
-- `SEGAC_R` batch is a true multi-OD training and evaluation run.
+- `SEGAC_R` batch is a true multi-OD training and evaluation run. The paper claims destination generalization, but the current shared reproduction does not validate unseen-destination support on the public row, so comparison keeps that mismatch explicit.
 - `FMA_R` batch keeps `sota_lower_bound` as its public primary metric and also exposes `empirical_sota_at_T` plus one public bound-gap field.
 - `GP4_R` batch keeps `empirical_sota_at_T` as its public primary metric and also exposes `empirical_mean`, `empirical_std`, and `backbone_sample_count`.
-- `GE_DDRL_R` batch keeps `task_family = Universal` while exposing `empirical_sota_at_T`, `empirical_mean`, `empirical_std`, `empirical_t_alpha`, and one public distribution-training-loss field.
-- `GP4_R` no longer stays at `1.0` after the canonical root variance update; the current formal shared snapshot is `0.71875`, and the maintained child traces still remain close to shortest-path behavior rather than showing a clearly different public routing policy.
+- `GE_DDRL_R` batch keeps `task_family = Universal` while exposing `empirical_sota_at_T`, `empirical_mean`, `empirical_std`, `empirical_t_alpha`, and one public distribution-training-loss field. It participates in the shared on-time view without changing its primary task-family label.
+- `GP4_R` no longer stays at `1.0` after the canonical root variance update; the current tuned five-OD shared snapshot is `0.69375`, and the maintained child traces still remain close to shortest-path behavior rather than showing a clearly different public routing policy.
 
 ## Outputs
 
@@ -96,6 +98,14 @@ Generated outputs are written under [`outputs/`](./outputs/README.md):
 - `comparison_total_table.json`
 - `comparison_total_table.csv`
 - `comparison_total_review.md`
+- `comparison_total_table_strict_mean_std_rsp.json`
+- `comparison_total_table_strict_mean_std_rsp.csv`
+- `comparison_total_table_shared_on_time_view.json`
+- `comparison_total_table_shared_on_time_view.csv`
+- `comparison_total_table_observation_only.json`
+- `comparison_total_table_observation_only.csv`
+- `comparison_total_table_capability_portrait.json`
+- `comparison_total_table_capability_portrait.csv`
 
 ## Validation
 

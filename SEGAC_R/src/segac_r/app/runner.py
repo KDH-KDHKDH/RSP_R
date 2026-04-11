@@ -18,6 +18,11 @@ from utils.torch_utils import set_seed
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 REPO_ROOT = PROJECT_ROOT.parent
+PAPER_SUPPORTS_UNSEEN_DESTINATION = True
+REPRODUCTION_SUPPORTS_UNSEEN_DESTINATION = False
+CAPABILITY_MISMATCH_NOTE = (
+    "paper_claims_destination_generalization_but_current_shared_reproduction_does_not_validate_unseen_destination_support"
+)
 
 
 def _as_list(value):
@@ -143,7 +148,10 @@ def _build_benchmark_rows(result: dict, *, benchmark: dict | None) -> list[dict[
             "empirical_mean_std_objective": None,
             "prior_knowledge": "samples",
             "output_type": "policy_network",
-            "supports_unseen_destination": False,
+            "supports_unseen_destination": REPRODUCTION_SUPPORTS_UNSEEN_DESTINATION,
+            "paper_supports_unseen_destination": PAPER_SUPPORTS_UNSEEN_DESTINATION,
+            "reproduction_supports_unseen_destination": REPRODUCTION_SUPPORTS_UNSEEN_DESTINATION,
+            "capability_mismatch_note": CAPABILITY_MISMATCH_NOTE,
             "supports_dynamic_policy": True,
             "project_specific_metric_name": "best_metric",
             "project_specific_metric_value": result.get("best_metric"),
@@ -189,6 +197,11 @@ def _attach_benchmark_report(result: dict, *, benchmark: dict | None, result_pat
                     "records": result.get("records"),
                     "best_metric": result.get("best_metric"),
                     "train_mean_score": result.get("train_mean_score"),
+                    "paper_supports_unseen_destination": PAPER_SUPPORTS_UNSEEN_DESTINATION,
+                    "reproduction_supports_unseen_destination": REPRODUCTION_SUPPORTS_UNSEEN_DESTINATION,
+                    "capability_mismatch_note": CAPABILITY_MISMATCH_NOTE,
+                    "train_ods_ref": result.get("train_ods_ref"),
+                    "eval_ods_ref": result.get("eval_ods_ref"),
                 },
             },
             ensure_ascii=False,

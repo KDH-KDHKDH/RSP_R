@@ -39,6 +39,7 @@ This batch path is the maintained multi-OD learning benchmark for the current re
 - Each formal run writes `result.json`, `benchmark_report.json`, checkpoints, and `logs/`.
 - Tuning outputs go to `artifacts/tuning/`.
 - Public benchmark rows keep `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
+- The paper claims destination generalization, but the current shared public reproduction does not validate unseen-destination evaluation on the maintained `SiouxFalls` surface; public rows therefore keep that paper-versus-reproduction gap explicit instead of claiming parity.
 - Native SEGAC metrics remain in `native_metrics`.
 
 ## Validation

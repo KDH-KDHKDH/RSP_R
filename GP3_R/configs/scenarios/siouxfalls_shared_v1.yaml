@@ -1,18 +1,19 @@
 name: siouxfalls_shared_v1
 dataset:
-  kind: gp3_source_dataset
-  map_id: 0
+  kind: root_siouxfalls_canonical_edges
+  edges_path: ../../../data/datasets/siouxfalls/edges.csv
   dataset_name: SiouxFalls
+od_path: ../../../data/datasets/siouxfalls/odlists.yaml
+od_mode: multi
+train_ods_ref: shared_eval
+eval_ods_ref: shared_eval
 od:
   origin: 1
   destination: 24
-od_pairs:
-  - [1, 24]
-  - [2, 23]
 source_repo: GP3
 source_entrypoints:
   matlab: main_sioux_network.m
   python: func.py::Map.generate_real_map(map_id=0)
-source_alignment_mode: dual_source_public
+source_alignment_mode: repository_root_shared_data_adapter
 source_map_id: 0
 source_dataset_name: SiouxFalls

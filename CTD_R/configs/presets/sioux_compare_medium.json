@@ -1,13 +1,13 @@
 {
-  "episodes": 2500,
+  "episodes": 6000,
   "average_runs": 3,
   "interval": 50,
   "epsilon": 0.5,
   "zeta": 1.0,
   "alpha": 0.01,
-  "beta": 0.001,
+  "beta": 0.0003,
   "lambda_mean": 0.8,
-  "lambda_variance": 0.8,
+  "lambda_variance": 1.0,
   "seed": 0,
   "algorithms": [
     "ctd_lambda"

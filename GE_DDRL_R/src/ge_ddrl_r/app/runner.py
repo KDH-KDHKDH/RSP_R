@@ -107,6 +107,9 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[st
             "prior_knowledge": "samples",
             "output_type": "distribution_model",
             "supports_unseen_destination": True,
+            "paper_supports_unseen_destination": True,
+            "reproduction_supports_unseen_destination": True,
+            "comparison_view_note": "Universal method reported on the shared on-time view without changing its primary task family.",
             "supports_dynamic_policy": True,
             "project_specific_metric_name": "distribution_train_loss",
             "project_specific_metric_value": _optional_float(result.get("project_specific_metric_value")),
@@ -150,7 +153,12 @@ def _attach_benchmark_report(
         "task_family": "Universal",
         "primary_metric_name": result.get("primary_metric_name", _normalize_benchmark_metric_name(benchmark)),
         "benchmark_rows": benchmark_rows,
-        "native_metrics": result.get("native_metrics", {}),
+        "native_metrics": {
+            **dict(result.get("native_metrics", {})),
+            "paper_supports_unseen_destination": True,
+            "reproduction_supports_unseen_destination": True,
+            "comparison_view_note": "Universal method reported on the shared on-time view without changing its primary task family.",
+        },
     }
     _write_json(report_path, report_payload)
     result["benchmark_name"] = benchmark.get("name")

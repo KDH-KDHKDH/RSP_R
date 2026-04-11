@@ -479,7 +479,7 @@ def _single_progress_callback(*, session, name_token: str, run_identity: Mapping
                 "run_converged" if snapshot["status"] == "converged" else "run_done",
                 status=snapshot["status"],
                 iteration_count=snapshot["iteration_count"],
-                final_gap=snapshot["final_gap"],
+                relative_gap=snapshot.get("relative_gap", snapshot["final_gap"]),
                 best_objective=snapshot["best_objective"],
             )
             return
@@ -551,7 +551,7 @@ def _build_single_result(
         "let_cost": metrics["let_cost"],
         "competitive_ratio": metrics["competitive_ratio"],
         "iteration_count": algorithm_result["iteration_count"],
-        "relative_gap": algorithm_result["final_gap"],
+        "relative_gap": algorithm_result["relative_gap"],
         "status": algorithm_result["status"],
         "qp_fallback_count": algorithm_result["qp_fallback_count"],
         "exact_fallback_enabled": algorithm_result["exact_fallback_enabled"],
@@ -616,7 +616,7 @@ def _build_record(
         "let_cost": metrics["let_cost"],
         "competitive_ratio": metrics["competitive_ratio"],
         "iteration_count": algorithm_result["iteration_count"],
-        "relative_gap": algorithm_result["final_gap"],
+        "relative_gap": algorithm_result["relative_gap"],
         "status": algorithm_result["status"],
         "timing": {
             "solve_time_s": solve_time_s,
@@ -710,6 +710,8 @@ def _build_benchmark_rows(*, result: Mapping[str, object], benchmark: BenchmarkC
             "prior_knowledge": PRIOR_KNOWLEDGE,
             "output_type": OUTPUT_TYPE,
             "supports_unseen_destination": SUPPORTS_UNSEEN_DESTINATION,
+            "paper_supports_unseen_destination": SUPPORTS_UNSEEN_DESTINATION,
+            "reproduction_supports_unseen_destination": SUPPORTS_UNSEEN_DESTINATION,
             "supports_dynamic_policy": SUPPORTS_DYNAMIC_POLICY,
             "project_specific_metric_name": project_specific_name,
             "project_specific_metric_value": project_specific_value,

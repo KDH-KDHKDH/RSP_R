@@ -6,7 +6,7 @@ output_csv_path: ../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_
 zeta: 1.0
 max_times: 4
 seed: 20260407
-od_limit: 2
+od_limit: 5
 seed_stride: 1
 od_mode: multi
 benchmark:

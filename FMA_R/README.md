@@ -37,8 +37,9 @@ This batch path does not add a training stage; it runs the maintained reference-
 - Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
 - Each formal run writes `result.json`, `benchmark_report.json`, and `logs/`.
 - Tuning outputs go to `artifacts/tuning/`.
-- On the shared repository comparison surface, `FMA_R` is treated as one of the five maintained sample projects together with `CTD_R`, `SEGAC_R`, `GP4_R`, and `GE_DDRL_R`.
+- On the shared repository comparison surface, `FMA_R` is treated as one of the seven maintained sample projects together with `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `GP4_R`, and `GE_DDRL_R`.
 - The shared public primary metric is `sota_lower_bound`, with companion public fields `empirical_sota_at_T` and `sota_bound_gap`.
+- The current shared public row is a bound-focused approximation summary over the reproduced final path selected by policy iteration. It should not be read as a dynamic-policy benchmark row even though the paper-level method is policy-iteration based.
 - Shared public timing fields remain `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
 - Native RFMA metrics remain in `native_metrics`, including `prob_true`, `g_delay_bound`, and `on_time_lower`.
 - `train_time_s` and `online_time_s` stay empty on this public surface.

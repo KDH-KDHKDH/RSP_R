@@ -88,6 +88,8 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
         assert benchmark_report["benchmark_rows"][0]["task_family"] == "SOTA"
         assert benchmark_report["benchmark_rows"][0]["dataset_mode"] == "root_siouxfalls_canonical_edges"
         assert benchmark_report["benchmark_rows"][0]["time_contract"] == "setup_plus_online_rollout"
+        assert benchmark_report["benchmark_rows"][0]["paper_supports_unseen_destination"] is False
+        assert benchmark_report["benchmark_rows"][0]["reproduction_supports_unseen_destination"] is False
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -121,8 +123,8 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert result["zeta"] == pytest.approx(1.05)
         assert result["backbone_sample_count"] == 2
         assert result["metric_name"] == "empirical_sota_at_T"
-        assert result["record_count"] == 2
-        assert result["od_pair_count"] == 2
+        assert result["record_count"] == 5
+        assert result["od_pair_count"] == 5
         assert result["summary"]["metric_name"] == "empirical_sota_at_T"
         assert 0.0 <= float(result["metric_value"]) <= 1.0
         assert result["primary_metric_name"] == "empirical_sota_at_T"
@@ -143,8 +145,10 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert benchmark_report["benchmark_name"] == "siouxfalls_shared_v1"
         assert benchmark_report["benchmark_rows"][0]["metric_name"] == "empirical_sota_at_T"
         assert benchmark_report["benchmark_rows"][0]["task_family"] == "SOTA"
-        assert benchmark_report["benchmark_rows"][0]["record_count"] == 2
-        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 2
+        assert benchmark_report["benchmark_rows"][0]["record_count"] == 5
+        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 5
+        assert benchmark_report["benchmark_rows"][0]["paper_supports_unseen_destination"] is False
+        assert benchmark_report["benchmark_rows"][0]["reproduction_supports_unseen_destination"] is False
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 

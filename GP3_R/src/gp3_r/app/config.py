@@ -50,6 +50,13 @@ class SourceSpec:
 
 
 @dataclass(frozen=True)
+class BenchmarkConfig:
+    name: str
+    family: Optional[str]
+    metric_name: str
+
+
+@dataclass(frozen=True)
 class ScenarioConfig:
     name: str
     dataset_kind: str
@@ -57,6 +64,9 @@ class ScenarioConfig:
     origin: int
     destination: int
     od_pairs: Tuple[Tuple[int, int], ...]
+    od_mode: Optional[str]
+    train_ods_ref: Optional[str]
+    eval_ods_ref: Optional[str]
     source: SourceSpec
 
 
@@ -70,12 +80,18 @@ class SingleRunConfig:
     origin: int
     destination: int
     zeta: float
+    budget_alpha: float
+    evaluation_samples: int
     gap_tolerance: float
     max_iterations: int
     solver_backend: str
     output_path: Path
     output: OutputConfig
     runtime: RuntimeConfig
+    od_mode: Optional[str]
+    train_ods_ref: Optional[str]
+    eval_ods_ref: Optional[str]
+    benchmark: Optional[BenchmarkConfig]
     source: SourceSpec
     config_paths: Mapping[str, Optional[str]]
 
@@ -89,12 +105,18 @@ class BatchRunConfig:
     dataset_options: Mapping[str, Any]
     od_pairs: Tuple[Tuple[int, int], ...]
     zeta: float
+    budget_alpha: float
+    evaluation_samples: int
     gap_tolerance: float
     max_iterations: int
     solver_backend: str
     output_path: Path
     output: OutputConfig
     runtime: RuntimeConfig
+    od_mode: Optional[str]
+    train_ods_ref: Optional[str]
+    eval_ods_ref: Optional[str]
+    benchmark: Optional[BenchmarkConfig]
     source: SourceSpec
     config_paths: Mapping[str, Optional[str]]
 
@@ -105,12 +127,15 @@ class MatrixRunConfig:
     matrix_name: str
     scenario_paths: Tuple[Path, ...]
     zetas: Tuple[float, ...]
+    budget_alpha: float
+    evaluation_samples: int
     gap_tolerance: float
     max_iterations: int
     solver_backend: str
     output_root: Path
     output: OutputConfig
     runtime: RuntimeConfig
+    benchmark: Optional[BenchmarkConfig]
     config_paths: Mapping[str, Optional[str]]
 
 
@@ -148,6 +173,8 @@ def load_single_run_config(config_path: PathLike) -> SingleRunConfig:
         origin=int(_required_od_field(merged, "origin")),
         destination=int(_required_od_field(merged, "destination")),
         zeta=float(merged["zeta"]),
+        budget_alpha=float(merged.get("budget_alpha", 1.05)),
+        evaluation_samples=int(merged.get("evaluation_samples", 2048)),
         gap_tolerance=float(merged["gap_tolerance"]),
         max_iterations=int(merged["max_iterations"]),
         solver_backend=str(merged["solver_backend"]),
@@ -162,6 +189,10 @@ def load_single_run_config(config_path: PathLike) -> SingleRunConfig:
             output_root=output_path.parent,
             raw_runtime=merged.get("runtime"),
         ),
+        od_mode=_optional_str(merged.get("od_mode")),
+        train_ods_ref=_optional_str(merged.get("train_ods_ref")),
+        eval_ods_ref=_optional_str(merged.get("eval_ods_ref")),
+        benchmark=_load_benchmark_config(merged.get("benchmark")),
         source=_read_source_spec(merged),
         config_paths=merged["config_paths"],
     )
@@ -182,6 +213,8 @@ def load_batch_run_config(config_path: PathLike) -> BatchRunConfig:
         dataset_options=_dataset_options(merged),
         od_pairs=_read_od_pairs(merged),
         zeta=float(merged["zeta"]),
+        budget_alpha=float(merged.get("budget_alpha", 1.05)),
+        evaluation_samples=int(merged.get("evaluation_samples", 2048)),
         gap_tolerance=float(merged["gap_tolerance"]),
         max_iterations=int(merged["max_iterations"]),
         solver_backend=str(merged["solver_backend"]),
@@ -199,6 +232,10 @@ def load_batch_run_config(config_path: PathLike) -> BatchRunConfig:
                 raw_runtime=merged.get("runtime"),
             ),
         ),
+        od_mode=_optional_str(merged.get("od_mode")),
+        train_ods_ref=_optional_str(merged.get("train_ods_ref")),
+        eval_ods_ref=_optional_str(merged.get("eval_ods_ref")),
+        benchmark=_load_benchmark_config(merged.get("benchmark")),
         source=_read_source_spec(merged),
         config_paths=merged["config_paths"],
     )
@@ -217,6 +254,8 @@ def load_matrix_run_config(config_path: PathLike) -> MatrixRunConfig:
         matrix_name=str(merged["matrix_name"]),
         scenario_paths=scenario_paths,
         zetas=tuple(float(value) for value in merged["zetas"]),
+        budget_alpha=float(merged.get("budget_alpha", 1.05)),
+        evaluation_samples=int(merged.get("evaluation_samples", 2048)),
         gap_tolerance=float(merged["gap_tolerance"]),
         max_iterations=int(merged["max_iterations"]),
         solver_backend=str(merged["solver_backend"]),
@@ -234,6 +273,7 @@ def load_matrix_run_config(config_path: PathLike) -> MatrixRunConfig:
                 raw_runtime=merged.get("runtime"),
             ),
         ),
+        benchmark=_load_benchmark_config(merged.get("benchmark")),
         config_paths=merged["config_paths"],
     )
 
@@ -249,6 +289,9 @@ def load_scenario_config(config_path: PathLike) -> ScenarioConfig:
         origin=int(_required_od_field(raw_scenario, "origin")),
         destination=int(_required_od_field(raw_scenario, "destination")),
         od_pairs=_read_od_pairs(raw_scenario),
+        od_mode=_optional_str(raw_scenario.get("od_mode")),
+        train_ods_ref=_optional_str(raw_scenario.get("train_ods_ref")),
+        eval_ods_ref=_optional_str(raw_scenario.get("eval_ods_ref")),
         source=_read_source_spec(raw_scenario),
     )
 
@@ -274,7 +317,7 @@ def compose_matrix_run_config(*, raw_config: Dict[str, Any], config_dir: Path) -
 
 
 def validate_scenario_dict(raw_scenario: Mapping[str, Any]) -> None:
-    required_keys = ["name", "dataset", "od", "od_pairs", "source_repo", "source_alignment_mode"]
+    required_keys = ["name", "dataset", "od", "source_repo", "source_alignment_mode"]
     missing = [key for key in required_keys if key not in raw_scenario]
     if missing:
         raise KeyError("missing required scenario keys: %s" % missing)
@@ -359,9 +402,12 @@ def _validate_common_run_fields(raw_config: Mapping[str, Any]) -> None:
         raise KeyError("missing required config keys: %s" % missing)
     _required_dataset_field(raw_config, "kind")
     _validate_non_negative_float(raw_config["zeta"], "zeta")
+    _validate_positive_float(raw_config.get("budget_alpha", 1.05), "budget_alpha")
+    _validate_positive_int(raw_config.get("evaluation_samples", 2048), "evaluation_samples")
     _validate_positive_float(raw_config["gap_tolerance"], "gap_tolerance")
     _validate_positive_int(raw_config["max_iterations"], "max_iterations")
     _validate_solver_backend(raw_config["solver_backend"])
+    _load_benchmark_config(raw_config.get("benchmark"))
 
 
 def _validate_runtime_config(runtime: RuntimeConfig) -> None:
@@ -446,18 +492,53 @@ def _required_od_field(raw_mapping: Mapping[str, Any], key: str) -> Any:
 
 def _read_od_pairs(raw_mapping: Mapping[str, Any]) -> Tuple[Tuple[int, int], ...]:
     raw_pairs = raw_mapping.get("od_pairs")
-    if not isinstance(raw_pairs, Sequence) or not raw_pairs:
-        raise ValueError("od_pairs must be a non-empty sequence")
-    parsed_pairs: List[Tuple[int, int]] = []
-    for pair in raw_pairs:
+    if isinstance(raw_pairs, Sequence) and raw_pairs:
+        parsed_pairs: List[Tuple[int, int]] = []
+        for pair in raw_pairs:
+            if not isinstance(pair, Sequence) or len(pair) != 2:
+                raise ValueError("each od_pairs entry must contain exactly two node ids")
+            origin = int(pair[0])
+            destination = int(pair[1])
+            if origin <= 0 or destination <= 0:
+                raise ValueError("od pair node ids must be positive")
+            parsed_pairs.append((origin, destination))
+        return tuple(parsed_pairs)
+    od_path = raw_mapping.get("od_path")
+    od_mode = _optional_str(raw_mapping.get("od_mode"))
+    od_ref = _optional_str(raw_mapping.get("eval_ods_ref")) or _optional_str(raw_mapping.get("train_ods_ref"))
+    if od_path is None or od_mode is None or od_ref is None:
+        raise ValueError("scenario or run must provide explicit od_pairs or shared od_path + od_mode + train/eval refs")
+    od_payload = _load_yaml_mapping(Path(str(od_path)), "shared od list")
+    raw_od_lists = od_payload.get("od_lists")
+    if not isinstance(raw_od_lists, Mapping):
+        raise ValueError("shared od list file must provide an od_lists mapping: %s" % od_path)
+    raw_shared_pairs = raw_od_lists.get(od_ref)
+    if not isinstance(raw_shared_pairs, Sequence) or not raw_shared_pairs:
+        raise ValueError("shared od reference %s is missing or empty in %s" % (od_ref, od_path))
+    parsed_pairs = []
+    for pair in raw_shared_pairs:
         if not isinstance(pair, Sequence) or len(pair) != 2:
-            raise ValueError("each od_pairs entry must contain exactly two node ids")
+            raise ValueError("each shared od pair must contain exactly two node ids")
         origin = int(pair[0])
         destination = int(pair[1])
         if origin <= 0 or destination <= 0:
             raise ValueError("od pair node ids must be positive")
         parsed_pairs.append((origin, destination))
-    return tuple(parsed_pairs)
+    if od_mode == "single":
+        return (parsed_pairs[0],)
+    if od_mode == "multi":
+        return tuple(parsed_pairs)
+    raise ValueError("unsupported od_mode: %s" % od_mode)
+
+
+def _load_benchmark_config(raw_benchmark: Optional[Mapping[str, Any]]) -> Optional[BenchmarkConfig]:
+    if raw_benchmark is None:
+        return None
+    name = _optional_str(raw_benchmark.get("name"))
+    if name is None:
+        return None
+    metric_name = _optional_str(raw_benchmark.get("metric_name")) or "empirical_mean_std_objective"
+    return BenchmarkConfig(name=name, family=_optional_str(raw_benchmark.get("family")), metric_name=metric_name)
 
 
 def _validate_positive_float(value: Any, label: str) -> None:
@@ -473,6 +554,13 @@ def _validate_non_negative_float(value: Any, label: str) -> None:
 def _validate_positive_int(value: Any, label: str) -> None:
     if int(value) <= 0:
         raise ValueError("%s must be positive" % label)
+
+
+def _optional_str(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
 
 
 def _resolve_path(config_dir: Path, raw_path: PathLike) -> Path:

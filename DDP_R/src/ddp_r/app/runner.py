@@ -551,6 +551,8 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: BenchmarkC
             "prior_knowledge": PRIOR_KNOWLEDGE,
             "output_type": OUTPUT_TYPE,
             "supports_unseen_destination": SUPPORTS_UNSEEN_DESTINATION,
+            "paper_supports_unseen_destination": SUPPORTS_UNSEEN_DESTINATION,
+            "reproduction_supports_unseen_destination": SUPPORTS_UNSEEN_DESTINATION,
             "supports_dynamic_policy": SUPPORTS_DYNAMIC_POLICY,
             "project_specific_metric_name": PROJECT_SPECIFIC_METRIC_NAME,
             "project_specific_metric_value": summary.get("mean_competitive_ratio") if is_batch else result.get("competitive_ratio"),

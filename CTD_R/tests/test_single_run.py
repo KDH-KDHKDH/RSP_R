@@ -125,6 +125,8 @@ def test_run_single_executes_short_sioux_override() -> None:
     assert benchmark_report["metric_name"] == "empirical_mean_std_objective"
     assert benchmark_report["benchmark_rows"][0]["task_family"] == "Mean-Std"
     assert benchmark_report["benchmark_rows"][0]["primary_metric_name"] == "empirical_mean_std_objective"
+    assert benchmark_report["benchmark_rows"][0]["paper_supports_unseen_destination"] is False
+    assert benchmark_report["benchmark_rows"][0]["reproduction_supports_unseen_destination"] is False
     assert benchmark_report["benchmark_rows"][0]["zeta"] == summary["zeta"]
     assert benchmark_report["benchmark_rows"][0]["empirical_sota_at_T"] is not None
     expected_objective = (

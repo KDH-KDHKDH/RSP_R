@@ -151,6 +151,8 @@ def test_run_single_writes_result_and_log(monkeypatch) -> None:
     assert benchmark_report["benchmark_rows"][0]["dataset_mode"] == "root_siouxfalls_canonical_edges"
     assert benchmark_report["benchmark_rows"][0]["evaluation_contract"] == "baseline_reference_plus_reproduction_recompute"
     assert benchmark_report["benchmark_rows"][0]["time_contract"] == "offline_is_reproduction_total_includes_reference"
+    assert benchmark_report["benchmark_rows"][0]["paper_supports_unseen_destination"] is False
+    assert benchmark_report["benchmark_rows"][0]["reproduction_supports_unseen_destination"] is False
 
     saved = json.loads(result_path.read_text(encoding="utf-8"))
     assert saved["run_name"] == "sioux_shared_smoke"

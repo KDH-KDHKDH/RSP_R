@@ -279,6 +279,8 @@ def test_runner_writes_benchmark_report_for_shared_single() -> None:
         assert benchmark_row["project_specific_metric_name"] == "competitive_ratio"
         assert benchmark_row["project_specific_metric_value"] == pytest.approx(result["competitive_ratio"])
         assert benchmark_row["mean_std_objective_source"] == "empirical_policy_rollout_mean_plus_zeta_std"
+        assert benchmark_row["paper_supports_unseen_destination"] is False
+        assert benchmark_row["reproduction_supports_unseen_destination"] is False
         assert "ddp_mean_policy_iterations" not in benchmark_row
         assert report_payload["native_metrics"]["single_run"]["policy_iterations"] is not None
     finally:
@@ -337,6 +339,8 @@ def test_batch_runner_builds_summary_cache_and_benchmark_report() -> None:
         assert benchmark_row["project_specific_metric_name"] == "competitive_ratio"
         assert benchmark_row["project_specific_metric_value"] == pytest.approx(result["summary"]["mean_competitive_ratio"])
         assert benchmark_row["mean_std_objective_source"] == "equal_weight_mean_of_child_empirical_rollout_mean_plus_zeta_std"
+        assert benchmark_row["paper_supports_unseen_destination"] is False
+        assert benchmark_row["reproduction_supports_unseen_destination"] is False
         assert "ddp_mean_policy_iterations" not in benchmark_row
         assert "pooled_empirical_mean_std_objective" not in benchmark_row
         assert report_payload["native_metrics"]["summary"]["mean_policy_iterations"] is not None

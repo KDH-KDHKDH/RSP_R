@@ -46,8 +46,8 @@ def test_load_run_config_merges_batch_layers_with_same_shared_od() -> None:
     assert config["dataset"]["origin"] == 1
     assert config["dataset"]["destination"] == 24
     assert config["dataset"]["max_steps"] == 24
-    assert config["ods"]["train"] == [[1, 24], [2, 13]]
-    assert config["ods"]["eval"] == [[1, 24], [2, 13]]
+    assert config["ods"]["train"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
+    assert config["ods"]["eval"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
     assert config["budget"]["alpha"] == 1.05
 
 
@@ -58,8 +58,8 @@ def test_load_run_config_reads_shared_benchmark_batch_run() -> None:
     assert config["device"] == "cpu"
     assert config["train_ods_ref"] == "shared_eval"
     assert config["eval_ods_ref"] == "shared_eval"
-    assert config["ods"]["train"] == [[1, 24], [2, 13]]
-    assert config["ods"]["eval"] == [[1, 24], [2, 13]]
+    assert config["ods"]["train"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
+    assert config["ods"]["eval"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
 
 
 def test_load_matrix_config_reads_run_list() -> None:
@@ -124,7 +124,7 @@ def test_run_batch_writes_structured_result() -> None:
     assert result["od_mode"] == "multi"
     assert result["train_ods_ref"] == "shared_eval"
     assert result["eval_ods_ref"] == "shared_eval"
-    assert len(result["records"]) == 2
+    assert len(result["records"]) == 5
     assert result["requested_device"] == "cpu"
     assert result["resolved_device"] == "cpu"
     assert result["timing"]["setup_time_s"] is None
@@ -133,8 +133,8 @@ def test_run_batch_writes_structured_result() -> None:
     assert Path(result["benchmark_report_path"]).is_file()
     benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
-    assert benchmark_report["benchmark_rows"][0]["record_count"] == 2
-    assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 2
+    assert benchmark_report["benchmark_rows"][0]["record_count"] == 5
+    assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 5
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text
     assert "epoch" in log_text

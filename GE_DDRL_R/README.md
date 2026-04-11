@@ -16,7 +16,7 @@
 - Maintained dataset path: repository-root [`../data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv)
 - Maintained benchmark role: `sioux_shared_benchmark_batch`
 - Public comparison admission: included in the default repository `siouxfalls_shared_v1` surface
-- Latest maintained shared batch anchor result: `empirical_sota_at_T = 0.7734375`
+- Latest maintained tuned five-OD shared batch anchor result: `empirical_sota_at_T = 0.74375`
 - Upstream reference pin: `GE_DDRL` commit `c3812692bf1535a12307fe53a1972c9dbdbeb711`
 
 ## Environment
@@ -43,6 +43,7 @@ conda run -n wangdao python GE_DDRL_R/scripts/run_matrix.py GE_DDRL_R/configs/ru
 - The maintained public surface is tagged `task_family = Universal`.
 - The current shared-benchmark anchor metric is `empirical_sota_at_T` under the shared `rsp_parameter` budget.
 - The project also exposes supplementary public fields `empirical_mean`, `empirical_std`, `empirical_t_alpha`, and one public project-specific field `distribution_train_loss` for later paper tables.
+- The shared comparison surface now treats `GE_DDRL_R` as part of the shared on-time view without changing its primary `Universal` task-family semantics.
 - Each formal run writes `result.json`, `benchmark_report.json`, and `logs/`.
 - Formal outputs go to `artifacts/official/`.
 - Tuning outputs go to `artifacts/tuning/`.

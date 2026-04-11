@@ -86,6 +86,12 @@ def _write_report(
                 "primary_metric_name": primary_metric_name or metric_name,
                 "primary_metric_value": metric_value,
                 "empirical_sota_at_T": metric_value if metric_name in {"on_time_rate", "empirical_sota_at_T"} else None,
+                "prior_knowledge": "samples",
+                "output_type": "policy_network",
+                "supports_dynamic_policy": True,
+                "supports_unseen_destination": False,
+                "paper_supports_unseen_destination": False,
+                "reproduction_supports_unseen_destination": False,
                 "project_specific_metric_name": "stub_metric",
                 "project_specific_metric_value": 1.0,
                 "episodes_to_within_1pct": None,
@@ -132,6 +138,11 @@ def test_run_track_config_reads_project_reports_only() -> None:
             metric_value=0.73,
             metric_name="empirical_sota_at_T",
             task_family="SOTA",
+            extra_row_fields={
+                "paper_supports_unseen_destination": True,
+                "reproduction_supports_unseen_destination": False,
+                "capability_mismatch_note": "paper_claim_only",
+            },
         )
         _write_report(
             report_root / "FMA_R" / "run_c" / "benchmark_report.json",
@@ -273,6 +284,14 @@ def test_run_track_config_reads_project_reports_only() -> None:
         assert gp3_row["project_specific_metric_name"] == "max_relative_gap"
         assert gp3_row["scientific_group_name"] == "strict_mean_std_rsp"
         assert gp3_row["output_type"] == "a_priori_path"
+        segac_row = next(row for row in payload["rows"] if row["project"] == "SEGAC_R")
+        assert segac_row["scientific_group_name"] == "shared_on_time_view"
+        assert segac_row["comparison_view_role"] == "shared_on_time_core"
+        assert segac_row["paper_supports_unseen_destination"] is True
+        assert segac_row["reproduction_supports_unseen_destination"] is False
+        ge_row = next(row for row in payload["rows"] if row["project"] == "GE_DDRL_R")
+        assert ge_row["scientific_group_name"] == "shared_on_time_view"
+        assert ge_row["comparison_view_role"] == "universal_context_row"
         assert all("report_path" in row for row in payload["rows"])
         assert Path(payload["json_path"]).is_file()
         assert Path(payload["csv_path"]).is_file()
@@ -539,6 +558,13 @@ def test_write_index_and_review_collects_total_table() -> None:
                     "metric_value": 0.71,
                     "primary_metric_name": "on_time_rate",
                     "primary_metric_value": 0.71,
+                    "prior_knowledge": "samples",
+                    "output_type": "policy_network",
+                    "supports_dynamic_policy": True,
+                    "supports_unseen_destination": False,
+                    "paper_supports_unseen_destination": True,
+                    "reproduction_supports_unseen_destination": False,
+                    "capability_mismatch_note": "paper_claim_only",
                     "status": "completed",
                     "evaluation_contract": "project_side_eval",
                     "time_contract": "train_plus_decision",
@@ -559,13 +585,40 @@ def test_write_index_and_review_collects_total_table() -> None:
         assert Path(artifact_paths["index_path"]).is_file()
         assert Path(artifact_paths["total_table_json_path"]).is_file()
         total_payload = json.loads(Path(artifact_paths["total_table_json_path"]).read_text(encoding="utf-8"))
+        index_payload = json.loads(Path(artifact_paths["index_path"]).read_text(encoding="utf-8"))
         assert len(total_payload["rows"]) == 1
         assert total_payload["rows"][0]["metric_name"] == "on_time_rate"
         assert total_payload["rows"][0]["comparison_metric_name"] == "project_primary_metric"
         assert total_payload["rows"][0]["native_metric_name"] == "on_time_rate"
         assert total_payload["rows"][0]["task_family"] == "SOTA"
         assert total_payload["rows"][0]["scientific_group_name"] == "strict_mean_std_rsp"
-        assert total_payload["summary"]["scientific_layers"]["strict_leaderboards"][0]["scientific_group_name"] == "strict_mean_std_rsp"
-        assert total_payload["summary"]["scientific_layers"]["capability_portrait_rows"][0]["project"] == "CTD_R"
+        assert total_payload["summary"]["scientific_layers"]["strict_mean_std_rsp"]["scientific_group_name"] == "strict_mean_std_rsp"
+        assert total_payload["summary"]["scientific_layers"]["capability_portrait"][0]["project"] == "CTD_R"
+        assert total_payload["summary"]["scientific_layers"]["capability_portrait"][0]["paper_supports_unseen_destination"] is True
+        assert (
+            total_payload["summary"]["scientific_layers"]["capability_portrait"][0][
+                "reproduction_supports_unseen_destination"
+            ]
+            is False
+        )
+        total_review_text = Path(artifact_paths["total_review_path"]).read_text(encoding="utf-8")
+        assert "paper_unseen_destination" in total_review_text
+        assert "reproduction_unseen_destination" in total_review_text
+        assert "time_contract" in total_review_text
+        assert "mismatch_note" in total_review_text
+        layer_artifacts = index_payload["total_table"]["scientific_layer_artifacts"]
+        assert set(layer_artifacts) == {
+            "strict_mean_std_rsp",
+            "shared_on_time_view",
+            "observation_only",
+            "capability_portrait",
+        }
+        strict_payload = json.loads(Path(layer_artifacts["strict_mean_std_rsp"]["json_path"]).read_text(encoding="utf-8"))
+        assert strict_payload["layer_name"] == "strict_mean_std_rsp"
+        assert strict_payload["rows"][0]["project"] == "CTD_R"
+        capability_payload = json.loads(Path(layer_artifacts["capability_portrait"]["json_path"]).read_text(encoding="utf-8"))
+        assert capability_payload["layer_name"] == "capability_portrait"
+        assert capability_payload["rows"][0]["project"] == "CTD_R"
+        assert capability_payload["rows"][0]["paper_supports_unseen_destination"] is True
     finally:
         shutil.rmtree(tmp_path, ignore_errors=True)

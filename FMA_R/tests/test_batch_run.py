@@ -79,7 +79,7 @@ def test_run_batch_writes_result_and_csv(monkeypatch) -> None:
     assert result["schema_version"] == "fma_r.v1"
     assert result["mode"] == "batch"
     assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
-    assert result["record_count"] == 2
+    assert result["record_count"] == 5
     assert result["summary"]["metric_name"] == "sota_lower_bound"
     assert result["summary"]["mean_metric_value"] == pytest.approx(0.60)
     assert result["timing"]["setup_time_s"] is None
@@ -97,6 +97,9 @@ def test_run_batch_writes_result_and_csv(monkeypatch) -> None:
     assert saved["records"][0]["destination"] == 24
     assert saved["records"][0]["metric_value"] == pytest.approx(0.60)
     assert saved["records"][1]["destination"] == 13
+    assert saved["records"][2]["destination"] == 20
+    assert saved["records"][3]["destination"] == 16
+    assert saved["records"][4]["destination"] == 22
     assert saved["records"][0]["train_time_s"] is None
     assert saved["records"][0]["online_time_s"] is None
 
@@ -107,7 +110,7 @@ def test_run_batch_writes_result_and_csv(monkeypatch) -> None:
     assert benchmark_report["metric_name"] == "sota_lower_bound"
     assert benchmark_report["benchmark_rows"][0]["metric_name"] == "sota_lower_bound"
     assert benchmark_report["benchmark_rows"][0]["task_family"] == "Bound/Approximation"
-    assert benchmark_report["benchmark_rows"][0]["empirical_sota_at_T"] == pytest.approx((0.84 + 0.73) / 2)
+    assert benchmark_report["benchmark_rows"][0]["empirical_sota_at_T"] == pytest.approx((0.84 + 0.73 + 0.80 + 0.76 + 0.82) / 5)
     assert benchmark_report["benchmark_rows"][0]["dataset_mode"] == "root_siouxfalls_canonical_edges"
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
     assert benchmark_report["benchmark_rows"][0]["train_time_s"] is None

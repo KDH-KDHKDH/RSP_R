@@ -52,7 +52,8 @@ Unified runtime rules:
 - The canonical `siouxfalls` runtime surface is the flat family directory `data/datasets/siouxfalls/`, with one maintained stochastic `edges.csv` plus `odlists.yaml`, `demand.csv`, and `meta.yaml`.
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now use the simplest shared OD contract through root `odlists.yaml`: `single` reads the first OD and `multi` reads the full list.
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` already prefer canonical `siouxfalls` for their public verified paths.
-- `shared_eval` is now the maintained shared training and evaluation OD set for the default repository-level batch comparison surface.
+- `shared_eval` is now the maintained five-OD shared training and evaluation OD set for the default repository-level batch comparison surface.
+- `siouxfalls_shared_v1` is now the tuned five-OD shared comparison surface that replaces the older default snapshot.
 - `data/datasets/chengdu/` is now canonical-ready as a four-scenario family with `edges_topology.csv` plus one maintained scenario edge table per public Chengdu scenario.
 - `DDP_R` now uses the repository-root shared `SiouxFalls` data on its maintained public path and also reads canonical-root Chengdu scenario edge tables directly.
 - `GP3_R` now uses the repository-root shared `SiouxFalls` data on its maintained public path and now reads canonical-root Chengdu scenario edge tables directly while keeping an approximate public Chengdu contract.
@@ -92,21 +93,21 @@ Current comparison behavior:
 - Each child project runs independently and writes its own benchmark outputs under its own `artifacts/official/benchmarks/`.
 - `comparison` is now a read-only aggregator over project-side `benchmark_report.json`.
 - The default shared comparison surface now treats `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the seven maintained sample projects.
-- The default shared comparison surface now reads seven explicit shared batch benchmark reports across those seven projects, aligned to the same `shared_eval` OD set where applicable.
+- The default shared comparison surface now reads seven explicit shared batch benchmark reports across those seven projects, aligned to the tuned five-OD `shared_eval` OD set where applicable.
 - The latest generated shared batch comparison snapshot is the maintained audited baseline in `comparison/outputs/`.
 - Shared comparison timing now keeps one public field set across those seven projects: `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`, with non-applicable phases left empty.
 - Shared comparison rows now also keep a unified metric label `comparison_metric_name = project_primary_metric` while preserving `task_family`, `primary_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics`.
-- Shared comparison outputs now also keep a scientific layering contract instead of one mixed total ranking: `strict_mean_std_rsp`, `strict_sota`, `observation_only`, and `siouxfalls_shared_v1_all_projects` as the cross-project capability portrait.
+- Shared comparison outputs now also keep a scientific layering contract instead of one mixed total ranking: `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and `siouxfalls_shared_v1_all_projects` as the cross-project capability portrait.
 
 Current shared batch snapshot:
 
-- `DDP_R`: Mean-Std CTP shared-eval batch benchmark; public primary metric is `empirical_mean_std_objective = 16.773955276304513`, with `competitive_ratio = 1.050337136304009` kept as the project-specific companion metric
-- `CTD_R`: per-OD shared-eval aggregation benchmark; public primary metric is `empirical_mean_std_objective = 17.350817526243347`, with `empirical_sota_at_T = 0.7431640625` kept as the supplementary success-rate field
-- `GP3_R`: planning-style shared-eval batch benchmark; public primary metric is `empirical_mean_std_objective = 17.350981006939143`, with `max_relative_gap = 0.005037588777674364` kept as the project-specific companion metric
-- `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is `empirical_sota_at_T = 0.273333340883255`
-- `FMA_R`: non-learning multi-OD batch summary benchmark; public primary metric is `sota_lower_bound = 0.9219237669255471`, with `empirical_sota_at_T = 0.9950524795913955` kept as the empirical companion field
-- `GP4_R`: Gaussian GP4 online-rollout batch benchmark; public primary metric is `empirical_sota_at_T = 0.71875`
-- `GE_DDRL_R`: training-core shared-eval aggregate benchmark; `task_family = Universal` and the public anchor metric is `empirical_sota_at_T = 0.7734375`
+- `DDP_R`: Mean-Std CTP shared-eval batch benchmark; public primary metric is `empirical_mean_std_objective = 11.945378855963902`, with `competitive_ratio = 1.0419925379374468` kept as the project-specific companion metric
+- `CTD_R`: per-OD shared-eval aggregation benchmark over the tuned five-OD surface; public primary metric is `empirical_mean_std_objective = 12.49669616129709`, with `empirical_sota_at_T = 0.7146484375` kept as the supplementary success-rate field
+- `GP3_R`: planning-style shared-eval batch benchmark; public primary metric is `empirical_mean_std_objective = 12.485936971393865`, with `max_relative_gap = 0.00858867348521367` kept as the project-specific companion metric
+- `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is `empirical_sota_at_T = 0.4333333373069763`
+- `FMA_R`: non-learning multi-OD batch summary benchmark; public primary metric is `sota_lower_bound = 0.9633849617157647`, with `empirical_sota_at_T = 0.9980209918365581` kept as the empirical companion field
+- `GP4_R`: Gaussian GP4 online-rollout batch benchmark; public primary metric is `empirical_sota_at_T = 0.69375`
+- `GE_DDRL_R`: training-core shared-eval aggregate benchmark; `task_family = Universal` and the public anchor metric is `empirical_sota_at_T = 0.74375`
 
 Interpret those rows with care:
 
@@ -118,7 +119,7 @@ Interpret those rows with care:
 - `FMA_R` remains a non-learning multi-OD summary benchmark.
 - `GP4_R` remains framework-aligned on the current formal shared path; current child traces still remain close to shortest-path behavior rather than showing a clearly different GP4 routing policy.
 - `GE_DDRL_R` remains a shared-eval aggregate over repeated single-OD `training_core` runs, keeps `task_family = Universal`, and its public timing is still dominated by offline training time rather than online rollout.
-- The maintained paper-facing comparison structure is now layered rather than flat: `CTD_R` plus `GP3_R` define the strict Mean-Std RSP leaderboard, `SEGAC_R` plus `GP4_R` plus `GE_DDRL_R` define the strict SOTA leaderboard, `FMA_R` plus `DDP_R` remain observation-only rows, and all seven rows remain visible in the capability portrait.
+- The maintained paper-facing comparison structure is now layered rather than flat: `CTD_R` plus `GP3_R` define the strict Mean-Std RSP leaderboard, `SEGAC_R` plus `GP4_R` define the shared on-time core, `GE_DDRL_R` stays visible on that same on-time view without losing its `Universal` task-family label, `FMA_R` plus `DDP_R` remain observation-only rows, and all seven rows remain visible in the capability portrait.
 
 ## Next Priorities
 

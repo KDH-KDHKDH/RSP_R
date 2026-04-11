@@ -50,7 +50,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `GP4_R`
   - `GE_DDRL_R`
 - Current maintained default OD usage:
-  - `shared_eval` is the maintained formal train/eval OD set for the repository-level shared batch comparison surface.
+  - `shared_eval` is the maintained formal train/eval OD set for the repository-level shared batch comparison surface, and it now contains five OD pairs.
   - `shared_smoke` is retained only for smoke-style project checks.
 - Shared benchmark lineage:
   - Canonical root files now live under `data/datasets/siouxfalls/`.
@@ -70,7 +70,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `data/datasets/chengdu/`
   - `data/datasets/siouxfalls/`
 - Shared benchmark adaptation:
-  - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`
+  - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`, using the tuned five-OD `shared_eval` surface
   - Maintained shared public rows now keep `task_family = CTP` with `empirical_mean_std_objective` as the primary metric and `competitive_ratio` as the DDP-specific companion metric
 - Main assets:
   - `Chengdu-weekday-offpeak.xlsx`
@@ -113,7 +113,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `data/datasets/siouxfalls/`
   - `data/datasets/chengdu/`
 - Shared benchmark adaptation:
-  - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`
+  - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`, using the tuned five-OD `shared_eval` surface
   - maintained shared public rows keep `task_family = Mean-Std`, `empirical_mean_std_objective` as the primary metric, and `max_relative_gap` as the planning-gap companion field
   - maintained public Chengdu scenarios now read `data/datasets/chengdu/edges_<scenario>.csv` directly and use `GP3/chengdu_mapA.mat` only for structure-alignment validation on the approximate public path
 
@@ -151,7 +151,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `GE_DDRL_R/configs/scenarios/*.yaml`
   - `GE_DDRL_R/src/ge_ddrl_r/eval/io.py`
 - Shared benchmark adaptation:
-  - `siouxfalls_shared_v1` is adapted directly through the canonical root edge table `data/datasets/siouxfalls/edges.csv`, with maintained `cost_std/cost_var` consumed from that table on the `training_core` formal path
+  - `siouxfalls_shared_v1` is adapted directly through the canonical root edge table `data/datasets/siouxfalls/edges.csv`, with maintained `cost_std/cost_var` consumed from that table on the `training_core` formal path and the tuned five-OD `shared_eval` contract
 - Notes:
   - `GE_DDRL/` is read-only audit/reference code, not a formal runtime entrypoint.
   - `GE_DDRL_R` formal runs and outputs should stay inside its own `scripts/` and `artifacts/`.

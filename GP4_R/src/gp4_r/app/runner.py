@@ -86,6 +86,8 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[st
             "prior_knowledge": "covariance",
             "output_type": "dynamic_policy",
             "supports_unseen_destination": False,
+            "paper_supports_unseen_destination": False,
+            "reproduction_supports_unseen_destination": False,
             "supports_dynamic_policy": True,
             "project_specific_metric_name": "backbone_sample_count",
             "project_specific_metric_value": result.get("backbone_sample_count"),

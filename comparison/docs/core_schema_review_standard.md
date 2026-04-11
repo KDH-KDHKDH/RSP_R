@@ -44,8 +44,15 @@ Always require every comparison row to expose these core fields:
 - Always allow project-specific and track-specific extension fields after the core fields are satisfied.
 - Never remove project-specific fields only to force fake schema uniformity.
 
+## Capability Field Rules
+
+- Always treat `supports_unseen_destination` as the current public reproduction fact.
+- Always expose `paper_supports_unseen_destination`, `reproduction_supports_unseen_destination`, and `capability_mismatch_note` when a paper claim and the maintained public reproduction differ.
+- Always keep `evaluation_contract` and `time_contract` alongside capability portrait rows so capability summaries remain tied to an explicit evaluation boundary.
+
 ## Review Checks
 
 - Always verify that every generated CSV and JSON row includes the full core field set.
 - Always verify that `metric_name`, `evaluation_contract`, and `time_contract` remain explicit before reading `metric_value` or timing numbers.
 - Always verify that `track_group`, `paper_role`, and `maturity_level` match the current benchmark intent.
+- Always verify that capability portrait fields do not silently mix paper claims with current reproduced capability.

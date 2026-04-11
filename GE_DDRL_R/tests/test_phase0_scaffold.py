@@ -96,7 +96,7 @@ def test_loaders_parse_shared_defaults() -> None:
 
     batch = load_run_config(PROJECT_ROOT / "configs/runs/sioux_shared_benchmark_batch.yaml")
     assert batch["mode"] == "batch"
-    assert batch["od_pairs"] == [[1, 24], [2, 13]]
+    assert batch["od_pairs"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
     assert batch["origin"] is None
     assert batch["destination"] is None
 
@@ -221,8 +221,8 @@ def test_batch_run_aggregates_single_od_reports() -> None:
 
         assert result["mode"] == "batch"
         assert result["metric_name"] == "empirical_sota_at_T"
-        assert result["record_count"] == 2
-        assert result["od_pair_count"] == 2
+        assert result["record_count"] == 5
+        assert result["od_pair_count"] == 5
         assert result["summary"]["metric_name"] == "empirical_sota_at_T"
         assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
         assert result["evaluation_contract"] == "shared_eval_aggregate_of_single_training_core_runs"
@@ -240,8 +240,8 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert benchmark_report["benchmark_name"] == "siouxfalls_shared_v1"
         assert benchmark_report["benchmark_rows"][0]["metric_name"] == "empirical_sota_at_T"
         assert benchmark_report["benchmark_rows"][0]["task_family"] == "Universal"
-        assert benchmark_report["benchmark_rows"][0]["record_count"] == 2
-        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 2
+        assert benchmark_report["benchmark_rows"][0]["record_count"] == 5
+        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 5
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 

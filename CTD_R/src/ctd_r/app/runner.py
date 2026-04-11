@@ -179,6 +179,8 @@ def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig
                 "prior_knowledge": "samples",
                 "output_type": "policy_network",
                 "supports_unseen_destination": False,
+                "paper_supports_unseen_destination": False,
+                "reproduction_supports_unseen_destination": False,
                 "supports_dynamic_policy": True,
                 "project_specific_metric_name": "episodes_ran",
                 "project_specific_metric_value": summary.get("config", {}).get("episodes") if isinstance(summary.get("config"), dict) else None,

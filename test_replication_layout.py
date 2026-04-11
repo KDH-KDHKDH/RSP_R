@@ -547,7 +547,7 @@ def test_siouxfalls_canonical_dataset_is_populated() -> None:
 
     odlists_payload = yaml.safe_load((REPO_ROOT / "data/datasets/siouxfalls/odlists.yaml").read_text(encoding="utf-8"))
     assert odlists_payload["od_lists"]["shared_smoke"] == [[1, 24], [2, 13]]
-    assert odlists_payload["od_lists"]["shared_eval"] == [[1, 24], [2, 13]]
+    assert odlists_payload["od_lists"]["shared_eval"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
     assert odlists_payload["od_lists"]["shared_eval_od_1_24"] == [[1, 24]]
     assert odlists_payload["od_lists"]["shared_eval_od_2_13"] == [[2, 13]]
     assert odlists_payload["od_lists"]["learning_single_od"] == [[1, 24]]

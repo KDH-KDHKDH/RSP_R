@@ -1,3 +1,35 @@
+## 2026-04-11 - SiouxFalls 共享面对齐到 tuned 5-OD 正式结果
+
+- 将 `data/datasets/siouxfalls/odlists.yaml` 中的 `shared_eval` 扩展为 5 个共享 OD：`1->24`、`2->13`、`6->20`、`8->16`、`10->22`，并保持 `shared_smoke` 继续只用于轻量检查。
+- 同步 `CTD_R`、`GP3_R`、`GP4_R`、`SEGAC_R`、`GE_DDRL_R`、`FMA_R`、`DDP_R` 受影响的 batch 测试断言，使 shared batch 正式面对齐新的 5-OD 合同；`DDP_R` 的 shared batch `od_limit` 也提升到 5。
+- 重新运行 7 个项目的 `siouxfalls_shared_v1` 正式 batch 路径，得到当前 tuned 五 OD 主指标：
+  - `CTD_R`: `empirical_mean_std_objective = 12.49669616129709`
+  - `GP3_R`: `empirical_mean_std_objective = 12.485936971393865`
+  - `DDP_R`: `empirical_mean_std_objective = 11.945378855963902`
+  - `SEGAC_R`: `empirical_sota_at_T = 0.4333333373069763`
+  - `GP4_R`: `empirical_sota_at_T = 0.69375`
+  - `GE_DDRL_R`: `empirical_sota_at_T = 0.74375`
+  - `FMA_R`: `sota_lower_bound = 0.9633849617157647`
+- 同步更新根 `README.md`、`PLAN.md`、`comparison/README.md`、`data/datasets/siouxfalls/README.md` 与相关项目 README，把 `siouxfalls_shared_v1` 明确写成 tuned 五 OD shared surface，并去除旧 snapshot / 五项目表述。
+
+## 2026-04-11 - comparison 分层总表直接落盘
+
+- 在 `comparison/runner.py` 中新增 scientific layer artifact 导出：`strict_mean_std_rsp`、`shared_on_time_view`、`observation_only`、`capability_portrait` 现在都会各自产生独立的 `comparison_total_table_<layer>.json/.csv`，不再要求下游从 `comparison_total_table.json` 的嵌套 summary 手工拆层。
+- 扩展 `comparison_index.json` 的 `total_table` 索引，新增 `scientific_layer_artifacts`，使分层总表成为可发现、可稳定消费的正式产物。
+- 更新 `comparison/README.md`、`comparison/outputs/README.md`、`comparison/docs/track_layering_plan.md` 与根 `PLAN.md`，同步说明四层分组除了保留在总表 summary 中，也会作为独立文件直接落盘。
+- 补充 `comparison/tests/test_runner.py` 回归断言，验证分层总表文件被实际生成且索引可发现。
+
+## 2026-04-11 - comparison 能力画像语义补齐与分层文档校正
+
+- 为 `CTD_R`、`DDP_R`、`GP3_R`、`GP4_R`、`FMA_R` 的 project-side benchmark row 补齐 `paper_supports_unseen_destination` 与 `reproduction_supports_unseen_destination` 字段，并补充对应回归测试，统一 `supports_unseen_destination` 作为“当前 public reproduction 事实”的语义。
+- 在 `comparison/runner.py` 中补齐 capability 字段默认注入逻辑，使旧的正式 `benchmark_report.json` 在不重跑子项目的前提下也能稳定生成完整的 capability portrait；同时把 `comparison_total_review.md` 的能力画像表扩展为 `public/paper/reproduction unseen destination + time_contract + mismatch_note`。
+- 更新 `comparison/README.md`、`comparison/configs/README.md`、`comparison/docs/core_schema_review_standard.md`、`comparison/docs/track_layering_plan.md`、`comparison/configs/benchmarks/siouxfalls_shared_v1.yaml`、`comparison/outputs/README.md` 与根 `PLAN.md`，去除旧的三项目/五项目表述，并把 shared surface 的 scientific layering 与 capability 语义写清楚。
+- 重新生成 `comparison/outputs/` 默认产物，并验证：
+  - `conda run -n wangdao python -m pytest -q comparison/tests/test_runner.py`
+  - `conda run -n wangdao python -m pytest -q CTD_R/tests/test_single_run.py CTD_R/tests/test_batch_run.py GP3_R/tests/test_batch_run.py GP4_R/tests/test_phase0_scaffold.py FMA_R/tests/test_phase1_single_run.py DDP_R/tests/test_phase1_skeleton.py`
+  - `conda run -n wangdao python -m pytest -q test_replication_layout.py`
+  - `conda run -n wangdao python comparison/scripts/run_all_tracks.py`
+
 ## 2026-04-11 - GP3_R 并入共享对比面并收口 Mean-Std 样板
 
 - 为 `GP3_R` 补齐 `PLAN.md`，并将项目文档面收口到 `README.md + PLAN.md + boundary READMEs`；共享 `SiouxFalls` 正式路径改为直接读取仓库根 `data/datasets/siouxfalls/edges.csv` 与 `data/datasets/siouxfalls/odlists.yaml`，不再继续维持旧的 public adapter 作为 formal 主接口。
@@ -453,3 +485,15 @@
 - 新增 `comparison/docs/siouxfalls_shared_scientific_audit.md`，记录 7 个项目在 paper / original repo / reproduction 三向审计下的紧凑证据矩阵和当前分组依据，并在 `comparison/docs/README.md` 与布局测试中纳入维护面。
 - 将 `GP3_R` 的公共 gap 字段从语义含糊的 `final_gap / max_final_gap` 收敛为与原算法相符的 `relative_gap / max_relative_gap`，同步更新 `GP3_R/src/gp3_r/eval/metrics.py`、`GP3_R/src/gp3_r/app/runner.py`、`GP3_R/README.md` 和相关测试。
 - 同步更新根 `README.md`、`PLAN.md` 与仓库布局测试，使仓库级文档、comparison 输出和项目侧公共字段保持同一口径。
+## 2026-04-11 - 收紧 shared comparison 分层语义并修复公共字段误导
+
+- 将 shared `SiouxFalls` comparison 分层从 `strict_mean_std_rsp / strict_sota / observation_only` 收敛为 `strict_mean_std_rsp / shared_on_time_view / observation_only / capability_portrait`，避免把 `GE_DDRL_R` 压扁成纯 `SOTA` 行。
+- 在 comparison 聚合字段中补充 `comparison_view_role`、`shared_metric_comparable` 以及 capability 相关解释字段，降低 machine-readable 总表被误读成七项目统一总榜的风险。
+- 为 `SEGAC_R` 公共 row 补充 paper vs reproduction 的 unseen-destination 语义区分，保持论文声明与当前复现验证边界同时可见。
+- 收口 `GP3_R` 公共 gap 语义到 `relative_gap / max_relative_gap`，仅保留内部 `final_gap` 兼容别名。
+- 为 `FMA_R` shared batch report 补充 baseline/reproduction/diff 审计摘要，并明确当前 public row 是 bound-focused approximation summary，而不是动态策略基准。
+- 在 `GE_DDRL_R` 公共 row 和 comparison 文案中补强 `Universal` 主任务族语义。
+## 2026-04-11 - 更新 SiouxFalls 共享比较面为 5 OD 调优版
+
+- 更新 `README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`、`comparison/README.md`、`comparison/configs/benchmarks/siouxfalls_shared_v1.yaml` 和 `data/datasets/siouxfalls/README.md`，把 `shared_eval` 明确写成 5 个 OD 的 tuned 共享训练/评估面，并把 `siouxfalls_shared_v1` 明确为 tuned 5-OD comparison surface。
+- 保持项目算法文件不变，不回退任何既有修改，只同步根文档与 comparison 配置的公开口径。

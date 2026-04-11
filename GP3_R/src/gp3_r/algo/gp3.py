@@ -151,8 +151,8 @@ def run_gp3(
         status = "max_iterations_reached"
         iteration_count = max_iterations
 
-    final_gap = _relative_gap(t_max=t_max, t_min=t_min)
-    if final_gap <= gap_tolerance:
+    relative_gap = _relative_gap(t_max=t_max, t_min=t_min)
+    if relative_gap <= gap_tolerance:
         status = "converged"
     exact_fallback_used = bool(qp_fallback_count or variance_fallback_used)
     if progress_callback is not None:
@@ -162,7 +162,8 @@ def run_gp3(
                 "zeta": zeta,
                 "status": status,
                 "iteration_count": iteration_count,
-                "final_gap": final_gap,
+                "final_gap": relative_gap,
+                "relative_gap": relative_gap,
                 "t_min": float(t_min),
                 "t_max": float(t_max),
                 "best_objective": best_path.objective_value,
@@ -177,7 +178,8 @@ def run_gp3(
         "let_path": let_path,
         "variance_path": variance_path,
         "iteration_count": iteration_count,
-        "final_gap": final_gap,
+        "relative_gap": relative_gap,
+        "final_gap": relative_gap,
         "lower_bound_history": lower_bound_history,
         "upper_bound_history": upper_bound_history,
         "gap_history": gap_history,
