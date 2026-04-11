@@ -10,10 +10,10 @@
 - `scenarios/simple_parallel_smoke.yaml`
 - `scenarios/sioux_public_smoke.yaml`
 - `scenarios/siouxfalls_shared_v1.yaml`
-- `scenarios/chengdu_weekend_offpeak_stub.yaml`
-- `scenarios/chengdu_weekend_peak_stub.yaml`
-- `scenarios/chengdu_weekday_offpeak_stub.yaml`
-- `scenarios/chengdu_weekday_peak_stub.yaml`
+- `scenarios/chengdu_weekend_offpeak.yaml`
+- `scenarios/chengdu_weekend_peak.yaml`
+- `scenarios/chengdu_weekday_offpeak.yaml`
+- `scenarios/chengdu_weekday_peak.yaml`
 
 ## Public Runs
 
@@ -23,15 +23,22 @@
 - `runs/siouxfalls_shared_smoke.yaml`
 - `runs/siouxfalls_shared_batch.yaml`
 - `runs/siouxfalls_shared_matrix.yaml`
-- `runs/chengdu_weekday_peak_stub.yaml`
+- `runs/chengdu_weekday_peak.yaml`
 - `runs/template_matrix_smoke.yaml`
 
-Shared public adapter contract:
+Shared formal `SiouxFalls` contract:
 
 - `scenario = siouxfalls_shared_v1`
-- `dataset_mode = gp3_public_mat_with_shared_od_adapter`
-- `graph source = GP3 public Sioux .mat assets`
-- `od source = ../../../comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml`
+- `dataset_mode = root_siouxfalls_canonical_edges`
+- `graph source = ../../../data/datasets/siouxfalls/edges.csv`
+- `od source = ../../../data/datasets/siouxfalls/odlists.yaml`
+- `od_mode = single | multi`
+- `train_ods_ref = shared_eval`
+- `eval_ods_ref = shared_eval`
+- shared benchmark outputs now write to `artifacts/official/benchmarks/siouxfalls_shared_v1/<run_name>/`
+- shared benchmark reports keep `metric_name = empirical_mean_std_objective`
+- shared benchmark reports keep `mean_std_objective_source` visible on the public row
+- shared benchmark reports keep one planning-gap companion metric on the public row and retain pooled diagnostics only in `native_metrics`
 
 ## Comparison Runs
 
@@ -42,9 +49,9 @@ Shared public adapter contract:
 Current Chengdu comparison runs intentionally stay approximate:
 
 - graph structure comes from `GP3/chengdu_mapA.mat`
-- edge moments come from `DDP/experiment/*.xlsx`
-- `covariance_strategy = diagonal_from_sigma`
-- results must therefore expose `dataset_mode = chengdu_stub_from_ddp_xlsx` and `covariance_mode = diagonal_from_sigma`
+- edge moments now come from root canonical `data/datasets/chengdu/edges_<scenario>.csv`
+- `covariance_strategy = diagonal_from_edge_cost_var`
+- results therefore expose `dataset_mode = root_chengdu_canonical_edges` and `covariance_mode = diagonal_from_edge_cost_var`
 
 ## Runtime Config
 

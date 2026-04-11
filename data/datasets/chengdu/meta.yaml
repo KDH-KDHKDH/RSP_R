@@ -1,10 +1,29 @@
 dataset: chengdu
 schema_version: dataset_meta.v1
 benchmark_tier: primary
-status: scaffold_only
+status: canonical_ready
 canonical_files:
-  edges_csv: edges.csv
+  edges_topology_csv: edges_topology.csv
+  scenario_edges_csvs:
+    weekday_offpeak: edges_weekday_offpeak.csv
+    weekday_peak: edges_weekday_peak.csv
+    weekend_offpeak: edges_weekend_offpeak.csv
+    weekend_peak: edges_weekend_peak.csv
   odlists_yaml: odlists.yaml
+canonical_semantics:
+  node_id_base: 1
+  edge_count: 5943
+  node_count: 1902
+  scenario_names:
+    - weekday_offpeak
+    - weekday_peak
+    - weekend_offpeak
+    - weekend_peak
+  od_pair_count: 30
+  free_flow_time_source: scenario_cost_mean_placeholder
+  capacity_source: unavailable_placeholder_zero
+  cost_var_source: source_sigma_squared
+  traversal_probability_source: source_prob_column
 source_lineage:
   - DDP/experiment/Chengdu-weekday-offpeak.xlsx
   - DDP/experiment/Chengdu-weekday-peak.xlsx
@@ -12,3 +31,8 @@ source_lineage:
   - DDP/experiment/Chengdu-weekend-peak.xlsx
   - DDP/experiment/Chengdu_OD_pair.xlsx
   - GP3/chengdu_mapA.mat
+migration_notes:
+  - Canonical root Chengdu data now keeps one shared topology file plus four maintained public scenario edge tables.
+  - Canonical scenario edge tables now precompute cost_mean, cost_var, and cost_std in the data layer, and maintained runtime projects should read those values directly.
+  - GP3 public Chengdu runs remain approximate because they still rely on the public incidence reference from GP3/chengdu_mapA.mat rather than a maintained full-covariance source.
+  - CTD_R remains blocked until the repository defines a maintained Chengdu full-demand contract.

@@ -33,15 +33,14 @@ def test_chengdu_incidence_matrix_matches_source_shape() -> None:
     assert incidence_matrix.shape == (1902, 5943)
 
 
-def test_chengdu_source_dataset_builds_diagonal_covariance_from_sigma() -> None:
+def test_root_chengdu_dataset_builds_diagonal_covariance_from_edge_var() -> None:
     snapshot = load_source_snapshot(
-        "gp3_source_dataset",
+        "root_chengdu_canonical_edges",
         {
-            "map_id": 7,
+            "edges_path": PROJECT_ROOT.parent / "data" / "datasets" / "chengdu" / "edges_weekday_peak.csv",
             "dataset_name": "Weekday_Peak",
             "incidence_mat_path": PROJECT_ROOT.parent / "GP3" / "chengdu_mapA.mat",
-            "network_xlsx_path": PROJECT_ROOT.parent / "DDP" / "experiment" / "Chengdu-weekday-peak.xlsx",
-            "covariance_strategy": "diagonal_from_sigma",
+            "covariance_strategy": "diagonal_from_edge_cost_var",
         },
     )
 
@@ -54,10 +53,10 @@ def test_chengdu_source_dataset_builds_diagonal_covariance_from_sigma() -> None:
 
 
 def test_chengdu_approximate_run_succeeds() -> None:
-    output_path = PROJECT_ROOT / "artifacts" / "tuning" / "test_chengdu_weekday_peak_stub.json"
+    output_path = PROJECT_ROOT / "artifacts" / "tuning" / "test_chengdu_weekday_peak.json"
     if output_path.exists():
         output_path.unlink()
-    run_config = load_single_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak_stub.yaml")
+    run_config = load_single_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak.yaml")
     run_config = run_config.__class__(
         mode=run_config.mode,
         run_name=run_config.run_name,
@@ -67,6 +66,8 @@ def test_chengdu_approximate_run_succeeds() -> None:
         origin=run_config.origin,
         destination=run_config.destination,
         zeta=run_config.zeta,
+        budget_alpha=run_config.budget_alpha,
+        evaluation_samples=run_config.evaluation_samples,
         gap_tolerance=run_config.gap_tolerance,
         max_iterations=run_config.max_iterations,
         solver_backend=run_config.solver_backend,
@@ -80,6 +81,10 @@ def test_chengdu_approximate_run_succeeds() -> None:
             ckpt_name_pattern="{name_token}_{mode}_{ts}_iter_{iteration}_{tag}.ckpt.json",
         ),
         runtime=run_config.runtime,
+        od_mode=run_config.od_mode,
+        train_ods_ref=run_config.train_ods_ref,
+        eval_ods_ref=run_config.eval_ods_ref,
+        benchmark=run_config.benchmark,
         source=run_config.source,
         config_paths=run_config.config_paths,
     )
@@ -89,7 +94,7 @@ def test_chengdu_approximate_run_succeeds() -> None:
     assert result["status"] in {"converged", "max_iterations_reached"}
     assert result["source_alignment_mode"] == "dual_source_approx"
     assert result["source_map_id"] == 7
-    assert result["dataset_options"]["covariance_strategy"] == "diagonal_from_sigma"
+    assert result["dataset_options"]["covariance_strategy"] == "diagonal_from_edge_cost_var"
     assert result["exact_fallback_enabled"] is False
     assert result["runtime"]["event_log_path"].endswith(".jsonl")
     assert output_path.is_file()

@@ -1,0 +1,20 @@
+name: chengdu_weekend_offpeak
+dataset:
+  kind: root_chengdu_canonical_edges
+  edges_path: ../../../data/datasets/chengdu/edges_weekend_offpeak.csv
+  incidence_mat_path: ../../../GP3/chengdu_mapA.mat
+  dataset_name: Weekend_Offpeak
+  covariance_strategy: diagonal_from_edge_cost_var
+od:
+  origin: 1
+  destination: 81
+od_path: ../../../data/datasets/chengdu/odlists.yaml
+od_mode: single
+eval_ods_ref: shared_smoke
+source_repo: GP3
+source_entrypoints:
+  matlab: main_chengdu_time.m
+  python: func.py::Map.generate_real_map(map_id=4)
+source_alignment_mode: dual_source_approx
+source_map_id: 4
+source_dataset_name: Weekend_Offpeak

@@ -155,12 +155,13 @@ def test_validate_config_dict_rejects_invalid_shared_od_mode() -> None:
         )
 
 
-def test_load_network_table_reads_real_chengdu_file() -> None:
-    table = load_network_table(PROJECT_ROOT.parent / "DDP" / "experiment" / "Chengdu-weekend-offpeak.xlsx")
+def test_load_network_table_reads_root_chengdu_edges_csv() -> None:
+    table = load_network_table(PROJECT_ROOT.parent / "data" / "datasets" / "chengdu" / "edges_weekend_offpeak.csv")
     assert len(table.rows) == 5943
     assert table.rows[0].start_node == 1
     assert table.rows[0].end_node == 17
     assert table.rows[0].mean_cost == pytest.approx(85.42418324)
+    assert table.rows[0].std_cost > 0.0
 
 
 def test_load_network_table_reads_root_siouxfalls_edges_csv() -> None:
@@ -185,6 +186,18 @@ def test_load_run_config_reads_shared_siouxfalls_root_contract() -> None:
     assert config.od_pairs == ((1, 24),)
     assert config.benchmark is not None
     assert config.benchmark.metric_name == "empirical_mean_std_objective"
+
+
+def test_load_run_config_reads_root_chengdu_contract() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/chengdu_smoke.yaml")
+    assert config.scenario_name == "chengdu_weekend_offpeak"
+    assert config.network_path.name == "edges_weekend_offpeak.csv"
+    assert config.od_path.name == "odlists.yaml"
+    assert config.dataset_mode == "root_chengdu_canonical_edges"
+    assert config.od_mode == "multi"
+    assert config.eval_ods_ref == "shared_eval"
+    assert config.od_pairs is not None
+    assert config.od_pairs[0] == (1, 81)
 
 
 def test_build_network_and_compute_let_on_toy_graph() -> None:

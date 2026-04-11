@@ -27,3 +27,9 @@ Dataset support snapshot:
 Authoritative machine-readable mapping:
 
 - `data/registry/adapter_mapping.yaml`
+
+Current Chengdu note:
+
+- `chengdu` now keeps one shared topology file plus four maintained scenario edge tables at the root.
+- `DDP_R` and `GP3_R` now read the root canonical Chengdu scenario tables directly on their maintained public paths.
+- `GP3_R` still exposes an approximate public Chengdu contract because it validates the canonical edge table against `GP3/chengdu_mapA.mat` rather than a maintained full-covariance source.

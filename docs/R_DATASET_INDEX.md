@@ -29,9 +29,10 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - Current implementation snapshot:
   - `data/datasets/siouxfalls/` is now populated with canonical `edges.csv`, `odlists.yaml`, `demand.csv`, and `meta.yaml` generated from the public TNTP source files.
   - The current canonical `siouxfalls` edge table now keeps the maintained non-zero variance baseline directly in `edges.csv`; formal consumers should not depend on temporary sibling edge variants.
-  - `data/datasets/chengdu/` and `data/datasets/anaheim/` still exist as canonical file scaffolds.
-  - `data/registry/datasets.yaml` now marks `siouxfalls` as `canonical_ready`, while `chengdu` and `anaheim` remain `scaffold_only`.
+  - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with `edges_topology.csv` plus `edges_weekday_offpeak.csv`, `edges_weekday_peak.csv`, `edges_weekend_offpeak.csv`, and `edges_weekend_peak.csv`.
+  - `data/registry/datasets.yaml` now marks `siouxfalls` and `chengdu` as `canonical_ready`, while `anaheim` remains `scaffold_only`.
   - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now use the repository-root shared `SiouxFalls` dataset in their maintained runtime paths.
+  - `DDP_R` and `GP3_R` now use the repository-root canonical `chengdu` family in their maintained public paths.
   - Remaining projects may still be transitional until their adapters are simplified.
 
 ## Shared Public Benchmark Layer
@@ -43,6 +44,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - Current shared-benchmark consumers:
   - `DDP_R`
   - `CTD_R`
+  - `GP3_R`
   - `SEGAC_R`
   - `FMA_R`
   - `GP4_R`
@@ -55,12 +57,14 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - Root canonical files were generated from `CTD_R/data/TransportationNetworks/SiouxFalls/`.
   - The maintained runtime surface is intentionally flat at the dataset-family level: `edges.csv`, `demand.csv`, `odlists.yaml`, and `meta.yaml` stay together under `data/datasets/siouxfalls/`.
   - Projects may adapt the shared benchmark into project-local formats, but the benchmark name and OD definitions stay repository-level.
-  - Root `data/` is now the canonical source for the `SiouxFalls` family, and the current main sample runtime paths of `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` already consume it directly.
+  - Root `data/` is now the canonical source for the `SiouxFalls` family, and the current main sample runtime paths of `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` already consume it directly or through a thin maintained root-data adapter.
   - `CTD_R` maintained shared runs now read canonical `cost_std/cost_var` from the root edge table directly; `nu + seed` sigma generation is no longer part of the maintained shared path.
 
 ## DDP_R
 
-- Canonical data root: `DDP/experiment/`
+- Maintained runtime data root: `data/datasets/chengdu/`
+- Legacy audit assets retained in place:
+  - `DDP/experiment/`
 - Used by: `DDP_R/configs/scenarios/*.yaml`
 - Repository-level canonical target:
   - `data/datasets/chengdu/`
@@ -74,7 +78,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `Chengdu-weekend-offpeak.xlsx`
   - `Chengdu-weekend-peak.xlsx`
   - `Chengdu_OD_pair.xlsx`
-  - `chengdu` remains transitional and has not yet migrated to canonical root data
+  - maintained public Chengdu scenarios now read `data/datasets/chengdu/edges_<scenario>.csv`
 
 ## CTD_R
 
@@ -102,13 +106,16 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 ## GP3_R
 
 - Canonical data roots:
+  - `data/datasets/siouxfalls/`
+  - `data/datasets/chengdu/`
   - `GP3/` public source assets
-  - `DDP/experiment/` Chengdu `.xlsx`
 - Repository-level canonical target:
   - `data/datasets/siouxfalls/`
   - `data/datasets/chengdu/`
 - Shared benchmark adaptation:
-  - `siouxfalls_shared_v1` reuses the public GP3 Sioux `.mat` assets and repository-level shared ODs from `data/datasets/siouxfalls/odlists.yaml`
+  - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`
+  - maintained shared public rows keep `task_family = Mean-Std`, `empirical_mean_std_objective` as the primary metric, and one planning-gap companion field
+  - maintained public Chengdu scenarios now read `data/datasets/chengdu/edges_<scenario>.csv` directly and use `GP3/chengdu_mapA.mat` only for structure-alignment validation on the approximate public path
 
 ## SEGAC_R
 
@@ -128,6 +135,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `data/datasets/siouxfalls/odlists.yaml`
 - Repository-level canonical target:
   - `data/datasets/siouxfalls/`
+-  - `data/datasets/chengdu/`
 - Shared benchmark adaptation: reads the canonical root edge table directly for `siouxfalls_shared_v1` and keeps `canonical_edge_var` as the only maintained formal variance path
 
 ## GE_DDRL_R
@@ -137,6 +145,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `GE_DDRL/` upstream reference code snapshot
 - Repository-level canonical target:
   - `data/datasets/siouxfalls/`
+-  - `data/datasets/chengdu/`
   - `data/datasets/anaheim/`
 - Used by:
   - `GE_DDRL_R/configs/scenarios/*.yaml`
@@ -146,3 +155,13 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - Notes:
   - `GE_DDRL/` is read-only audit/reference code, not a formal runtime entrypoint.
   - `GE_DDRL_R` formal runs and outputs should stay inside its own `scripts/` and `artifacts/`.
+
+## Current Chengdu Readiness Audit
+
+- `DDP_R`: ready and already switched; current root Chengdu data fully satisfies its maintained public path.
+- `GP3_R`: ready and already switched; current root Chengdu data fully satisfies its maintained public path, while `chengdu_mapA.mat` remains a structure-alignment reference only.
+- `SEGAC_R`: data-ready; current missing work is runner and scenario admission, not missing edge columns.
+- `FMA_R`: data-ready; current missing work is runner and scenario admission, not missing edge columns.
+- `GP4_R`: data-ready; current missing work is removal of Sioux-only runtime guards, not missing edge columns.
+- `GE_DDRL_R`: data-ready; current missing work is removal of Sioux-only dataset-mode guards, not missing edge columns.
+- `CTD_R`: not data-ready; current missing work is a maintained Chengdu demand contract rather than additional edge fields.

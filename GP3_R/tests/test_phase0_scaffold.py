@@ -26,12 +26,7 @@ def _workspace_temp_dir() -> Path:
 def test_phase0_docs_exist() -> None:
     expected_docs = [
         "README.md",
-        "docs/README.md",
-        "docs/project_status.md",
-        "docs/review_standard.md",
-        "docs/source_alignment_audit.md",
-        "docs/result_audit.md",
-        "docs/result_schema.md",
+        "PLAN.md",
         "configs/README.md",
         "scripts/README.md",
         "outputs/README.md",
@@ -67,10 +62,10 @@ def test_phase0_scaffold_exists() -> None:
         "configs/scenarios/simple_parallel_smoke.yaml",
         "configs/scenarios/sioux_public_smoke.yaml",
         "configs/scenarios/siouxfalls_shared_v1.yaml",
-        "configs/scenarios/chengdu_weekend_offpeak_stub.yaml",
-        "configs/scenarios/chengdu_weekend_peak_stub.yaml",
-        "configs/scenarios/chengdu_weekday_offpeak_stub.yaml",
-        "configs/scenarios/chengdu_weekday_peak_stub.yaml",
+        "configs/scenarios/chengdu_weekend_offpeak.yaml",
+        "configs/scenarios/chengdu_weekend_peak.yaml",
+        "configs/scenarios/chengdu_weekday_offpeak.yaml",
+        "configs/scenarios/chengdu_weekday_peak.yaml",
         "configs/presets/gp3_default.yaml",
         "configs/runs/simple_smoke.yaml",
         "configs/runs/sioux_smoke.yaml",
@@ -78,7 +73,7 @@ def test_phase0_scaffold_exists() -> None:
         "configs/runs/siouxfalls_shared_smoke.yaml",
         "configs/runs/siouxfalls_shared_batch.yaml",
         "configs/runs/siouxfalls_shared_matrix.yaml",
-        "configs/runs/chengdu_weekday_peak_stub.yaml",
+        "configs/runs/chengdu_weekday_peak.yaml",
         "configs/runs/template_matrix_smoke.yaml",
         "configs/runs/simple_checkpoint_smoke.yaml",
         "tests/test_runlog.py",
@@ -106,23 +101,33 @@ def test_loaders_parse_expected_defaults() -> None:
     shared_single = load_single_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_smoke.yaml")
     assert shared_single.scenario_name == "siouxfalls_shared_v1"
     assert shared_single.destination == 24
+    assert shared_single.dataset_kind == "root_siouxfalls_canonical_edges"
+    assert shared_single.od_mode == "single"
+    assert shared_single.train_ods_ref == "shared_eval"
+    assert shared_single.eval_ods_ref == "shared_eval"
+    assert shared_single.benchmark is not None
+    assert shared_single.benchmark.metric_name == "empirical_mean_std_objective"
 
     shared_batch = load_batch_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_batch.yaml")
     assert len(shared_batch.od_pairs) == 2
-    assert shared_batch.od_pairs[1] == (2, 23)
+    assert shared_batch.od_pairs[1] == (2, 13)
+    assert shared_batch.od_mode == "multi"
+    assert shared_batch.benchmark is not None
 
     shared_matrix = load_matrix_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_matrix.yaml")
     assert len(shared_matrix.scenario_paths) == 1
+    assert shared_matrix.benchmark is not None
 
     matrix_config = load_matrix_run_config(PROJECT_ROOT / "configs/runs/template_matrix_smoke.yaml")
     assert matrix_config.mode == "matrix"
     assert len(matrix_config.scenario_paths) == 2
     assert matrix_config.zetas == (1.0,)
 
-    chengdu_scenario = load_scenario_config(PROJECT_ROOT / "configs/scenarios/chengdu_weekday_peak_stub.yaml")
+    chengdu_scenario = load_scenario_config(PROJECT_ROOT / "configs/scenarios/chengdu_weekday_peak.yaml")
     assert chengdu_scenario.source.entrypoints["python"] == "func.py::Map.generate_real_map(map_id=7)"
     assert chengdu_scenario.source.map_id == 7
     assert chengdu_scenario.dataset_options["dataset_name"] == "Weekday_Peak"
+    assert chengdu_scenario.dataset_kind == "root_chengdu_canonical_edges"
 
 
 def test_runner_mode_validation_fails_loudly() -> None:

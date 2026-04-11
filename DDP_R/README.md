@@ -5,7 +5,7 @@
 ## Current Boundary
 
 - Implement only the main `DDP` algorithm.
-- Treat [`../DDP`](/F:/project/RSPPaperReplication/DDP) as the original MATLAB audit asset and Chengdu data source.
+- Treat [`../DDP`](/F:/project/RSPPaperReplication/DDP) as the original MATLAB audit asset and Chengdu source-lineage asset.
 - Treat the current repository-level routing comparison as the full public path of `DDP policy fit + Monte Carlo evaluation`.
 - Do not describe the current stage as a full paper reproduction.
 
@@ -15,7 +15,7 @@
 - Formal entrypoints: `single / batch / matrix`
 - Comparison status: admitted on the default repository-level shared `siouxfalls_shared_v1` surface through one project-side shared batch benchmark report
 - Current Chengdu comparison contract:
-  - `dataset_mode = ddp_source_xlsx`
+  - `dataset_mode = root_chengdu_canonical_edges`
   - `evaluation_contract = mean_std_ctp_policy_fit_plus_monte_carlo_evaluation`
   - `time_contract = setup_plus_offline_policy_fit_plus_online_monte_carlo`
 - Current shared SiouxFalls contract:
@@ -59,14 +59,15 @@ conda run -n wangdao python DDP_R/scripts/run_single.py DDP_R/configs/runs/cheng
 
 ## Data And Outputs
 
-- Chengdu data comes from [`../DDP/experiment`](/F:/project/RSPPaperReplication/DDP/experiment).
+- Chengdu formal public runs now read [`../data/datasets/chengdu/`](/F:/project/RSPPaperReplication/data/datasets/chengdu/), especially the maintained `edges_<scenario>.csv` files plus [`odlists.yaml`](/F:/project/RSPPaperReplication/data/datasets/chengdu/odlists.yaml).
+- Retained Chengdu source lineage still comes from [`../DDP/experiment`](/F:/project/RSPPaperReplication/DDP/experiment).
 - Shared formal `SiouxFalls` runs read [`../data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv) and [`../data/datasets/siouxfalls/odlists.yaml`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/odlists.yaml).
 - Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
 - Each maintained shared benchmark run writes `result.json`, `benchmark_report.json`, and `logs/`.
 - Comparison and tuning outputs go to `artifacts/tuning/`.
 - Runtime logs go to `artifacts/logs/`.
 - `outputs/` remains a legacy snapshot directory.
-- `chengdu` is still a transitional path and has not yet migrated to canonical root data.
+- `chengdu` is now a root canonical four-scenario family for maintained DDP public paths.
 
 ## Read Next
 

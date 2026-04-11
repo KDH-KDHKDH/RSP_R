@@ -2,124 +2,87 @@
 
 `GP3_R` is the Python reproduction workspace for the paper *GP3: Gaussian Process Path Planning for Reliable Shortest Path in Transportation Networks*.
 
-Current boundary:
+## Current Boundary
 
-- Always implement the `GP3` main algorithm only.
-- Always treat [`../GP3`](/F:/project/RSPPaperReplication/GP3) as the source-repo audit asset.
-- Always keep public `simple` and `Sioux` runs auditable and reproducible.
-- Always treat current Chengdu runs as an approximate public benchmark rather than the original private full-covariance setting.
-- Never describe the current stage as a full reproduction of all paper experiments.
+- Implement only the `GP3` main algorithm.
+- Treat [`../GP3`](/F:/project/RSPPaperReplication/GP3) as the source-repo audit asset.
+- Keep the maintained public paths auditable and reproducible.
+- Treat current Chengdu runs as an approximate public benchmark over root canonical Chengdu scenario tables rather than the original private full-covariance setting.
 
 ## Current Status
 
 - Current rating: `Partial Reproduction`
-- Public entrypoints: `single / batch / matrix`
-- Public comparison status: included in the repository-level `routing track`
+- Formal entrypoints: `single / batch / matrix`
+- Comparison status: admitted on the default repository-level shared `siouxfalls_shared_v1` surface through one project-side shared batch benchmark report
 - Current Chengdu comparison contract:
-  - `scenario = chengdu_weekday_peak_stub`
-  - `dataset_mode = chengdu_stub_from_ddp_xlsx`
-  - `covariance_mode = diagonal_from_sigma`
-  - `evaluation_contract = single_stage_solve_only`
-  - `time_contract = offline_equals_total`
-- Current shared public adapter:
+  - `dataset_mode = root_chengdu_canonical_edges`
+  - `covariance_mode = diagonal_from_edge_cost_var`
+  - `evaluation_contract = single_stage_solve_plus_gaussian_path_rollout_eval`
+  - `time_contract = offline_solve_plus_online_gaussian_rollout_eval`
+- Current shared SiouxFalls contract:
   - `scenario = siouxfalls_shared_v1`
-  - `dataset_mode = gp3_public_mat_with_shared_od_adapter`
-  - `graph source = GP3 public Sioux .mat assets`
-  - `od source = comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml`
-
-See [`docs/result_audit.md`](/F:/project/RSPPaperReplication/GP3_R/docs/result_audit.md) for the paper-level rating and [`docs/comparison_plan.md`](/F:/project/RSPPaperReplication/GP3_R/docs/comparison_plan.md) for the comparison repair scope.
-
-## Layout
-
-```text
-GP3_R/
-  artifacts/
-    official/
-    tuning/
-    logs/
-  configs/
-    scenarios/
-    presets/
-    runs/
-  docs/
-  outputs/
-  scripts/
-  src/gp3_r/
-    algo/
-    app/
-    eval/
-  tests/
-```
+  - `dataset_mode = root_siouxfalls_canonical_edges`
+  - `task_family = Mean-Std`
+  - public primary metric keeps `empirical_mean_std_objective`
+  - public benchmark rows keep `mean_std_objective_source`
+  - public benchmark rows keep the maintained planning-gap field as the single public project-specific metric
 
 ## Environment
 
-Run:
-
 ```bash
-conda activate wangdao
-python -V
-pip install -r GP3_R/requirements.txt
+conda run -n wangdao python -V
+conda run -n wangdao pip install -r GP3_R/requirements.txt
 ```
 
-## Public Entrypoints
+## Formal Entrypoints
 
 ```bash
-python GP3_R/scripts/run_single.py GP3_R/configs/runs/simple_smoke.yaml
-python GP3_R/scripts/run_single.py GP3_R/configs/runs/sioux_smoke.yaml
-python GP3_R/scripts/run_batch.py GP3_R/configs/runs/sioux_batch_smoke.yaml
-python GP3_R/scripts/run_matrix.py GP3_R/configs/runs/template_matrix_smoke.yaml
-python GP3_R/scripts/run_single.py GP3_R/configs/runs/siouxfalls_shared_smoke.yaml
-python GP3_R/scripts/run_batch.py GP3_R/configs/runs/siouxfalls_shared_batch.yaml
-python GP3_R/scripts/run_matrix.py GP3_R/configs/runs/siouxfalls_shared_matrix.yaml
-python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_weekday_peak_stub.yaml
+conda run -n wangdao python GP3_R/scripts/run_single.py GP3_R/configs/runs/simple_smoke.yaml
+conda run -n wangdao python GP3_R/scripts/run_single.py GP3_R/configs/runs/sioux_smoke.yaml
+conda run -n wangdao python GP3_R/scripts/run_batch.py GP3_R/configs/runs/sioux_batch_smoke.yaml
+conda run -n wangdao python GP3_R/scripts/run_matrix.py GP3_R/configs/runs/template_matrix_smoke.yaml
+conda run -n wangdao python GP3_R/scripts/run_single.py GP3_R/configs/runs/siouxfalls_shared_smoke.yaml
+conda run -n wangdao python GP3_R/scripts/run_batch.py GP3_R/configs/runs/siouxfalls_shared_batch.yaml
+conda run -n wangdao python GP3_R/scripts/run_matrix.py GP3_R/configs/runs/siouxfalls_shared_matrix.yaml
+conda run -n wangdao python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_weekday_peak.yaml
 ```
 
-Repository-level comparison runs:
+Retained Chengdu comparison runs:
 
 ```bash
-python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_compare_zeta_1.yaml
-python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_compare_zeta_5.yaml
-python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_compare_zeta_10.yaml
+conda run -n wangdao python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_compare_zeta_1.yaml
+conda run -n wangdao python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_compare_zeta_5.yaml
+conda run -n wangdao python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_compare_zeta_10.yaml
 ```
 
-## Data And Artifact Boundary
+The maintained shared sample path is the `siouxfalls_shared_*` family. It now reads repository-root canonical `SiouxFalls` edges and shared OD definitions, writes project-side benchmark reports under `artifacts/official/benchmarks/siouxfalls_shared_v1/`, and keeps `empirical_mean_std_objective` as the public primary metric.
+`GP3_R` stays a planning-style `a_priori_path` method, so its shared public row must be read differently from `CTD_R`: both are `Mean-Std`, but `GP3_R` is a planner while `CTD_R` is sample-based policy learning.
+The shared batch row keeps `max_relative_gap` as the single public companion metric; pooled all-rollout diagnostics should stay in `native_metrics` as audit fields rather than public primary fields.
 
-- Public source-aligned assets come from [`../GP3`](/F:/project/RSPPaperReplication/GP3)
-- Chengdu approximate edge tables come from [`../DDP/experiment`](/F:/project/RSPPaperReplication/DDP/experiment)
-- Shared public Sioux adapter reuses [`../GP3`](/F:/project/RSPPaperReplication/GP3) public Sioux assets and repository OD definitions from [`../comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml)
-- Formal public outputs go to `artifacts/official/`
-- Comparison and tuning outputs go to `artifacts/tuning/`
-- Runtime logs go to `artifacts/logs/`
-- `outputs/` is a legacy compatibility directory only
+## Data And Outputs
 
-## Runtime Logging And Resume
+- Public source-aligned assets come from [`../GP3`](/F:/project/RSPPaperReplication/GP3).
+- Chengdu formal public runs now read canonical root scenario tables from [`../data/datasets/chengdu/`](/F:/project/RSPPaperReplication/data/datasets/chengdu/).
+- `GP3/chengdu_mapA.mat` remains a retained structure-alignment reference for the approximate public Chengdu path.
+- Shared formal Sioux path reads [`../data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv) and [`../data/datasets/siouxfalls/odlists.yaml`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/odlists.yaml).
+- Formal shared benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
+- Comparison and tuning outputs go to `artifacts/tuning/`.
+- Runtime logs go to `artifacts/logs/`.
+- `outputs/` is a legacy compatibility directory only.
 
-- Always write a human-readable `.log` file and a structured `.jsonl` event log for every public run.
-- Always write runtime logs under `artifacts/logs/`.
-- Always keep checkpoint and resume disabled by default.
-- Always allow checkpoint and resume only in `single` mode.
-- Never enable checkpoint or resume in `batch` or `matrix`.
+## Read Next
+
+- [`scripts/run_single.py`](/F:/project/RSPPaperReplication/GP3_R/scripts/run_single.py)
+- [`src/gp3_r/app/config.py`](/F:/project/RSPPaperReplication/GP3_R/src/gp3_r/app/config.py)
+- [`src/gp3_r/app/runner.py`](/F:/project/RSPPaperReplication/GP3_R/src/gp3_r/app/runner.py)
+- [`src/gp3_r/algo/gp3.py`](/F:/project/RSPPaperReplication/GP3_R/src/gp3_r/algo/gp3.py)
+- [`configs/README.md`](/F:/project/RSPPaperReplication/GP3_R/configs/README.md)
+- [`scripts/README.md`](/F:/project/RSPPaperReplication/GP3_R/scripts/README.md)
 
 ## Tests
 
-Run at least:
-
 ```bash
-pytest -q GP3_R/tests/test_phase0_scaffold.py
-pytest -q GP3_R/tests/test_single_run.py
-pytest -q GP3_R/tests/test_batch_run.py
-pytest -q GP3_R/tests/test_matrix_run.py
-pytest -q comparison/tests/test_runner.py
-pytest -q test_replication_layout.py
+conda run -n wangdao python -m pytest -q GP3_R/tests
+conda run -n wangdao python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
+conda run -n wangdao python -m pytest -q test_replication_layout.py
 ```
-
-## Document Map
-
-- [docs/README.md](/F:/project/RSPPaperReplication/GP3_R/docs/README.md)
-- [docs/project_status.md](/F:/project/RSPPaperReplication/GP3_R/docs/project_status.md)
-- [docs/review_standard.md](/F:/project/RSPPaperReplication/GP3_R/docs/review_standard.md)
-- [docs/comparison_plan.md](/F:/project/RSPPaperReplication/GP3_R/docs/comparison_plan.md)
-- [docs/comparison_review_standard.md](/F:/project/RSPPaperReplication/GP3_R/docs/comparison_review_standard.md)
-- [docs/result_audit.md](/F:/project/RSPPaperReplication/GP3_R/docs/result_audit.md)
-- [docs/result_schema.md](/F:/project/RSPPaperReplication/GP3_R/docs/result_schema.md)
-- [docs/data_inventory.md](/F:/project/RSPPaperReplication/GP3_R/docs/data_inventory.md)

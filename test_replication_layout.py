@@ -130,6 +130,7 @@ def test_root_baseline_docs_exist() -> None:
         "comparison/README.md",
         "comparison/docs/README.md",
         "comparison/docs/core_schema_review_standard.md",
+        "comparison/docs/siouxfalls_shared_scientific_audit.md",
         "comparison/docs/track_layering_plan.md",
         "comparison/configs/README.md",
         "comparison/configs/benchmarks/README.md",
@@ -160,7 +161,11 @@ def test_root_baseline_docs_exist() -> None:
         "data/datasets/siouxfalls/demand.csv",
         "data/datasets/chengdu/README.md",
         "data/datasets/chengdu/meta.yaml",
-        "data/datasets/chengdu/edges.csv",
+        "data/datasets/chengdu/edges_topology.csv",
+        "data/datasets/chengdu/edges_weekday_offpeak.csv",
+        "data/datasets/chengdu/edges_weekday_peak.csv",
+        "data/datasets/chengdu/edges_weekend_offpeak.csv",
+        "data/datasets/chengdu/edges_weekend_peak.csv",
         "data/datasets/chengdu/odlists.yaml",
         "data/datasets/anaheim/README.md",
         "data/datasets/anaheim/meta.yaml",
@@ -342,6 +347,7 @@ def test_gp4_artifact_directories_exist() -> None:
 def test_gp3_replication_docs_exist() -> None:
     expected_docs = [
         "GP3_R/README.md",
+        "GP3_R/PLAN.md",
         "GP3_R/configs/README.md",
         "GP3_R/scripts/README.md",
         "GP3_R/outputs/README.md",
@@ -378,10 +384,10 @@ def test_gp3_python_scaffold_exists() -> None:
         "GP3_R/configs/scenarios/simple_parallel_smoke.yaml",
         "GP3_R/configs/scenarios/sioux_public_smoke.yaml",
         "GP3_R/configs/scenarios/siouxfalls_shared_v1.yaml",
-        "GP3_R/configs/scenarios/chengdu_weekend_offpeak_stub.yaml",
-        "GP3_R/configs/scenarios/chengdu_weekend_peak_stub.yaml",
-        "GP3_R/configs/scenarios/chengdu_weekday_offpeak_stub.yaml",
-        "GP3_R/configs/scenarios/chengdu_weekday_peak_stub.yaml",
+        "GP3_R/configs/scenarios/chengdu_weekend_offpeak.yaml",
+        "GP3_R/configs/scenarios/chengdu_weekend_peak.yaml",
+        "GP3_R/configs/scenarios/chengdu_weekday_offpeak.yaml",
+        "GP3_R/configs/scenarios/chengdu_weekday_peak.yaml",
         "GP3_R/configs/presets/gp3_default.yaml",
         "GP3_R/configs/runs/simple_smoke.yaml",
         "GP3_R/configs/runs/sioux_smoke.yaml",
@@ -389,7 +395,7 @@ def test_gp3_python_scaffold_exists() -> None:
         "GP3_R/configs/runs/siouxfalls_shared_smoke.yaml",
         "GP3_R/configs/runs/siouxfalls_shared_batch.yaml",
         "GP3_R/configs/runs/siouxfalls_shared_matrix.yaml",
-        "GP3_R/configs/runs/chengdu_weekday_peak_stub.yaml",
+        "GP3_R/configs/runs/chengdu_weekday_peak.yaml",
         "GP3_R/configs/runs/chengdu_compare_zeta_1.yaml",
         "GP3_R/configs/runs/chengdu_compare_zeta_5.yaml",
         "GP3_R/configs/runs/chengdu_compare_zeta_10.yaml",
@@ -550,6 +556,7 @@ def test_siouxfalls_canonical_dataset_is_populated() -> None:
 
 def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
     ddp_batch = yaml.safe_load((REPO_ROOT / "DDP_R/configs/runs/siouxfalls_shared_batch.yaml").read_text(encoding="utf-8"))
+    gp3_batch = yaml.safe_load((REPO_ROOT / "GP3_R/configs/runs/siouxfalls_shared_batch.yaml").read_text(encoding="utf-8"))
     ctd_batch = json.loads((REPO_ROOT / "CTD_R/configs/scenarios/sioux_shared_benchmark_batch.json").read_text(encoding="utf-8"))
     segac_batch = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8"))
     fma_batch = yaml.safe_load((REPO_ROOT / "FMA_R/configs/scenarios/sioux_shared_benchmark.yaml").read_text(encoding="utf-8"))
@@ -560,6 +567,8 @@ def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
 
     assert ddp_batch["od_mode"] == "multi"
     assert ddp_batch["benchmark"]["metric_name"] == "empirical_mean_std_objective"
+    assert gp3_batch["od_mode"] == "multi"
+    assert gp3_batch["benchmark"]["metric_name"] == "empirical_mean_std_objective"
 
     assert ctd_batch["od_mode"] == "multi"
     assert ctd_batch["train_ods_ref"] == "shared_eval"
@@ -579,7 +588,7 @@ def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
     assert ge_ddrl_batch["train_ods_ref"] == "shared_eval"
     assert ge_ddrl_batch["eval_ods_ref"] == "shared_eval"
 
-    assert [entry["project"] for entry in compare_track["entries"]] == ["DDP_R", "CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"]
+    assert [entry["project"] for entry in compare_track["entries"]] == ["DDP_R", "GP3_R", "CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"]
 
 
 def test_ctd_and_segac_sample_defaults_share_same_sioux_contract() -> None:

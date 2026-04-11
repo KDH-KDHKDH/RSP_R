@@ -27,13 +27,15 @@ Current implementation snapshot:
 
 - The canonical registry, adapter registry, schema docs, and dataset-family directories are implemented.
 - `siouxfalls` is now a populated canonical dataset family with real `edges.csv`, `odlists.yaml`, `demand.csv`, and metadata generated from the public TNTP source files.
-- The maintained canonical runtime surface is the flat dataset-family directory itself: formal consumers should normally only need `data/datasets/<family>/edges.csv`, `demand.csv`, `odlists.yaml`, and `meta.yaml`.
+- The maintained canonical runtime surface is the flat dataset-family directory itself: formal consumers should normally only need `data/datasets/<family>/edges.csv` or `edges_<scenario>.csv`, plus `demand.csv` when maintained, `odlists.yaml`, and `meta.yaml`.
 - `data/datasets/siouxfalls/edges.csv` is the only maintained random-edge table for the formal shared benchmark surface; maintained consumers should read `cost_mean`, `cost_var`, `cost_std`, and `traversal_probability` from that file instead of looking for sibling edge variants.
-- `chengdu` and `anaheim` remain scaffolded families in the current baseline.
+- `chengdu` is now a canonical-ready four-scenario family with one shared topology file plus four maintained public scenario edge tables under `data/datasets/chengdu/`.
+- `chengdu` now precomputes `cost_mean`, `cost_var`, and `cost_std` in the data layer, and maintained runtime projects should read those fields directly instead of regenerating variance from source `sigma` values.
+- `anaheim` remains a scaffolded family in the current baseline.
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now prefer canonical `siouxfalls` root data for their public verified runtime paths.
 - `CTD_R` maintained shared runs now read canonical `cost_std/cost_var` directly from `edges.csv`; `nu + seed` sigma generation is kept only for legacy TNTP-style inputs.
-- `DDP_R` and `GP3_R` still remain transitional on project-local or upstream-backed adapters while `chengdu` migration is pending.
-- The next migration order is now to finish repository-level comparison consistency on canonical `siouxfalls`, then generate and migrate `chengdu`, and keep `anaheim` as the third maintained family after the first two are stable.
+- `DDP_R` and `GP3_R` now read canonical root `chengdu` data on their maintained public paths, while `GP3_R` still keeps the approximate public alignment note because it validates against `GP3/chengdu_mapA.mat`.
+- The next migration order is now to expand canonical `chengdu` consumption beyond `DDP_R` and `GP3_R`, then keep `anaheim` as the third maintained family after the first two are stable.
 
 Design rule:
 
@@ -41,6 +43,7 @@ Design rule:
 - Never require every project to consume exactly the same raw file format if the algorithm needs a thin derived view.
 - Always document any derived runtime view in `data/registry/adapter_mapping.yaml`.
 - Always keep the dataset-family runtime surface flat unless a second file is truly canonical rather than temporary.
+- Always prefer canonical scenario edge tables over project-local source xlsx files when a maintained scenario family such as `chengdu` is already generated at the root.
 
 Directory layout:
 

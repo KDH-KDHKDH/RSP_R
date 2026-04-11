@@ -1,3 +1,10 @@
+## 2026-04-11 - GP3_R 并入共享对比面并收口 Mean-Std 样板
+
+- 为 `GP3_R` 补齐 `PLAN.md`，并将项目文档面收口到 `README.md + PLAN.md + boundary READMEs`；共享 `SiouxFalls` 正式路径改为直接读取仓库根 `data/datasets/siouxfalls/edges.csv` 与 `data/datasets/siouxfalls/odlists.yaml`，不再继续维持旧的 public adapter 作为 formal 主接口。
+- 为 `GP3_R` 新增 project-side benchmark report 链路：shared `single / batch / matrix` 路径现在都会围绕 `empirical_mean_std_objective` 输出样板化公共字段，并新增 `mean_std_objective_source` 以对齐 `CTD_R` 与 `DDP_R` 的审计口径。
+- 将 `GP3_R` shared batch 的正式聚合口径固定为“逐 OD 先算 empirical mean-std objective，再等权平均”，并把 pooled 全部 rollout 的诊断值降到 `native_metrics`；共享 public row 只保留一个规划误差 companion metric。
+- 更新 `comparison/configs/siouxfalls_shared_v1.yaml`、benchmark metadata、comparison review 生成逻辑、仓库级 `README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md` 与结构测试，将默认 shared surface 升级为七项目样板，并明确 `GP3_R` 与 `CTD_R` 同属 `Mean-Std` 但方法家族不同。
+
 ## 2026-04-11 - DDP_R 并入共享对比面并收口 CTP 指标语义
 
 - 将 `DDP_R` 的 shared `SiouxFalls` formal path 收口为样板式 project-side benchmark report：公共主指标改为 `empirical_mean_std_objective`，`task_family = CTP`，`competitive_ratio` 降为唯一公开项目特有指标，`ddp_mean_policy_iterations` 与 pooled rollout 诊断值只保留在 `native_metrics` 做审计。
@@ -431,3 +438,18 @@
 - 为 `SEGAC_R` 新增正式 `sioux_shared_benchmark_matrix.yaml` 配置，将 README 中的 formal matrix 入口从模板 smoke 路径切换到共享 benchmark matrix 路径。
 - 为 `GP4_R` 的 matrix 正式路径补写 `benchmark_report.json`，并补充对应测试，消除 matrix 合同缺口。
 - 更新仓库级 `README.md`、`PLAN.md`、`comparison/README.md` 与 `comparison/outputs/README.md`，将五项目 `SiouxFalls` shared comparison 状态从 pre-audit baseline 改为 `2026-04-10` 的当前审计基线。
+## 2026-04-11 - Chengdu 根数据层 canonical 化
+
+- 将 `data/datasets/chengdu/` 从脚手架升级为可维护的四场景根数据族，新增 `edges_topology.csv` 与四个 `edges_<scenario>.csv`，并在数据层直接写入 `cost_mean`、`cost_var`、`cost_std`，不再要求项目运行时自行从 `sigma` 生成方差。
+- 更新 `data/README.md`、`data/registry/datasets.yaml`、`data/registry/adapter_mapping.yaml`、`data/ADAPTER_MAPPING.md`、`data/schemas/edges_schema.md`、`docs/R_DATASET_INDEX.md`、`docs/R_PROJECTS_INDEX.md`、根 `README.md` 与 `PLAN.md`，明确 `chengdu` 已进入 `canonical_ready`，当前保留四个正式场景名，`CTD_R` 仍因缺少完整 demand contract 而保持阻塞。
+- 将 `DDP_R` 的 Chengdu maintained 场景切换到根目录 `data/datasets/chengdu/edges_<scenario>.csv + odlists.yaml`，并把 `dataset_mode` 显式收敛为 `root_chengdu_canonical_edges`。
+- 将 `GP3_R` 的 Chengdu 公开入口从旧 `stub + DDP xlsx` 配置切换为根目录 canonical Chengdu 场景表，移除公开 `stub` 配置命名，保留 `GP3/chengdu_mapA.mat` 仅作为结构对齐参考，并继续把该路径标注为 approximate public contract。
+- 增加 Chengdu 根数据回归测试 `test_canonical_chengdu_data.py`，同步更新 `test_replication_layout.py`、`DDP_R/tests/test_phase1_skeleton.py`、`GP3_R/tests/test_phase0_scaffold.py`、`GP3_R/tests/test_source_alignment.py` 与 `GP3_R/tests/test_single_run.py`，覆盖新根数据结构、场景拓扑一致性和迁移后的配置契约。
+- 将 Chengdu 后续接入顺序写入仓库计划和数据索引，明确 `SEGAC_R -> FMA_R -> GP4_R -> GE_DDRL_R` 为当前执行顺序，`CTD_R` 明确留在后续独立 demand 阶段，不在本轮扩展内推进。
+## 2026-04-11 - Comparison 科学分层与 GP3_R gap 命名收敛
+
+- 将 `comparison` 共享 `SiouxFalls` 总表从易误解的七项目混合总榜收敛为机器可读和人工可读一致的科学分层结构：`strict_mean_std_rsp`、`strict_sota`、`observation_only`，并为全部七个项目补充 `siouxfalls_shared_v1_all_projects` 能力画像分组。
+- 在 `comparison/runner.py`、`comparison/tests/test_runner.py`、`comparison/README.md`、`comparison/outputs/README.md` 中同步更新分层字段、总评审 Markdown、汇总 JSON/CSV 和回归测试，明确 `FMA_R` 与 `DDP_R` 只能作为观察组而不是严格主榜成员。
+- 新增 `comparison/docs/siouxfalls_shared_scientific_audit.md`，记录 7 个项目在 paper / original repo / reproduction 三向审计下的紧凑证据矩阵和当前分组依据，并在 `comparison/docs/README.md` 与布局测试中纳入维护面。
+- 将 `GP3_R` 的公共 gap 字段从语义含糊的 `final_gap / max_final_gap` 收敛为与原算法相符的 `relative_gap / max_relative_gap`，同步更新 `GP3_R/src/gp3_r/eval/metrics.py`、`GP3_R/src/gp3_r/app/runner.py`、`GP3_R/README.md` 和相关测试。
+- 同步更新根 `README.md`、`PLAN.md` 与仓库布局测试，使仓库级文档、comparison 输出和项目侧公共字段保持同一口径。

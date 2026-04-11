@@ -4,51 +4,74 @@
 
 - The repository-level doc spine is already reduced to a small formal surface.
 - `comparison/` is now a read-only aggregator over project-side benchmark reports.
-- `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are now the current shared-benchmark sample projects for shared dataset usage and formal result contracts.
+- `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are now the current shared-benchmark sample projects for shared dataset usage and formal result contracts.
 - The default `siouxfalls_shared_v1` comparison surface is now scoped to one explicit shared batch benchmark report per main sample project, aligned to the same `shared_eval` OD set where applicable.
-- Those six sample projects now also define the repository's current public timing-field contract: fixed keys with `null` for non-applicable phases instead of fake `0.0` placeholders.
-- Those six sample projects now emit the maintained paper-facing public fields directly from project-side reports: `task_family`, `primary_metric_name`, `primary_metric_value`, shared empirical statistics, unified timing fields, and one public project-specific metric pair.
+- Those seven sample projects now also define the repository's current public timing-field contract: fixed keys with `null` for non-applicable phases instead of fake `0.0` placeholders.
+- Those seven sample projects now emit the maintained paper-facing public fields directly from project-side reports: `task_family`, `primary_metric_name`, `primary_metric_value`, shared empirical statistics, unified timing fields, and one public project-specific metric pair.
 - `comparison` now carries `task_family` and `primary_metric_name` directly into JSON, CSV, and review outputs instead of flattening every row into one fake `on_time_rate` surface.
-- `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now define the six-project maintained shared sample surface on `SiouxFalls`, while `GP3_R` remains the only non-admitted project.
-- The checked-in generated comparison snapshot was rebuilt from regenerated project-side reports and is now the maintained audited baseline for the six-project shared sample surface.
+- `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now define the seven-project maintained shared sample surface on `SiouxFalls`.
+- The checked-in generated comparison snapshot was rebuilt from regenerated project-side reports and is now the maintained audited baseline for the seven-project shared sample surface.
+- The default shared comparison snapshot now also carries an explicit scientific layering contract: `strict_mean_std_rsp`, `strict_sota`, `observation_only`, and one all-project capability portrait group.
 - `CTD_R` now keeps its `Mean-Std` shared batch primary metric on the formal `empirical_mean + zeta * empirical_std` surface, exposes `empirical_sota_at_T` only as a supplementary field, and splits primary versus supplementary evaluation contracts in the public row.
 - `CTD_R` and `GP4_R` matrix paths now also write matrix-level `benchmark_report.json`, and `CTD_R` plus `SEGAC_R` now expose maintained shared-benchmark matrix configs instead of only template smoke wrappers.
 - `DDP_R` now keeps `task_family = CTP` on the shared public surface, exposes `empirical_mean_std_objective` as its primary metric, and keeps `competitive_ratio` as its single public project-specific companion metric.
-- `GP3_R` still remains outside the default shared sample surface and is now the only non-admitted project.
+- `GP3_R` now keeps `task_family = Mean-Std` on the shared public surface, exposes `empirical_mean_std_objective` as its primary metric, and keeps `max_relative_gap` as its single public project-specific companion metric.
 - `GP4_R` is now stable on the shared formal path with `zeta: 1.05` and `backbone_sample_count: 2`, but the latest public result still mainly reflects budget relaxation rather than a visibly different route choice from shortest path.
 - `GE_DDRL_R` is now admitted on the shared formal path through the maintained `training_core` backend, keeps `task_family = Universal`, and exposes `empirical_sota_at_T` plus supplementary distribution and generalization fields on the shared public row.
-- `data/datasets/chengdu/` already exists as the repository-level canonical target, but it is still marked `scaffold_only`; only `DDP_R` and `GP3_R` are currently marked `supported_by_adapter`, `CTD_R` is blocked by the missing full-demand contract, and the remaining projects are still planned-only on `chengdu`.
+- `data/datasets/chengdu/` is now a canonical-ready four-scenario family with one shared topology file plus maintained scenario edge tables; `DDP_R` and `GP3_R` now read that root family directly, `CTD_R` is still blocked by the missing full-demand contract, and the remaining projects are still planned-only on `chengdu`.
 - Root shared data in `data/datasets/siouxfalls/` remains the default benchmark family for formal cross-project work.
 
 ## Current Goal
 
 - Keep shrinking the repository into a small, auditable, teaching-friendly system.
 - Keep `SiouxFalls` as the default shared benchmark family across maintained `*_R` projects.
-- Keep the regenerated six-project `SiouxFalls` outputs and the rebuilt `comparison/outputs/` snapshot as the current audited source of truth for repository-level shared comparison.
+- Keep the regenerated seven-project `SiouxFalls` outputs and the rebuilt `comparison/outputs/` snapshot as the current audited source of truth for repository-level shared comparison.
 - Reorganize paper-facing metrics into one explicit cross-project protocol that keeps task families, timing semantics, and project-specific metrics comparable without flattening them into one fake objective.
-- Promote `GP3_R` into the same cleaned shared-sample comparison pattern now used by the six current sample projects.
+- Keep all seven admitted projects on the same cleaned shared-sample comparison pattern while the paper-facing `chengdu` expansion work is prepared.
 - Prepare a second-stage paper-facing `chengdu` benchmark path for all seven algorithms without changing the repository default benchmark away from `SiouxFalls`.
 - Continue removing redundant project-local compatibility layers, docs, tests, outputs, and obsolete comparison configs from formal paths.
 - Keep project-side result contracts clear so `comparison/` stays a read-only aggregator.
 
 ## Current Plan
 
-1. Keep `SiouxFalls` as the repository default benchmark and treat the current six-project shared sample surface as the stable audited style reference while the paper-facing expansion work is prepared.
-2. Keep the regenerated six-project project-side reports and rebuilt `comparison/outputs/` files as the maintained source of truth unless a later rerun explicitly replaces them.
+1. Keep `SiouxFalls` as the repository default benchmark and treat the current seven-project shared sample surface as the stable audited style reference while the paper-facing expansion work is prepared.
+2. Keep the regenerated seven-project project-side reports and rebuilt `comparison/outputs/` files as the maintained source of truth unless a later rerun explicitly replaces them.
 3. Reorganize the metric protocol from `MyPaper/docs/metric.md` into one maintained cross-project comparison contract with four fixed layers for every project: primary task metric, shared empirical statistics, efficiency fields, and applicability or generalization fields.
 4. Group paper-facing comparisons by task family instead of forcing one scalar ranking across incompatible objectives: `SOTA`, `Mean-Std`, `alpha-reliable / universal`, `bound / approximation`, and `CTP`; never rank `DDP_R` as if it were the same objective as plain RSP unless a shared CTP dataset contract is explicitly constructed.
-5. Keep the shared public row schema stable and extend project-side benchmark reports only through explicit fields such as primary metric family, empirical mean or std, empirical `SOTA@T`, empirical `t_alpha`, offline time, online decision time, prior-knowledge requirement, output type, and project-specific diagnostics such as bound gap, proactive gain, competitive ratio, or generalization quality.
-6. Keep `DDP_R` stable as the admitted `CTP` sample on the shared `SiouxFalls` surface, and admit `GP3_R` next only after its project-side shared batch benchmark report matches the current timing-field and metric-semantics rules.
-7. Treat `GP3_R` as the current blocking migration item before the seven-project paper surface can exist.
-8. Upgrade `data/datasets/chengdu/` from `scaffold_only` to a real canonical family before starting any seven-project paper benchmark: generate maintained canonical `edges.csv`, `odlists.yaml`, and supporting metadata from the retained `DDP/experiment/*.xlsx`, `DDP/experiment/Chengdu_OD_pair.xlsx`, and `GP3/chengdu_mapA.mat` sources, and document all approximation boundaries explicitly.
-9. Move `chengdu` migration project by project instead of trying to force all seven algorithms through one patch: `DDP_R` and `GP3_R` should switch to the canonical root family first, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` should then receive thin root-data adapters, and `CTD_R` cannot be admitted until the repository defines a maintained Chengdu demand contract that satisfies its runtime needs.
-10. After the canonical Chengdu contract and project adapters are ready, create one explicit paper-facing `chengdu_shared_v1` comparison track that reads seven project-side benchmark reports, keeps shared OD, deadline, `zeta`, `alpha`, rollout-count, and train or eval budget definitions fixed, and writes one repository-level total table for the paper.
-11. Validate each expansion step with the existing structure and comparison tests plus project-local benchmark smoke or batch tests; only promote a project or a dataset family into the repository-level paper surface after its project-side report, docs, and comparison admission all agree.
+5. Keep the generated `SiouxFalls` paper-facing outputs layered into strict leaderboards, observation rows, and one capability portrait; never emit a mixed seven-project total ranking on that shared surface.
+6. Keep the shared public row schema stable and extend project-side benchmark reports only through explicit fields such as primary metric family, empirical mean or std, empirical `SOTA@T`, empirical `t_alpha`, offline time, online decision time, prior-knowledge requirement, output type, and project-specific diagnostics such as bound gap, proactive gain, competitive ratio, or generalization quality.
+7. Keep `DDP_R` stable as the admitted `CTP` sample on the shared `SiouxFalls` surface, keep `GP3_R` stable as the admitted planning-style `Mean-Std` sample, and extend the paper-facing schema only through explicit project-side benchmark report fields.
+8. Treat canonical `chengdu` migration rather than project admission as the current blocking expansion item before the next paper-facing surface can exist.
+9. Keep `data/datasets/chengdu/` canonical-ready as a maintained four-scenario family with one shared topology file, one maintained scenario edge table per public scenario, root `odlists.yaml`, and metadata that documents all approximation boundaries explicitly.
+10. Keep `DDP_R` and `GP3_R` on that canonical root family first, then add thin root-data adapters for `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R`; `CTD_R` still cannot be admitted until the repository defines a maintained Chengdu demand contract that satisfies its runtime needs.
+11. After the canonical Chengdu contract and project adapters are stable, create one explicit paper-facing `chengdu_shared_v1` comparison track that reads seven project-side benchmark reports, keeps shared OD, deadline, `zeta`, `alpha`, rollout-count, and train or eval budget definitions fixed, and writes one repository-level total table for the paper.
+12. Validate each Chengdu expansion step with the existing structure and comparison tests plus project-local benchmark smoke or batch tests; only promote a project or a dataset family into the repository-level paper surface after its project-side report, docs, and comparison admission all agree.
+
+## Current Chengdu Adapter Audit
+
+- `siouxfalls` and `chengdu` now share one canonical edge-column contract at the root data layer: `edge_id`, `from`, `to`, `length`, `free_flow_time`, `cost_mean`, `cost_var`, `cost_std`, `capacity`, and `traversal_probability`.
+- The current root-data difference is layout rather than column semantics: `siouxfalls` keeps one maintained `edges.csv`, while `chengdu` keeps one shared topology file plus four maintained public scenario edge tables.
+- `DDP_R` is now already satisfied by canonical `chengdu`: it only needs `from`, `to`, `length`, `cost_mean`, `cost_std`, `traversal_probability`, plus root `odlists.yaml`.
+- `GP3_R` is now already satisfied by canonical `chengdu`: it only needs `from`, `to`, `cost_mean`, `cost_var`, plus root `odlists.yaml`, and it still keeps `GP3/chengdu_mapA.mat` only as a structure-alignment reference for the approximate public path.
+- `SEGAC_R` is data-ready for `chengdu`: it needs `from`, `to`, `cost_mean`, `cost_var`, plus root `odlists.yaml`; current blocking work is runner and scenario acceptance rather than missing data.
+- `FMA_R` is data-ready for `chengdu`: it needs `from`, `to`, `cost_mean`, and can optionally read `cost_var`; current blocking work is runner and scenario acceptance rather than missing data.
+- `GP4_R` is data-ready for `chengdu`: it needs `from`, `to`, `cost_mean`, `cost_var`, plus root `odlists.yaml`; current blocking work is code that still hard-limits the formal path to `map_name = sioux` and `variance_source = canonical_edge_var` on the Sioux-only surface.
+- `GE_DDRL_R` is data-ready for `chengdu`: it needs `edge_id`, `from`, `to`, `cost_mean`, `cost_std`, `cost_var`, plus root `odlists.yaml`; current blocking work is code that still hard-limits the formal path to `dataset_mode = root_siouxfalls_canonical_edges`.
+- `CTD_R` is not data-ready for `chengdu`: even though the canonical Chengdu edge schema is now aligned, the project still requires a maintained Chengdu `demand.csv` or equivalent full-demand contract, which remains a separate later phase.
+
+## Current Chengdu Execution Order
+
+1. Keep `DDP_R` and `GP3_R` stable on the new root canonical `chengdu` family and treat them as the reference adapter pair.
+2. Admit `SEGAC_R` next because its runtime only needs the simplest `from/to/cost_mean/cost_var + odlists` contract and already accepts canonical-column renaming cleanly.
+3. Admit `FMA_R` after `SEGAC_R` because its runtime needs only `from/to/cost_mean` and optional `cost_var`, so the required root-data adapter should stay thin.
+4. Admit `GP4_R` after `FMA_R` because its remaining blockers are now code-level `sioux` restrictions rather than missing Chengdu edge semantics.
+5. Admit `GE_DDRL_R` after `GP4_R` because its remaining blocker is now code-level Sioux-only dataset-mode support rather than missing Chengdu edge semantics.
+6. Keep `CTD_R` out of the Chengdu migration queue until the repository defines and validates a maintained Chengdu full-demand contract.
 
 ## Active Paper Comparison Expansion
 
 - Phase A: lock the metric taxonomy and result schema first so `SiouxFalls` and `Chengdu` later emit the same paper-facing fields.
-- Phase B: expand the current shared `SiouxFalls` sample surface from six projects to seven by admitting `GP3_R`.
+- Phase B: keep the current seven-project shared `SiouxFalls` sample surface stable while `chengdu` migration is prepared.
 - Phase C: canonicalize `chengdu` data at the repository root and migrate every project to that family through explicit thin adapters.
 - Phase D: run the seven-project Chengdu benchmark only after Phase C is complete; until then, treat Chengdu results as transitional or project-local, not as the final paper table.
 
@@ -68,7 +91,7 @@
 - Always restrict `chengdu_scenario_name` to `weekday_peak`, `weekday_offpeak`, `weekend_peak`, or `weekend_offpeak`; never introduce finer paper-facing Chengdu scenario labels in this phase.
 - Always generate separate comparison outputs per task family instead of one mixed table: at minimum `mean_std`, `sota`, `alpha_reliable_universal`, `bound_approximation`, and `ctp`.
 - Always start implementation from project-side report emitters in the maintained shared `SiouxFalls` sample path, then extend `comparison/runner.py`, `comparison/scripts/run_all_tracks.py`, and the total-table writers after the project-side schema is stable.
-- Always treat `DDP_R` as the maintained `CTP` sample already admitted on the shared `SiouxFalls` surface; always treat `GP3_R` shared batch report generation as the next blocking item before the seven-project paper surface can exist.
+- Always treat `DDP_R` as the maintained `CTP` sample and `GP3_R` as the maintained planning-style `Mean-Std` sample already admitted on the shared `SiouxFalls` surface.
 
 ## Maintenance Rule
 

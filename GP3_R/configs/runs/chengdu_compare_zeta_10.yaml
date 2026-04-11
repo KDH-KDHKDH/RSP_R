@@ -1,6 +1,6 @@
 mode: single
 run_name: chengdu_compare_zeta_10
-scenario: ../scenarios/chengdu_weekday_peak_stub.yaml
+scenario: ../scenarios/chengdu_weekday_peak.yaml
 preset: ../presets/gp3_default.yaml
 output_path: ../../artifacts/tuning/comparison/chengdu_compare_zeta_10.json
 zeta: 10.0

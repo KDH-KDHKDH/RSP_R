@@ -60,7 +60,7 @@ def test_run_single_simple_matches_exact_optimum() -> None:
     assert result["runtime"]["log_path"].endswith(".log")
     assert result["runtime"]["event_log_path"].endswith(".jsonl")
     assert result["timing"]["offline_time_s"] >= 0.0
-    assert result["timing"]["online_time_s"] is None
+    assert result["timing"]["online_time_s"] >= 0.0
     assert run_config.output_path.is_file()
 
 
@@ -83,8 +83,8 @@ def test_run_single_sioux_matches_exact_public_optimum() -> None:
     assert result["source_alignment_mode"] == "dual_source_public"
     assert result["dataset_mode"] == "public_source_aligned"
     assert result["covariance_mode"] == "full_covariance_from_source"
-    assert result["evaluation_contract"] == "single_stage_solve_only"
-    assert result["time_contract"] == "offline_equals_total"
+    assert result["evaluation_contract"] == "single_stage_solve_plus_gaussian_path_rollout_eval"
+    assert result["time_contract"] == "offline_solve_plus_online_gaussian_rollout_eval"
     assert result["runtime"]["checkpoint_enabled"] is False
     assert result["timing"]["total_time_s"] >= 0.0
     assert run_config.output_path.is_file()
@@ -104,11 +104,18 @@ def test_run_single_shared_siouxfalls_adapter_converges() -> None:
     assert result["origin"] == 1
     assert result["destination"] == 24
     assert result["source_dataset_name"] == "SiouxFalls"
-    assert result["dataset_mode"] == "public_source_aligned"
+    assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
+    assert result["metric_name"] == "empirical_mean_std_objective"
+    assert result["empirical_mean_std_objective"] == pytest.approx(result["metric_value"])
+    assert result["empirical_mean_std_objective"] == pytest.approx(result["empirical_mean"] + result["zeta"] * result["empirical_std"])
+    assert result["mean_std_objective_source"] == "empirical_path_rollout_mean_plus_zeta_std"
+    assert result["evaluation_contract"] == "single_stage_solve_plus_gaussian_path_rollout_eval"
+    assert result["time_contract"] == "offline_solve_plus_online_gaussian_rollout_eval"
+    assert Path(result["benchmark_report_path"]).is_file()
     assert run_config.output_path.is_file()
 
 
-def test_contract_payload_marks_chengdu_stub_approximation() -> None:
+def test_contract_payload_marks_root_chengdu_approximation() -> None:
     config = load_single_run_config(PROJECT_ROOT / "configs/runs/chengdu_compare_zeta_1.yaml")
     payload = runner_module._comparison_contract_payload(
         dataset_kind=config.dataset_kind,
@@ -116,10 +123,10 @@ def test_contract_payload_marks_chengdu_stub_approximation() -> None:
         source=config.source,
     )
 
-    assert payload["dataset_mode"] == "chengdu_stub_from_ddp_xlsx"
-    assert payload["covariance_mode"] == "diagonal_from_sigma"
-    assert payload["evaluation_contract"] == "single_stage_solve_only"
-    assert payload["time_contract"] == "offline_equals_total"
+    assert payload["dataset_mode"] == "root_chengdu_canonical_edges"
+    assert payload["covariance_mode"] == "diagonal_from_edge_cost_var"
+    assert payload["evaluation_contract"] == "single_stage_solve_plus_gaussian_path_rollout_eval"
+    assert payload["time_contract"] == "offline_solve_plus_online_gaussian_rollout_eval"
 
 
 def test_run_single_checkpoint_resume_matches_fresh_run() -> None:

@@ -1,12 +1,12 @@
 schema_version: data_registry.v1
 description: Canonical repository-level registry for shared benchmark families.
 canonical_contract:
-  edges_file: edges.csv
+  edges_file_pattern: edges.csv | edges_<scenario>.csv
   odlists_file: odlists.yaml
   demand_file_optional: demand.csv
   meta_file: meta.yaml
   maintained_runtime_surface:
-    - edges.csv
+    - edges.csv or edges_<scenario>.csv
     - demand.csv
     - odlists.yaml
     - meta.yaml
@@ -53,10 +53,15 @@ datasets:
       - GE_DDRL/Maps/SiouxFalls/SiouxFalls_network.xlsx
   chengdu:
     benchmark_tier: primary
-    status: scaffold_only
+    status: canonical_ready
     canonical_root: data/datasets/chengdu
     canonical_files:
-      edges_csv: data/datasets/chengdu/edges.csv
+      edges_topology_csv: data/datasets/chengdu/edges_topology.csv
+      scenario_edges_csvs:
+        weekday_offpeak: data/datasets/chengdu/edges_weekday_offpeak.csv
+        weekday_peak: data/datasets/chengdu/edges_weekday_peak.csv
+        weekend_offpeak: data/datasets/chengdu/edges_weekend_offpeak.csv
+        weekend_peak: data/datasets/chengdu/edges_weekend_peak.csv
       odlists_yaml: data/datasets/chengdu/odlists.yaml
       meta_yaml: data/datasets/chengdu/meta.yaml
     current_source_assets:
