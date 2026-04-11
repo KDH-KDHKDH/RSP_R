@@ -37,7 +37,7 @@ Unified runtime rules:
 
 | Project Pair | Positioning | Current State | Formal Entry | Comparison Status |
 | --- | --- | --- | --- | --- |
-| `DDP/` + `DDP_R/` | DDP MATLAB baseline plus Python replication | `Partially Implemented`; Chengdu and shared-Sioux formal paths are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `project-side reports only` |
+| `DDP/` + `DDP_R/` | DDP MATLAB baseline plus Python replication | `Partially Implemented`; Chengdu and shared-Sioux formal paths are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
 | `GP3/` + `GP3_R/` | GP3 upstream audit plus Python replication | `Partially Implemented`; public Sioux and approximate Chengdu paths are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `project-side reports only` |
 | `CTD/` + `CTD_R/` | CTD MATLAB baseline plus cleaned sample replication | `Partially Implemented`; maintained formal paths are the shared-Sioux single, shared batch benchmark, and matrix wrappers | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
 | `SEGAC/` + `SEGAC_R/` | SE-GAC upstream repository plus cleaned sample replication | `Partially Implemented`; formal `single / batch / matrix` shared-Sioux paths are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
@@ -53,7 +53,8 @@ Unified runtime rules:
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now use the simplest shared OD contract through root `odlists.yaml`: `single` reads the first OD and `multi` reads the full list.
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` already prefer canonical `siouxfalls` for their public verified paths.
 - `shared_eval` is now the maintained shared training and evaluation OD set for the default repository-level batch comparison surface.
-- `DDP_R` and `GP3_R` are still transitional on project-local or upstream-backed routing data while canonical `chengdu` is pending.
+- `DDP_R` now uses the repository-root shared `SiouxFalls` data on its maintained public path and still keeps `chengdu` transitional while canonical root migration is pending.
+- `GP3_R` is now the only remaining project that has not yet joined the default shared sample surface.
 
 ## Environment
 
@@ -89,14 +90,15 @@ Current comparison behavior:
 
 - Each child project runs independently and writes its own benchmark outputs under its own `artifacts/official/benchmarks/`.
 - `comparison` is now a read-only aggregator over project-side `benchmark_report.json`.
-- The default shared comparison surface currently treats `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the five maintained sample projects.
-- The default shared comparison surface now reads five explicit shared batch benchmark reports across those five projects, aligned to the same `shared_eval` OD set where applicable.
-- The latest generated shared batch comparison snapshot was regenerated on `2026-04-10` from fresh project-side reports and is now the maintained audited baseline in `comparison/outputs/`.
-- Shared comparison timing now keeps one public field set across those five projects: `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`, with non-applicable phases left empty.
+- The default shared comparison surface now treats `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the six maintained sample projects.
+- The default shared comparison surface now reads six explicit shared batch benchmark reports across those six projects, aligned to the same `shared_eval` OD set where applicable.
+- The latest generated shared batch comparison snapshot is the maintained audited baseline in `comparison/outputs/`.
+- Shared comparison timing now keeps one public field set across those six projects: `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`, with non-applicable phases left empty.
 - Shared comparison rows now also keep a unified metric label `comparison_metric_name = project_primary_metric` while preserving `task_family`, `primary_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics`.
 
 Current shared batch snapshot:
 
+- `DDP_R`: Mean-Std CTP shared-eval batch benchmark; public primary metric is `empirical_mean_std_objective = 16.773955276304513`, with `competitive_ratio = 1.050337136304009` kept as the project-specific companion metric
 - `CTD_R`: per-OD shared-eval aggregation benchmark; public primary metric is `empirical_mean_std_objective = 17.350817526243347`, with `empirical_sota_at_T = 0.7431640625` kept as the supplementary success-rate field
 - `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is `empirical_sota_at_T = 0.273333340883255`
 - `FMA_R`: non-learning multi-OD batch summary benchmark; public primary metric is `sota_lower_bound = 0.9219237669255471`, with `empirical_sota_at_T = 0.9950524795913955` kept as the empirical companion field
@@ -105,6 +107,7 @@ Current shared batch snapshot:
 
 Interpret those rows with care:
 
+- `DDP_R` is now part of the six-project shared sample surface, but its row represents `Mean-Std CTP`; read it only when the contract is compatible and do not flatten it into a plain `Mean-Std RSP` ranking.
 - `CTD_R` remains a shared-eval aggregate over repeated single-OD runs.
 - `CTD_R` now keeps its `Mean-Std` primary metric separate from the supplementary post-train success-rate field, and its public row also exposes split primary versus supplementary evaluation contracts.
 - `SEGAC_R` remains a true multi-OD training and evaluation run.
@@ -115,7 +118,7 @@ Interpret those rows with care:
 ## Next Priorities
 
 - Keep shrinking documentation and project entrypoints to the smallest teaching-friendly surface.
-- Use `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the final cleaned shared-benchmark sample pattern for the remaining projects.
+- Use `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the six cleaned shared-benchmark sample projects, and treat `GP3_R` as the only remaining non-admitted project.
 - Finish runtime migration onto canonical `data/datasets/siouxfalls/` where project-local fallbacks are still lingering.
 - Apply the shared `od_mode + train_ods_ref + eval_ods_ref` contract to more projects when their data shape allows it.
 - Generate and migrate canonical `chengdu` so `DDP_R` and `GP3_R` stop depending on split routing data sources.

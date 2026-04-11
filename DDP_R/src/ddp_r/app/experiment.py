@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ddp_r.app.config import (
+    BenchmarkConfig,
     DdpConfig,
     OutputConfig,
     RunConfig,
@@ -26,6 +27,12 @@ class MatrixScenario:
     name: str
     network_path: Path
     od_path: Path
+    dataset_mode: str | None = None
+    od_mode: str | None = None
+    train_ods_ref: str | None = None
+    eval_ods_ref: str | None = None
+    od_pairs: tuple[tuple[int, int], ...] | None = None
+    benchmark: BenchmarkConfig | None = None
 
 
 @dataclass
@@ -33,6 +40,7 @@ class MatrixConfig:
     matrix_name: str
     output_root: Path
     zetas: list[float]
+    budget_alpha: float
     max_times: int
     seed: int
     od_limit: int
@@ -56,6 +64,7 @@ def load_matrix_config(config_path: str | Path) -> MatrixConfig:
         matrix_name=str(merged_config["matrix_name"]),
         output_root=output_root,
         zetas=[float(value) for value in merged_config["zetas"]],
+        budget_alpha=float(merged_config.get("budget_alpha", 1.05)),
         max_times=int(merged_config["max_times"]),
         seed=int(merged_config["seed"]),
         od_limit=int(merged_config["od_limit"]),
@@ -105,6 +114,7 @@ def run_experiment_matrix(config: str | Path | MatrixConfig) -> dict[str, object
                     output_path=scenario_output_json,
                     output_csv_path=scenario_output_csv,
                     zeta=zeta,
+                    budget_alpha=matrix_config.budget_alpha,
                     max_times=matrix_config.max_times,
                     seed=matrix_config.seed,
                     od_limit=matrix_config.od_limit,
@@ -112,6 +122,12 @@ def run_experiment_matrix(config: str | Path | MatrixConfig) -> dict[str, object
                     output=matrix_config.output,
                     ddp=matrix_config.ddp,
                     scenario_name=scenario.name,
+                    dataset_mode=scenario.dataset_mode,
+                    od_mode=scenario.od_mode,
+                    train_ods_ref=scenario.train_ods_ref,
+                    eval_ods_ref=scenario.eval_ods_ref,
+                    od_pairs=scenario.od_pairs,
+                    benchmark=scenario.benchmark,
                 )
                 batch_result = run_batch(batch_config)
                 row = {
@@ -216,6 +232,12 @@ def _load_matrix_scenarios(*, config_dir: Path, raw_scenarios: list[Any]) -> lis
                 name=str(scenario_mapping["name"]),
                 network_path=_resolve_path(config_dir, scenario_mapping["network_path"]),
                 od_path=_resolve_path(config_dir, scenario_mapping["od_path"]),
+                dataset_mode=None if scenario_mapping.get("dataset_mode") is None else str(scenario_mapping["dataset_mode"]),
+                od_mode=None if scenario_mapping.get("od_mode") is None else str(scenario_mapping["od_mode"]),
+                train_ods_ref=None if scenario_mapping.get("train_ods_ref") is None else str(scenario_mapping["train_ods_ref"]),
+                eval_ods_ref=None if scenario_mapping.get("eval_ods_ref") is None else str(scenario_mapping["eval_ods_ref"]),
+                od_pairs=_load_matrix_od_pairs(scenario_mapping.get("od_pairs")),
+                benchmark=_load_matrix_benchmark(scenario_mapping.get("benchmark")),
             )
         )
     return scenarios
@@ -245,6 +267,28 @@ def _resolve_matrix_scenario_mapping(*, config_dir: Path, raw_scenario: Any) -> 
     if "name" not in scenario_mapping:
         scenario_mapping["name"] = Path(str(scenario_mapping["network_path"])).stem
     return scenario_mapping
+
+
+def _load_matrix_od_pairs(raw_od_pairs: Any) -> tuple[tuple[int, int], ...] | None:
+    if raw_od_pairs is None:
+        return None
+    if not isinstance(raw_od_pairs, list) or not raw_od_pairs:
+        raise ValueError("matrix scenario od_pairs must be a non-empty list")
+    return tuple((int(raw_pair[0]), int(raw_pair[1])) for raw_pair in raw_od_pairs)
+
+
+def _load_matrix_benchmark(raw_benchmark: Any) -> BenchmarkConfig | None:
+    if raw_benchmark is None:
+        return None
+    if not isinstance(raw_benchmark, dict):
+        raise TypeError("matrix scenario benchmark must be a mapping")
+    if raw_benchmark.get("name") is None:
+        return None
+    return BenchmarkConfig(
+        name=str(raw_benchmark["name"]),
+        family=None if raw_benchmark.get("family") is None else str(raw_benchmark["family"]),
+        metric_name=str(raw_benchmark.get("metric_name", "empirical_mean_std_objective")),
+    )
 
 
 def _resolve_path(config_dir: Path, raw_path: str | Path) -> Path:
@@ -280,13 +324,13 @@ def _write_markdown(path: Path, matrix_name: str, rows: list[dict[str, object]])
     header = [
         f"# {matrix_name} Summary",
         "",
-        "| scenario | zeta | mean CR | std CR | converged | reached |",
+        "| scenario | zeta | mean objective | mean CR | converged | reached |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     body = [
         (
             f"| {row['scenario']} | {row['zeta']:.1f} | "
-            f"{row['mean_competitive_ratio']:.6f} | {row['std_competitive_ratio']:.6f} | "
+            f"{row['mean_empirical_mean_std_objective']:.6f} | {row['mean_competitive_ratio']:.6f} | "
             f"{row['converged_count']} | {row['fully_reached_pairs']} |"
         )
         for row in rows

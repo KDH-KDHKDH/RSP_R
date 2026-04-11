@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 from ddp_r.algo.policy import DecisionListPolicy, select_action
-from ddp_r.eval.metrics import compute_competitive_ratio, compute_mean_std
+from ddp_r.eval.metrics import compute_competitive_ratio, compute_mean_std, compute_on_time_rate
 from ddp_r.eval.network import Network, compute_let
 
 
@@ -24,11 +24,14 @@ class RolloutResult:
 @dataclass
 class SimulationSummary:
     let_cost: float
+    time_budget: float
     mean_cost: float
     std_cost: float
+    on_time_rate: float
     competitive_ratio: float
     costs: list[float]
     reached_count: int
+    on_time_count: int
 
 
 def run_rollout(
@@ -101,12 +104,16 @@ def run_monte_carlo(
     destination: int,
     policy: DecisionListPolicy | PolicyCallable,
     zeta: float,
+    budget_alpha: float,
     max_times: int,
     seed: int,
     max_total_cost: float = 5000.0,
     blocked_penalty: float = 10000.0,
 ) -> SimulationSummary:
     let_cost = compute_let(network, origin, destination)
+    if budget_alpha <= 0:
+        raise ValueError("budget_alpha must be positive")
+    time_budget = let_cost * budget_alpha
     rng = np.random.default_rng(seed)
     rollout_results = [
         run_rollout(
@@ -121,14 +128,19 @@ def run_monte_carlo(
         for _ in range(max_times)
     ]
     costs = [result.total_cost for result in rollout_results]
+    reached_flags = [bool(result.reached_destination) for result in rollout_results]
     mean_cost, std_cost = compute_mean_std(costs)
+    on_time_rate = compute_on_time_rate(costs=costs, reached_flags=reached_flags, time_budget=time_budget)
     return SimulationSummary(
         let_cost=let_cost,
+        time_budget=time_budget,
         mean_cost=mean_cost,
         std_cost=std_cost,
+        on_time_rate=on_time_rate,
         competitive_ratio=compute_competitive_ratio(let_cost, mean_cost, std_cost, zeta),
         costs=costs,
-        reached_count=sum(int(result.reached_destination) for result in rollout_results),
+        reached_count=sum(int(reached) for reached in reached_flags),
+        on_time_count=sum(int(reached and cost <= time_budget) for cost, reached in zip(costs, reached_flags)),
     )
 
 

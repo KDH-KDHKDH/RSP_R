@@ -1,6 +1,6 @@
 preset: ../presets/ddp_tuned.yaml
-matrix_name: siouxfalls_shared_matrix
-output_root: ../../artifacts/official/siouxfalls_shared_matrix
+matrix_name: sioux_shared_benchmark_matrix
+output_root: ../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_matrix
 zetas:
   - 1.0
 max_times: 4
@@ -8,7 +8,12 @@ seed: 20260407
 od_limit: 2
 seed_stride: 1
 scenarios:
-  - ../scenarios/siouxfalls_shared_v1.yaml
+  - path: ../scenarios/siouxfalls_shared_v1.yaml
+    od_mode: multi
+    benchmark:
+      name: siouxfalls_shared_v1
+      family: siouxfalls_shared
+      metric_name: empirical_mean_std_objective
 ddp:
   max_policy_iterations: 20
   max_value_iterations: 100

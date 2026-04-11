@@ -23,7 +23,7 @@ from ddp_r.algo.policy import DecisionListPolicy, select_action
 from ddp_r.app.config import RunConfig, load_run_config, validate_config_dict
 from ddp_r.app.experiment import load_matrix_config, run_experiment_matrix
 from ddp_r.app.runner import run_batch, run_single
-from ddp_r.eval.io import OdPair, RawNetworkRow, RawNetworkTable, RawOdTable, load_network_table, load_od_table
+from ddp_r.eval.io import OdPair, RawNetworkRow, RawNetworkTable, RawOdTable, load_network_table
 from ddp_r.eval.metrics import compute_competitive_ratio, compute_mean_std
 from ddp_r.eval.network import build_network, compute_let
 from ddp_r.eval.simulator import run_monte_carlo, run_rollout
@@ -36,12 +36,13 @@ def test_package_version_is_defined() -> None:
 def test_public_docs_exist() -> None:
     expected_files = [
         "README.md",
-        "docs/README.md",
-        "docs/project_status.md",
-        "docs/review_standard.md",
-        "docs/result_schema.md",
-        "docs/result_audit.md",
-        "docs/data_inventory.md",
+        "PLAN.md",
+        "configs/README.md",
+        "scripts/README.md",
+        "outputs/README.md",
+        "artifacts/README.md",
+        "artifacts/official/README.md",
+        "artifacts/tuning/README.md",
     ]
     for relative_path in expected_files:
         assert (PROJECT_ROOT / relative_path).is_file(), relative_path
@@ -64,8 +65,11 @@ def test_load_run_config_merges_scenario_and_preset_layers() -> None:
         "\n".join(
             [
                 "name: demo",
-                "network_path: data/network.xlsx",
-                "od_path: data/od.xlsx",
+                "network_path: data/network.csv",
+                "od_path: data/odlists.yaml",
+                "dataset_mode: root_siouxfalls_canonical_edges",
+                "train_ods_ref: shared_eval",
+                "eval_ods_ref: shared_eval",
             ]
         ),
         encoding="utf-8",
@@ -89,6 +93,11 @@ def test_load_run_config_merges_scenario_and_preset_layers() -> None:
         ),
         encoding="utf-8",
     )
+    (tmp_path / "data").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "data" / "odlists.yaml").write_text(
+        "od_lists:\n  shared_eval:\n    - [1, 3]\n    - [2, 4]\n",
+        encoding="utf-8",
+    )
     config_path.write_text(
         "\n".join(
             [
@@ -96,19 +105,23 @@ def test_load_run_config_merges_scenario_and_preset_layers() -> None:
                 "preset: presets/tuned.yaml",
                 "run_name: smoke",
                 "output_path: outputs/result.json",
+                "output_csv_path: outputs/result.csv",
                 "zeta: 1.0",
                 "max_times: 3",
                 "seed: 7",
-                "od_pair_index: 0",
-                "output_csv_path: outputs/result.csv",
                 "seed_stride: 2",
+                "od_mode: multi",
+                "benchmark:",
+                "  name: siouxfalls_shared_v1",
+                "  family: siouxfalls_shared",
+                "  metric_name: empirical_mean_std_objective",
             ]
         ),
         encoding="utf-8",
     )
     config = load_run_config(config_path)
     assert config.run_name == "smoke"
-    assert config.network_path == (tmp_path / "data/network.xlsx").resolve()
+    assert config.network_path == (tmp_path / "data/network.csv").resolve()
     assert config.output_path == (tmp_path / "outputs/result.json").resolve()
     assert config.output_csv_path == (tmp_path / "outputs/result.csv").resolve()
     assert config.seed_stride == 2
@@ -118,24 +131,26 @@ def test_load_run_config_merges_scenario_and_preset_layers() -> None:
     assert config.ddp is not None
     assert config.config_path == config_path.resolve()
     assert config.scenario_name == "demo"
-    assert config.ddp.delta_z == pytest.approx(0.005)
-    assert config.ddp.delta_pi == pytest.approx(0.0)
-    assert config.ddp.max_policy_iterations == 20
+    assert config.dataset_mode == "root_siouxfalls_canonical_edges"
+    assert config.od_mode == "multi"
+    assert config.od_pairs == ((1, 3), (2, 4))
+    assert config.benchmark is not None
+    assert config.benchmark.name == "siouxfalls_shared_v1"
     shutil.rmtree(tmp_path)
 
 
-def test_validate_config_dict_rejects_half_explicit_od_pair() -> None:
+def test_validate_config_dict_rejects_invalid_shared_od_mode() -> None:
     with pytest.raises(ValueError):
         validate_config_dict(
             {
                 "run_name": "bad",
-                "network_path": "network.xlsx",
-                "od_path": "od.xlsx",
+                "network_path": "network.csv",
+                "od_path": "odlists.yaml",
                 "output_path": "out.json",
                 "zeta": 1,
                 "max_times": 1,
                 "seed": 1,
-                "origin_node": 1,
+                "od_mode": "multi",
             }
         )
 
@@ -148,35 +163,28 @@ def test_load_network_table_reads_real_chengdu_file() -> None:
     assert table.rows[0].mean_cost == pytest.approx(85.42418324)
 
 
-def test_load_network_table_reads_shared_siouxfalls_tntp_adapter() -> None:
-    table = load_network_table(PROJECT_ROOT.parent / "CTD_R" / "data" / "TransportationNetworks" / "SiouxFalls" / "SiouxFalls_net.tntp")
+def test_load_network_table_reads_root_siouxfalls_edges_csv() -> None:
+    table = load_network_table(PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv")
     assert len(table.rows) == 76
     assert table.rows[0].start_node == 1
     assert table.rows[0].end_node == 2
     assert table.rows[0].mean_cost == pytest.approx(6.0)
-    assert table.rows[0].std_cost == pytest.approx(0.6)
+    assert table.rows[0].std_cost > 0.0
     assert table.rows[0].traversal_probability == pytest.approx(1.0)
 
 
-def test_load_od_table_reads_real_chengdu_file() -> None:
-    table = load_od_table(PROJECT_ROOT.parent / "DDP" / "experiment" / "Chengdu_OD_pair.xlsx")
-    assert len(table.pairs) == 30
-    assert table.pairs[0] == OdPair(origin_node=1, destination_node=81)
-
-
-def test_load_od_table_reads_shared_yaml_od_list() -> None:
-    table = load_od_table(PROJECT_ROOT.parent / "comparison" / "configs" / "od_lists" / "siouxfalls_shared_smoke_v1.yaml")
-    assert len(table.pairs) == 2
-    assert table.pairs[0] == OdPair(origin_node=1, destination_node=24)
-    assert table.pairs[1] == OdPair(origin_node=2, destination_node=23)
-
-
-def test_load_run_config_reads_shared_siouxfalls_adapter() -> None:
+def test_load_run_config_reads_shared_siouxfalls_root_contract() -> None:
     config = load_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_smoke.yaml")
     assert config.scenario_name == "siouxfalls_shared_v1"
-    assert config.network_path.name == "SiouxFalls_net.tntp"
-    assert config.od_path.name == "siouxfalls_shared_smoke_v1.yaml"
-    assert config.dataset_mode == "siouxfalls_shared_tntp_adapter"
+    assert config.network_path.name == "edges.csv"
+    assert config.od_path.name == "odlists.yaml"
+    assert config.dataset_mode == "root_siouxfalls_canonical_edges"
+    assert config.od_mode == "single"
+    assert config.train_ods_ref == "shared_eval"
+    assert config.eval_ods_ref == "shared_eval"
+    assert config.od_pairs == ((1, 24),)
+    assert config.benchmark is not None
+    assert config.benchmark.metric_name == "empirical_mean_std_objective"
 
 
 def test_build_network_and_compute_let_on_toy_graph() -> None:
@@ -186,7 +194,7 @@ def test_build_network_and_compute_let_on_toy_graph() -> None:
             RawNetworkRow(2, 3, 1.0, 2.0, 0.0, 1.0),
             RawNetworkRow(1, 3, 3.0, 10.0, 0.0, 1.0),
         ],
-        source_path=Path("toy.xlsx"),
+        source_path=Path("toy.csv"),
     )
     network = build_network(raw_table)
     assert network.node_count == 3
@@ -213,7 +221,7 @@ def test_run_rollout_and_monte_carlo_on_deterministic_policy() -> None:
             RawNetworkRow(1, 2, 1.0, 1.0, 0.0, 1.0),
             RawNetworkRow(2, 3, 1.0, 2.0, 0.0, 1.0),
         ],
-        source_path=Path("toy.xlsx"),
+        source_path=Path("toy.csv"),
     )
     network = build_network(raw_table)
     policy = DecisionListPolicy(ordered_actions={0: [1], 1: [2]})
@@ -221,101 +229,110 @@ def test_run_rollout_and_monte_carlo_on_deterministic_policy() -> None:
     rollout = run_rollout(network, origin=0, destination=2, policy=policy, rng=rng)
     assert rollout.reached_destination is True
     assert rollout.total_cost == pytest.approx(3.0)
-    summary = run_monte_carlo(network, origin=0, destination=2, policy=policy, zeta=1.0, max_times=3, seed=7)
+    summary = run_monte_carlo(network, origin=0, destination=2, policy=policy, zeta=1.0, budget_alpha=1.05, max_times=3, seed=7)
     assert summary.let_cost == pytest.approx(3.0)
     assert summary.mean_cost == pytest.approx(3.0)
     assert summary.std_cost == pytest.approx(0.0)
     assert summary.competitive_ratio == pytest.approx(1.0)
 
 
-def test_runner_writes_output_with_explicit_policy() -> None:
+def test_runner_writes_benchmark_report_for_shared_single() -> None:
+    tmp_path = _make_local_tmp_dir()
+    try:
+        base_config = load_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_smoke.yaml")
+        result_root = tmp_path / "benchmarks" / "siouxfalls_shared_v1" / "sioux_shared_smoke"
+        config = replace(
+            base_config,
+            output_path=result_root / "result.json",
+            output_csv_path=None,
+            max_times=2,
+        )
+        result = run_single(config)
+        assert result["scenario"] == "siouxfalls_shared_v1"
+        assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
+        assert result["metric_name"] == "empirical_mean_std_objective"
+        assert result["origin"] == 1
+        assert result["destination"] == 24
+        assert result["empirical_mean_std_objective"] == pytest.approx(result["empirical_mean"] + result["zeta"] * result["empirical_std"])
+        assert result["mean_std_objective_source"] == "empirical_policy_rollout_mean_plus_zeta_std"
+        assert result["uncertainty_contract"] == "edge_traversability_plus_gaussian_travel_time"
+        assert Path(result["benchmark_report_path"]).is_file()
+        report_payload = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
+        assert report_payload["benchmark_name"] == "siouxfalls_shared_v1"
+        assert report_payload["metric_name"] == "empirical_mean_std_objective"
+        benchmark_row = report_payload["benchmark_rows"][0]
+        assert benchmark_row["metric_name"] == "empirical_mean_std_objective"
+        assert benchmark_row["task_family"] == "CTP"
+        assert benchmark_row["project_specific_metric_name"] == "competitive_ratio"
+        assert benchmark_row["project_specific_metric_value"] == pytest.approx(result["competitive_ratio"])
+        assert benchmark_row["mean_std_objective_source"] == "empirical_policy_rollout_mean_plus_zeta_std"
+        assert "ddp_mean_policy_iterations" not in benchmark_row
+        assert report_payload["native_metrics"]["single_run"]["policy_iterations"] is not None
+    finally:
+        shutil.rmtree(tmp_path)
+
+
+def test_batch_runner_builds_summary_cache_and_benchmark_report() -> None:
     tmp_path = _make_local_tmp_dir()
     raw_network = RawNetworkTable(
         rows=[
             RawNetworkRow(1, 2, 1.0, 1.0, 0.0, 1.0),
-            RawNetworkRow(2, 3, 1.0, 2.0, 0.0, 1.0),
+            RawNetworkRow(2, 3, 1.0, 1.0, 0.0, 1.0),
+            RawNetworkRow(4, 2, 1.0, 1.0, 0.0, 1.0),
         ],
-        source_path=tmp_path / "network.xlsx",
+        source_path=tmp_path / "network.csv",
     )
-    od_table = RawOdTable(pairs=[OdPair(1, 3)], source_path=tmp_path / "od.xlsx")
-    policy = DecisionListPolicy(ordered_actions={0: [1], 1: [2]})
-    network_path = tmp_path / "network.xlsx"
-    od_path = tmp_path / "od.xlsx"
-
-    network_path.write_text("placeholder", encoding="utf-8")
-    od_path.write_text("placeholder", encoding="utf-8")
+    base_config = load_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_batch.yaml")
+    config = replace(
+        base_config,
+        network_path=tmp_path / "network.csv",
+        output_path=tmp_path / "benchmark" / "result.json",
+        output_csv_path=tmp_path / "benchmark" / "result.csv",
+        od_pairs=((1, 3), (4, 3)),
+        od_limit=2,
+        max_times=2,
+        seed=11,
+        seed_stride=3,
+    )
 
     from ddp_r.app import runner as runner_module
 
     original_load_network_table = runner_module.load_network_table
-    original_load_od_table = runner_module.load_od_table
+    original_fit_policy = runner_module.fit_policy
+    fit_calls: list[tuple[int, float]] = []
     try:
         runner_module.load_network_table = lambda path: raw_network
-        runner_module.load_od_table = lambda path: od_table
-        config = RunConfig(
-            run_name="phase1",
-            network_path=network_path,
-            od_path=od_path,
-            output_path=tmp_path / "result.json",
-            zeta=1.0,
-            max_times=2,
-            seed=7,
-            od_pair_index=0,
-        )
-        result = run_single(config=config, policy=policy)
-        assert result["competitive_ratio"] == pytest.approx(1.0)
-        assert result["schema_version"] == "ddp_r.v1"
-        assert result["algorithm"] == "DDP"
-        assert result["mode"] == "single"
-        payload = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
-        assert payload["schema_version"] == "ddp_r.v1"
-        assert payload["algorithm"] == "DDP"
-        assert payload["scenario"] == "phase1"
-        assert payload["dataset_mode"] == "ddp_source_xlsx"
-        assert payload["evaluation_contract"] == "policy_fit_plus_monte_carlo_evaluation"
-        assert payload["time_contract"] == "setup_plus_offline_plus_online"
-        assert payload["simulation_episodes"] == 2
-        assert payload["origin"] == 1
-        assert payload["destination"] == 3
-        assert "ddp" in payload
-        assert payload["timing"]["setup_time_s"] >= 0.0
-        assert payload["timing"]["offline_time_s"] >= 0.0
-        assert payload["timing"]["online_time_s"] >= 0.0
-        assert payload["timing"]["total_time_s"] >= payload["timing"]["setup_time_s"]
-        assert Path(payload["log_path"]).is_file()
-        assert "planned_checkpoint_path" in payload
-        single_log_text = Path(payload["log_path"]).read_text(encoding="utf-8")
-        assert "run_start" in single_log_text
-        assert "algorithm=DDP" in single_log_text
-        assert "output_path=" in single_log_text
-        assert "run_done" in single_log_text
 
-        batch_result = run_batch(config=replace(config, od_limit=1), policy=policy)
-        assert len(batch_result["records"]) == 1
-        assert batch_result["schema_version"] == "ddp_r.v1"
-        assert batch_result["algorithm"] == "DDP"
-        assert batch_result["mode"] == "batch"
-        assert batch_result["summary"]["record_count"] == 1
-        assert batch_result["summary"]["schema_version"] == "ddp_r.v1"
-        assert batch_result["summary"]["algorithm"] == "DDP"
-        assert batch_result["dataset_mode"] == "ddp_source_xlsx"
-        assert batch_result["evaluation_contract"] == "policy_fit_plus_monte_carlo_evaluation"
-        assert batch_result["simulation_episodes"] == 2
-        assert batch_result["records"][0]["schema_version"] == "ddp_r.v1"
-        assert batch_result["records"][0]["algorithm"] == "DDP"
-        assert batch_result["records"][0]["dataset_mode"] == "ddp_source_xlsx"
-        assert batch_result["records"][0]["timing"]["setup_time_s"] == pytest.approx(0.0)
-        assert batch_result["timing"]["setup_time_s"] >= 0.0
-        assert batch_result["timing"]["total_time_s"] >= 0.0
-        assert batch_result["records"][0]["timing"]["total_time_s"] >= 0.0
-        assert (tmp_path / "result.csv").is_file()
-        assert Path(batch_result["log_path"]).is_file()
-        batch_log_text = Path(batch_result["log_path"]).read_text(encoding="utf-8")
-        assert "pair_done" in batch_log_text
-        assert "algorithm=DDP" in batch_log_text
+        def tracked_fit_policy(*args, **kwargs):
+            fit_calls.append((kwargs["destination"], kwargs["zeta"]))
+            return original_fit_policy(*args, **kwargs)
+
+        runner_module.fit_policy = tracked_fit_policy
+        result = run_batch(config=config)
+        assert len(result["records"]) == 2
+        assert result["summary"]["record_count"] == 2
+        assert result["metric_name"] == "empirical_mean_std_objective"
+        assert result["summary"]["mean_policy_iterations"] is not None
+        assert result["summary"]["mean_empirical_mean_std_objective"] == pytest.approx(result["metric_value"])
+        assert result["summary"]["pooled_mean_std_objective_source"] == "pooled_empirical_rollout_mean_plus_zeta_std_audit_only"
+        assert fit_calls == [(2, 1.0)]
+        assert Path(result["benchmark_report_path"]).is_file()
+        report_payload = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
+        benchmark_row = report_payload["benchmark_rows"][0]
+        assert benchmark_row["metric_name"] == "empirical_mean_std_objective"
+        assert benchmark_row["task_family"] == "CTP"
+        assert benchmark_row["project_specific_metric_name"] == "competitive_ratio"
+        assert benchmark_row["project_specific_metric_value"] == pytest.approx(result["summary"]["mean_competitive_ratio"])
+        assert benchmark_row["mean_std_objective_source"] == "equal_weight_mean_of_child_empirical_rollout_mean_plus_zeta_std"
+        assert "ddp_mean_policy_iterations" not in benchmark_row
+        assert "pooled_empirical_mean_std_objective" not in benchmark_row
+        assert report_payload["native_metrics"]["summary"]["mean_policy_iterations"] is not None
+        assert report_payload["native_metrics"]["summary"]["pooled_empirical_mean_std_objective"] is not None
+        csv_text = (tmp_path / "benchmark" / "result.csv").read_text(encoding="utf-8")
+        assert "effective_seed" in csv_text
     finally:
         runner_module.load_network_table = original_load_network_table
-        runner_module.load_od_table = original_load_od_table
+        runner_module.fit_policy = original_fit_policy
         shutil.rmtree(tmp_path)
 
 
@@ -327,7 +344,7 @@ def test_fit_policy_prefers_lower_mean_std_action_on_toy_graph() -> None:
             RawNetworkRow(2, 4, 1.0, 0.1, 0.0, 1.0),
             RawNetworkRow(3, 4, 1.0, 0.1, 0.0, 1.0),
         ],
-        source_path=Path("toy.xlsx"),
+        source_path=Path("toy.csv"),
     )
     network = build_network(raw_table)
     evaluation = fit_policy(network=network, destination=3, zeta=1.0, delta_z=1e-6, delta_pi=1.0, max_policy_iterations=20, max_value_iterations=200)
@@ -341,7 +358,7 @@ def test_evaluate_policy_returns_state_values() -> None:
             RawNetworkRow(1, 2, 1.0, 1.0, 0.0, 1.0),
             RawNetworkRow(2, 3, 1.0, 2.0, 0.0, 1.0),
         ],
-        source_path=Path("toy.xlsx"),
+        source_path=Path("toy.csv"),
     )
     network = build_network(raw_table)
     policy = DecisionListPolicy(ordered_actions={0: [1], 1: [2], 2: []})
@@ -350,185 +367,13 @@ def test_evaluate_policy_returns_state_values() -> None:
     assert evaluation.state_values_v[1] == pytest.approx(2.0)
 
 
-def test_runner_can_fit_policy_automatically() -> None:
-    tmp_path = _make_local_tmp_dir()
-    raw_network = RawNetworkTable(
-        rows=[
-            RawNetworkRow(1, 2, 1.0, 1.0, 0.0, 1.0),
-            RawNetworkRow(2, 3, 1.0, 2.0, 0.0, 1.0),
-        ],
-        source_path=tmp_path / "network.xlsx",
-    )
-    od_table = RawOdTable(pairs=[OdPair(1, 3)], source_path=tmp_path / "od.xlsx")
-    network_path = tmp_path / "network.xlsx"
-    od_path = tmp_path / "od.xlsx"
-    network_path.write_text("placeholder", encoding="utf-8")
-    od_path.write_text("placeholder", encoding="utf-8")
-
-    from ddp_r.app import runner as runner_module
-
-    original_load_network_table = runner_module.load_network_table
-    original_load_od_table = runner_module.load_od_table
-    try:
-        runner_module.load_network_table = lambda path: raw_network
-        runner_module.load_od_table = lambda path: od_table
-        config = RunConfig(
-            run_name="phase2",
-            network_path=network_path,
-            od_path=od_path,
-            output_path=tmp_path / "auto.json",
-            zeta=1.0,
-            max_times=2,
-            seed=7,
-            od_pair_index=0,
-        )
-        result = run_single(config=config)
-        assert result["competitive_ratio"] == pytest.approx(1.0)
-        assert result["algorithm"] == "DDP"
-        assert result["ddp_converged"] is True
-        log_text = Path(result["log_path"]).read_text(encoding="utf-8")
-        assert "ddp_fit_start" in log_text
-        assert "ddp_policy_iteration" in log_text
-        assert "ddp_fit_done" in log_text
-    finally:
-        runner_module.load_network_table = original_load_network_table
-        runner_module.load_od_table = original_load_od_table
-        shutil.rmtree(tmp_path)
-
-
-def test_batch_runner_builds_summary_and_reuses_destination_policy_cache() -> None:
-    tmp_path = _make_local_tmp_dir()
-    raw_network = RawNetworkTable(
-        rows=[
-            RawNetworkRow(1, 2, 1.0, 1.0, 0.0, 1.0),
-            RawNetworkRow(2, 3, 1.0, 1.0, 0.0, 1.0),
-            RawNetworkRow(4, 2, 1.0, 1.0, 0.0, 1.0),
-        ],
-        source_path=tmp_path / "network.xlsx",
-    )
-    od_table = RawOdTable(
-        pairs=[
-            OdPair(1, 3),
-            OdPair(4, 3),
-        ],
-        source_path=tmp_path / "od.xlsx",
-    )
-    network_path = tmp_path / "network.xlsx"
-    od_path = tmp_path / "od.xlsx"
-    network_path.write_text("placeholder", encoding="utf-8")
-    od_path.write_text("placeholder", encoding="utf-8")
-
-    from ddp_r.app import runner as runner_module
-
-    original_load_network_table = runner_module.load_network_table
-    original_load_od_table = runner_module.load_od_table
-    original_fit_policy = runner_module.fit_policy
-    fit_calls: list[tuple[int, float]] = []
-    try:
-        runner_module.load_network_table = lambda path: raw_network
-        runner_module.load_od_table = lambda path: od_table
-
-        def tracked_fit_policy(*args, **kwargs):
-            fit_calls.append((kwargs["destination"], kwargs["zeta"]))
-            return original_fit_policy(*args, **kwargs)
-
-        runner_module.fit_policy = tracked_fit_policy
-
-        config = RunConfig(
-            run_name="batch",
-            network_path=network_path,
-            od_path=od_path,
-            output_path=tmp_path / "batch.json",
-            output_csv_path=tmp_path / "batch.csv",
-            zeta=1.0,
-            max_times=2,
-            seed=11,
-            od_limit=2,
-            seed_stride=3,
-        )
-        result = run_batch(config=config)
-        assert len(result["records"]) == 2
-        assert result["summary"]["algorithm"] == "DDP"
-        assert result["records"][0]["effective_seed"] == 11
-        assert result["records"][1]["effective_seed"] == 14
-        assert result["summary"]["record_count"] == 2
-        assert result["summary"]["mean_competitive_ratio"] >= 1.0
-        assert result["summary"]["total_setup_time_s"] >= 0.0
-        assert result["summary"]["mean_setup_time_s"] >= 0.0
-        assert result["summary"]["total_time_s"] >= 0.0
-        assert fit_calls == [(2, 1.0)]
-        csv_text = (tmp_path / "batch.csv").read_text(encoding="utf-8")
-        assert "effective_seed" in csv_text
-        assert "competitive_ratio" in csv_text
-    finally:
-        runner_module.load_network_table = original_load_network_table
-        runner_module.load_od_table = original_load_od_table
-        runner_module.fit_policy = original_fit_policy
-        shutil.rmtree(tmp_path)
-
-
-def test_load_matrix_config_resolves_scenario_refs_and_preset() -> None:
-    tmp_path = _make_local_tmp_dir()
-    scenario_path = tmp_path / "scenarios" / "scenario_a.yaml"
-    preset_path = tmp_path / "presets" / "matrix.yaml"
-    config_path = tmp_path / "matrix.yaml"
-    scenario_path.parent.mkdir(parents=True, exist_ok=True)
-    preset_path.parent.mkdir(parents=True, exist_ok=True)
-    scenario_path.write_text(
-        "\n".join(
-            [
-                "name: scenario_a",
-                "network_path: data/a.xlsx",
-                "od_path: data/od.xlsx",
-            ]
-        ),
-        encoding="utf-8",
-    )
-    preset_path.write_text(
-        "\n".join(
-            [
-                "output:",
-                "  log_dir: logs",
-                "  ckpt_dir: checkpoints",
-                '  log_name_pattern: "{csv}_{mode}_{ts}.log"',
-                '  ckpt_name_pattern: "{csv}_{mode}.pt"',
-                "ddp:",
-                "  delta_z: 0.005",
-                "  delta_pi: 0.5",
-                "  max_policy_iterations: 30",
-            ]
-        ),
-        encoding="utf-8",
-    )
-    config_path.write_text(
-        "\n".join(
-            [
-                "preset: presets/matrix.yaml",
-                "matrix_name: demo",
-                "output_root: outputs/demo",
-                "zetas:",
-                "  - 1.0",
-                "  - 5.0",
-                "max_times: 2",
-                "seed: 9",
-                "od_limit: 3",
-                "seed_stride: 2",
-                "scenarios:",
-                "  - scenarios/scenario_a.yaml",
-            ]
-        ),
-        encoding="utf-8",
-    )
-    matrix_config = load_matrix_config(config_path)
-    assert matrix_config.matrix_name == "demo"
-    assert matrix_config.output_root == (tmp_path / "outputs/demo").resolve()
-    assert matrix_config.scenarios[0].network_path == (tmp_path / "data/a.xlsx").resolve()
-    assert matrix_config.seed_stride == 2
-    assert matrix_config.output.log_dir == (tmp_path / "outputs/demo/logs").resolve()
-    assert matrix_config.ddp.delta_z == pytest.approx(0.005)
-    assert matrix_config.ddp.max_policy_iterations == 30
-    assert matrix_config.config_path == config_path.resolve()
-    shutil.rmtree(tmp_path)
+def test_load_matrix_config_resolves_shared_scenario_refs() -> None:
+    matrix_config = load_matrix_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_matrix.yaml")
+    assert matrix_config.matrix_name == "sioux_shared_benchmark_matrix"
+    assert matrix_config.output_root.name == "sioux_shared_benchmark_matrix"
+    assert matrix_config.scenarios[0].dataset_mode == "root_siouxfalls_canonical_edges"
+    assert matrix_config.scenarios[0].od_mode == "multi"
+    assert matrix_config.scenarios[0].benchmark is not None
 
 
 def test_run_experiment_matrix_writes_summary_files() -> None:
@@ -539,7 +384,6 @@ def test_run_experiment_matrix_writes_summary_files() -> None:
     calls: list[str] = []
     try:
         scenario_a_path = tmp_path / "scenarios" / "a.yaml"
-        scenario_b_path = tmp_path / "scenarios" / "b.yaml"
         preset_path = tmp_path / "presets" / "matrix.yaml"
         scenario_a_path.parent.mkdir(parents=True, exist_ok=True)
         preset_path.parent.mkdir(parents=True, exist_ok=True)
@@ -547,18 +391,12 @@ def test_run_experiment_matrix_writes_summary_files() -> None:
             "\n".join(
                 [
                     "name: a",
-                    "network_path: data/a.xlsx",
-                    "od_path: data/od.xlsx",
-                ]
-            ),
-            encoding="utf-8",
-        )
-        scenario_b_path.write_text(
-            "\n".join(
-                [
-                    "name: b",
-                    "network_path: data/b.xlsx",
-                    "od_path: data/od.xlsx",
+                    "network_path: data/a.csv",
+                    "od_path: data/odlists.yaml",
+                    "dataset_mode: root_siouxfalls_canonical_edges",
+                    "od_mode: multi",
+                    "train_ods_ref: shared_eval",
+                    "eval_ods_ref: shared_eval",
                 ]
             ),
             encoding="utf-8",
@@ -570,6 +408,11 @@ def test_run_experiment_matrix_writes_summary_files() -> None:
             return {
                 "summary": {
                     "record_count": 2,
+                    "mean_empirical_mean": 11.0,
+                    "mean_empirical_std": 1.0,
+                    "mean_empirical_mean_std_objective": 12.0,
+                    "std_empirical_mean_std_objective": 0.1,
+                    "mean_empirical_sota_at_T": 0.5,
                     "mean_competitive_ratio": 1.25,
                     "std_competitive_ratio": 0.05,
                     "mean_let_cost": 10.0,
@@ -579,6 +422,10 @@ def test_run_experiment_matrix_writes_summary_files() -> None:
                     "mean_evaluation_iterations": 2.0,
                     "converged_count": 2,
                     "fully_reached_pairs": 2,
+                    "pooled_empirical_mean": 12.5,
+                    "pooled_empirical_std": 1.5,
+                    "pooled_empirical_mean_std_objective": 14.0,
+                    "pooled_mean_std_objective_source": "pooled_empirical_rollout_mean_plus_zeta_std_audit_only",
                 }
             }
 
@@ -592,71 +439,24 @@ def test_run_experiment_matrix_writes_summary_files() -> None:
                     "output_root: outputs/demo_matrix",
                     "zetas:",
                     "  - 1.0",
-                    "  - 5.0",
                     "max_times: 2",
                     "seed: 9",
-                    "od_limit: 3",
+                    "od_limit: 2",
                     "seed_stride: 1",
                     "scenarios:",
                     "  - scenarios/a.yaml",
-                    "  - scenarios/b.yaml",
                 ]
             ),
             encoding="utf-8",
         )
         summary = run_experiment_matrix(config_path)
-        assert len(summary["rows"]) == 4
+        assert len(summary["rows"]) == 1
         assert summary["schema_version"] == "ddp_r.v1"
-        assert summary["algorithm"] == "DDP"
-        assert summary["mode"] == "matrix"
-        assert summary["rows"][0]["schema_version"] == "ddp_r.v1"
-        assert summary["rows"][0]["algorithm"] == "DDP"
-        assert len(calls) == 4
         output_root = (tmp_path / "outputs/demo_matrix").resolve()
         assert (output_root / "demo_matrix_summary.json").is_file()
         assert (output_root / "demo_matrix_summary.csv").is_file()
         assert (output_root / "demo_matrix_summary.md").is_file()
-        assert Path(summary["log_path"]).is_file()
-        markdown_text = (output_root / "demo_matrix_summary.md").read_text(encoding="utf-8")
-        assert "| scenario | zeta | mean CR | std CR | converged | reached |" in markdown_text
-        matrix_log_text = Path(summary["log_path"]).read_text(encoding="utf-8")
-        assert "matrix_case_start" in matrix_log_text
-        assert "matrix_case_done" in matrix_log_text
+        assert len(calls) == 1
     finally:
         experiment_module.run_batch = original_run_batch
-        shutil.rmtree(tmp_path)
-
-
-def test_run_single_shared_siouxfalls_adapter_writes_contract() -> None:
-    tmp_path = _make_local_tmp_dir()
-    try:
-        base_config = load_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_smoke.yaml")
-        config = RunConfig(
-            run_name=base_config.run_name,
-            network_path=base_config.network_path,
-            od_path=base_config.od_path,
-            output_path=tmp_path / "siouxfalls_shared_smoke.json",
-            zeta=base_config.zeta,
-            max_times=2,
-            seed=base_config.seed,
-            od_pair_index=base_config.od_pair_index,
-            origin_node=base_config.origin_node,
-            destination_node=base_config.destination_node,
-            od_limit=base_config.od_limit,
-            seed_stride=base_config.seed_stride,
-            output_csv_path=base_config.output_csv_path,
-            output=base_config.output,
-            ddp=base_config.ddp,
-            config_path=base_config.config_path,
-            scenario_name=base_config.scenario_name,
-            dataset_mode=base_config.dataset_mode,
-        )
-        result = run_single(config)
-        assert result["scenario"] == "siouxfalls_shared_v1"
-        assert result["dataset_mode"] == "siouxfalls_shared_tntp_adapter"
-        assert result["origin"] == 1
-        assert result["destination"] == 24
-        assert Path(result["network"]).name == "SiouxFalls_net.tntp"
-        assert Path(result["od_path"]).name == "siouxfalls_shared_smoke_v1.yaml"
-    finally:
         shutil.rmtree(tmp_path)

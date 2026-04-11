@@ -1,4 +1,6 @@
 name: siouxfalls_shared_v1
-network_path: ../../../CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp
-od_path: ../../../comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml
-dataset_mode: siouxfalls_shared_tntp_adapter
+network_path: ../../../data/datasets/siouxfalls/edges.csv
+od_path: ../../../data/datasets/siouxfalls/odlists.yaml
+dataset_mode: root_siouxfalls_canonical_edges
+train_ods_ref: shared_eval
+eval_ods_ref: shared_eval

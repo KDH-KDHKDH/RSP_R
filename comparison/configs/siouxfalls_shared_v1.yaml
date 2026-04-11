@@ -5,9 +5,13 @@ track_group: benchmark
 paper_role: read_only_aggregate
 maturity_level: project_side_reports
 environment_name: wangdao
-benchmark: Shared SiouxFalls sample batch benchmark aggregated from project-side reports for CTD_R, SEGAC_R, FMA_R, GP4_R, and GE_DDRL_R.
-description: Read-only aggregation over the five maintained shared sample project batch benchmark reports. Comparison never executes project runners.
+benchmark: Shared SiouxFalls sample batch benchmark aggregated from project-side reports for CTD_R, SEGAC_R, FMA_R, GP4_R, GE_DDRL_R, and DDP_R.
+description: Read-only aggregation over the six maintained shared sample project batch benchmark reports. Comparison never executes project runners. DDP_R stays a Mean-Std CTP row and must be read only when its contract is compatible.
 entries:
+  - project: DDP_R
+    include_aggregate_reports: true
+    report_paths:
+      - DDP_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_batch/benchmark_report.json
   - project: CTD_R
     include_aggregate_reports: true
     report_paths:

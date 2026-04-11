@@ -1,3 +1,10 @@
+## 2026-04-11 - DDP_R 并入共享对比面并收口 CTP 指标语义
+
+- 将 `DDP_R` 的 shared `SiouxFalls` formal path 收口为样板式 project-side benchmark report：公共主指标改为 `empirical_mean_std_objective`，`task_family = CTP`，`competitive_ratio` 降为唯一公开项目特有指标，`ddp_mean_policy_iterations` 与 pooled rollout 诊断值只保留在 `native_metrics` 做审计。
+- 固定 `DDP_R` 的正式 batch 聚合口径为“逐 OD 先算 empirical mean-std objective，再等权平均”，并新增与 `CTD_R` 对齐的 `mean_std_objective_source` 字段；pooled 全部 rollout 的重算值仅保留在 `native_metrics.summary` 中，README 明确标注其“仅供审计，不是正式主指标”。
+- 更新 `DDP_R` shared `SiouxFalls` run configs、README、PLAN、artifact 边界说明与测试，使其正式成为共享 `SiouxFalls` 六项目样板之一，同时清理被 `benchmarks/` 目录替代的旧正式输出 `DDP_R/artifacts/official/siouxfalls_shared_smoke.json`。
+- 更新 `comparison/configs/siouxfalls_shared_v1.yaml`、benchmark metadata、comparison review 生成逻辑、仓库级 `README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`，将默认 shared surface 升级为六项目样板，并明确 `GP3_R` 是当前唯一未 admission 项目。
+
 ## 2026-04-10 - 修正 CTD_R Mean-Std 主指标落表语义
 
 - 修正 `CTD_R` 的 shared benchmark report 生成链路：`empirical_mean_std_objective` 与 `primary_metric_value` 现在明确使用 post-train policy rollout 的 `empirical_mean + zeta * empirical_std` 语义，不再误用补充成功率字段。

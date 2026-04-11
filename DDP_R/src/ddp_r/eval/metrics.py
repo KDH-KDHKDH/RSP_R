@@ -21,3 +21,17 @@ def compute_competitive_ratio(let_cost: float, mean_cost: float, std_cost: float
     if zeta < 0:
         raise ValueError("zeta must be non-negative")
     return (mean_cost + zeta * std_cost) / let_cost
+
+
+def compute_on_time_rate(*, costs: Sequence[float], reached_flags: Sequence[bool], time_budget: float) -> float:
+    if not costs:
+        raise ValueError("cost list must not be empty")
+    if len(costs) != len(reached_flags):
+        raise ValueError("costs and reached_flags must have the same length")
+    if time_budget <= 0:
+        raise ValueError("time_budget must be positive")
+    on_time_count = sum(
+        int(reached and float(cost) <= time_budget)
+        for cost, reached in zip(costs, reached_flags)
+    )
+    return float(on_time_count / len(costs))

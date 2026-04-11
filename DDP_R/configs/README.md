@@ -14,8 +14,8 @@
 Current fixed comparison contract:
 
 - `simulation_episodes = max_times = 200`
-- `evaluation_contract = policy_fit_plus_monte_carlo_evaluation`
-- `time_contract = setup_plus_offline_plus_online`
+- `evaluation_contract = mean_std_ctp_policy_fit_plus_monte_carlo_evaluation`
+- `time_contract = setup_plus_offline_policy_fit_plus_online_monte_carlo`
 
 ## Public Runs
 
@@ -26,11 +26,19 @@ Current fixed comparison contract:
 - `runs/siouxfalls_shared_batch.yaml`
 - `runs/siouxfalls_shared_matrix.yaml`
 
-Shared public adapter contract:
+Shared formal contract:
 
 - `scenario = siouxfalls_shared_v1`
-- `dataset_mode = siouxfalls_shared_tntp_adapter`
-- `network_path = ../../../CTD_R/data/TransportationNetworks/SiouxFalls/SiouxFalls_net.tntp`
-- `od_path = ../../../comparison/configs/od_lists/siouxfalls_shared_smoke_v1.yaml`
+- `dataset_mode = root_siouxfalls_canonical_edges`
+- `network_path = ../../../data/datasets/siouxfalls/edges.csv`
+- `od_path = ../../../data/datasets/siouxfalls/odlists.yaml`
+- `od_mode = single | multi`
+- `train_ods_ref = shared_eval`
+- `eval_ods_ref = shared_eval`
+- Shared benchmark outputs write to `artifacts/official/benchmarks/siouxfalls_shared_v1/<run_name>/`
+- Shared benchmark reports keep `metric_name = empirical_mean_std_objective`
+- Shared benchmark reports keep `task_family = CTP`
+- Shared benchmark reports keep `project_specific_metric_name = competitive_ratio`
+- `ddp_mean_policy_iterations` stays only inside `native_metrics` for audit
 
-Legacy flat YAML files remain compatible, but all new formal documentation should use the layered-config structure.
+Transitional `chengdu` contract remains unchanged in this round and still reads `DDP/experiment/` directly.

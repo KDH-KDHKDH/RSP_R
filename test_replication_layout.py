@@ -549,6 +549,7 @@ def test_siouxfalls_canonical_dataset_is_populated() -> None:
 
 
 def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
+    ddp_batch = yaml.safe_load((REPO_ROOT / "DDP_R/configs/runs/siouxfalls_shared_batch.yaml").read_text(encoding="utf-8"))
     ctd_batch = json.loads((REPO_ROOT / "CTD_R/configs/scenarios/sioux_shared_benchmark_batch.json").read_text(encoding="utf-8"))
     segac_batch = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8"))
     fma_batch = yaml.safe_load((REPO_ROOT / "FMA_R/configs/scenarios/sioux_shared_benchmark.yaml").read_text(encoding="utf-8"))
@@ -556,6 +557,9 @@ def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
         (REPO_ROOT / "GE_DDRL_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8")
     )
     compare_track = yaml.safe_load((REPO_ROOT / "comparison/configs/siouxfalls_shared_v1.yaml").read_text(encoding="utf-8"))
+
+    assert ddp_batch["od_mode"] == "multi"
+    assert ddp_batch["benchmark"]["metric_name"] == "empirical_mean_std_objective"
 
     assert ctd_batch["od_mode"] == "multi"
     assert ctd_batch["train_ods_ref"] == "shared_eval"
@@ -575,7 +579,7 @@ def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
     assert ge_ddrl_batch["train_ods_ref"] == "shared_eval"
     assert ge_ddrl_batch["eval_ods_ref"] == "shared_eval"
 
-    assert [entry["project"] for entry in compare_track["entries"]] == ["CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"]
+    assert [entry["project"] for entry in compare_track["entries"]] == ["DDP_R", "CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"]
 
 
 def test_ctd_and_segac_sample_defaults_share_same_sioux_contract() -> None:

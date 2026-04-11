@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 from dataclasses import dataclass
 from pathlib import Path
 from zipfile import ZipFile
@@ -45,6 +46,8 @@ def load_network_table(path: str | Path) -> RawNetworkTable:
     source_path = Path(path).resolve()
     if source_path.suffix.lower() == ".tntp":
         return _load_tntp_network_table(source_path)
+    if source_path.suffix.lower() == ".csv":
+        return _load_csv_network_table(source_path)
     rows = _read_xlsx_rows(source_path)
     parsed_rows: list[RawNetworkRow] = []
     for row_index, row in enumerate(rows, start=1):
@@ -146,6 +149,36 @@ def _load_yaml_od_table(source_path: Path) -> RawOdTable:
             raise ValueError(f"yaml OD pair must contain exactly two integers at index {pair_index}: {source_path}")
         parsed_pairs.append(OdPair(origin_node=int(raw_pair[0]), destination_node=int(raw_pair[1])))
     return RawOdTable(pairs=parsed_pairs, source_path=source_path)
+
+
+def _load_csv_network_table(source_path: Path) -> RawNetworkTable:
+    if not source_path.is_file():
+        raise FileNotFoundError(f"csv network file does not exist: {source_path}")
+    parsed_rows: list[RawNetworkRow] = []
+    with source_path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        required_columns = {"from", "to", "length", "cost_mean"}
+        if not reader.fieldnames or not required_columns.issubset(set(reader.fieldnames)):
+            raise ValueError(
+                f"csv network file must provide columns {sorted(required_columns)}: {source_path}"
+            )
+        for row_index, row in enumerate(reader, start=2):
+            try:
+                parsed_rows.append(
+                    RawNetworkRow(
+                        start_node=int(str(row["from"]).strip()),
+                        end_node=int(str(row["to"]).strip()),
+                        edge_length=float(str(row["length"]).strip()),
+                        mean_cost=float(str(row["cost_mean"]).strip()),
+                        std_cost=float(str((row.get("cost_std") or row.get("cost_var") or 0.0)).strip()),
+                        traversal_probability=float(str((row.get("traversal_probability") or 1.0)).strip()),
+                    )
+                )
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"invalid csv network row at line {row_index} in {source_path}: {row}") from exc
+    if not parsed_rows:
+        raise ValueError(f"csv network file contains no usable edge rows: {source_path}")
+    return RawNetworkTable(rows=parsed_rows, source_path=source_path)
 
 
 def _read_xlsx_rows(path: Path) -> list[list[object | None]]:

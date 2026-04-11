@@ -41,6 +41,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - Canonical shared OD definition:
   - `data/datasets/siouxfalls/odlists.yaml`
 - Current shared-benchmark consumers:
+  - `DDP_R`
   - `CTD_R`
   - `SEGAC_R`
   - `FMA_R`
@@ -66,6 +67,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `data/datasets/siouxfalls/`
 - Shared benchmark adaptation:
   - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`
+  - Maintained shared public rows now keep `task_family = CTP` with `empirical_mean_std_objective` as the primary metric and `competitive_ratio` as the DDP-specific companion metric
 - Main assets:
   - `Chengdu-weekday-offpeak.xlsx`
   - `Chengdu-weekday-peak.xlsx`

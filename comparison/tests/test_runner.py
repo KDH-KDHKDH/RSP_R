@@ -157,6 +157,24 @@ def test_run_track_config_reads_project_reports_only() -> None:
             metric_name="empirical_sota_at_T",
             task_family="Universal",
         )
+        _write_report(
+            report_root / "DDP_R" / "run_f" / "benchmark_report.json",
+            project="DDP_R",
+            run_name="run_f",
+            metric_value=12.25,
+            metric_name="empirical_mean_std_objective",
+            task_family="CTP",
+            extra_row_fields={
+                "empirical_mean": 11.0,
+                "empirical_std": 1.25,
+                "empirical_sota_at_T": 0.5,
+                "zeta": 1.0,
+                "uncertainty_contract": "edge_traversability_plus_gaussian_travel_time",
+                "mean_std_objective_source": "empirical_policy_rollout_mean_plus_zeta_std",
+                "project_specific_metric_name": "competitive_ratio",
+                "project_specific_metric_value": 1.11,
+            },
+        )
 
         track_config_path = tmp_path / "track.yaml"
         track_config_path.write_text(
@@ -181,6 +199,8 @@ def test_run_track_config_reads_project_reports_only() -> None:
                     f"    report_glob: {report_root.as_posix()}/GP4_R/*/benchmark_report.json",
                     f"  - project: GE_DDRL_R",
                     f"    report_glob: {report_root.as_posix()}/GE_DDRL_R/*/benchmark_report.json",
+                    f"  - project: DDP_R",
+                    f"    report_glob: {report_root.as_posix()}/DDP_R/*/benchmark_report.json",
                     "output:",
                     f"  output_root: {tmp_path.as_posix()}/outputs",
                     "  json_name: track.json",
@@ -195,9 +215,9 @@ def test_run_track_config_reads_project_reports_only() -> None:
 
         payload = run_track_config(track_config_path)
         assert payload["track"] == "siouxfalls_shared_v1"
-        assert len(payload["rows"]) == 5
-        assert {row["project"] for row in payload["rows"]} == {"CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"}
-        assert {row["task_family"] for row in payload["rows"]} == {"Mean-Std", "SOTA", "Bound/Approximation", "Universal"}
+        assert len(payload["rows"]) == 6
+        assert {row["project"] for row in payload["rows"]} == {"CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R", "DDP_R"}
+        assert {row["task_family"] for row in payload["rows"]} == {"Mean-Std", "SOTA", "Bound/Approximation", "Universal", "CTP"}
         assert {row["comparison_metric_name"] for row in payload["rows"]} == {"project_primary_metric"}
         ctd_row = next(row for row in payload["rows"] if row["project"] == "CTD_R")
         assert ctd_row["native_metric_name"] == "empirical_mean_std_objective"
@@ -211,6 +231,13 @@ def test_run_track_config_reads_project_reports_only() -> None:
             ctd_row["supplementary_success_eval_contract"]
             == "single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha"
         )
+        ddp_row = next(row for row in payload["rows"] if row["project"] == "DDP_R")
+        assert ddp_row["task_family"] == "CTP"
+        assert ddp_row["native_metric_name"] == "empirical_mean_std_objective"
+        assert ddp_row["project_specific_metric_name"] == "competitive_ratio"
+        assert ddp_row["project_specific_metric_value"] == 1.11
+        assert ddp_row["mean_std_objective_source"] == "empirical_policy_rollout_mean_plus_zeta_std"
+        assert ddp_row["uncertainty_contract"] == "edge_traversability_plus_gaussian_travel_time"
         assert all("report_path" in row for row in payload["rows"])
         assert Path(payload["json_path"]).is_file()
         assert Path(payload["csv_path"]).is_file()

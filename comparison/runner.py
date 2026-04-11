@@ -527,7 +527,7 @@ def _build_review_markdown(track_payloads: list[Mapping[str, object]]) -> str:
             "- Aggregate reports such as matrix-level summaries are skipped by default. The current shared batch comparison surface opts in explicitly because each project contributes one project-level batch benchmark report.",
             "- Read `native_metric_name`, `metric_direction`, and `metric_semantics` before reading `metric_value`.",
             "- Compare rows only when `benchmark_name`, `metric_semantics`, `evaluation_contract`, and `time_contract` are compatible.",
-            "- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are the current shared benchmark sample projects. They share one public comparison surface while preserving project-native semantics in `native_metrics` and contract fields.",
+            "- `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are the current shared benchmark sample projects. They share one public comparison surface while preserving project-native semantics in `native_metrics` and contract fields.",
             "",
         ]
     )
@@ -667,9 +667,14 @@ def _build_total_review_markdown(
             "- Read `task_family`, `primary_metric_name`, `comparison_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics` together before reading `metric_value`.",
             "- Read `benchmark_name` before comparing rows from different tracks; the total table keeps one shared index across multiple benchmark contracts.",
             "- Read `evaluation_contract` and `time_contract` before comparing time numbers across projects.",
-            "",
         ]
     )
+    ddp_rows = [row for row in total_rows if isinstance(row, Mapping) and row.get("project") == "DDP_R"]
+    if ddp_rows:
+        lines.append(
+            "- `DDP_R` stays tagged as `CTP`: its public primary metric is `empirical_mean_std_objective`, but this row represents Mean-Std CTP rather than plain Mean-Std RSP and should only be read when the contract is compatible."
+        )
+    lines.extend(["", ""])
     return "\n".join(lines) + "\n"
 
 
@@ -733,6 +738,9 @@ def _render_track_section(payload: Mapping[str, object]) -> list[str]:
             lines.append("- `GE_DDRL_R` stays tagged as `Universal` while still exposing supplementary fields that can be reused in other paper tables.")
             lines.append("- Read `evaluation_contract` and `time_contract` before drawing timing conclusions; some public timing fields may be empty when a phase is not applicable.")
             lines.append("- `FMA_R` keeps `train_time_s` and `online_time_s` empty on this surface, while `offline_time_s` and `total_time_s` both include the baseline-reference pass plus reproduction.")
+            ddp_rows = [row for row in rows if isinstance(row, Mapping) and row.get("project") == "DDP_R"]
+            if ddp_rows:
+                lines.append("- `DDP_R` stays tagged as `CTP`: its public primary metric is `empirical_mean_std_objective`, but this row represents Mean-Std CTP rather than plain Mean-Std RSP and should only be read when the contract is compatible.")
             lines.append("")
     if str(payload.get("track")) == "routing":
         aggregates = payload.get("aggregates")

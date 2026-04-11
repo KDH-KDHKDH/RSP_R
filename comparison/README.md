@@ -33,10 +33,10 @@ Repository-level comparison rows keep these stable fields:
 
 - Shared benchmark config: [`configs/siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/siouxfalls_shared_v1.yaml)
 - Shared benchmark metadata: [`configs/benchmarks/siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/benchmarks/siouxfalls_shared_v1.yaml)
-- Current main sample projects for this path: `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, `GE_DDRL_R`
-- The formal comparison surface reads five explicit shared batch benchmark reports, one from each main sample project over the same `shared_eval` OD set where applicable.
+- Current main sample projects for this path: `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, `GE_DDRL_R`
+- The formal comparison surface reads six explicit shared batch benchmark reports, one from each main sample project over the same `shared_eval` OD set where applicable.
 - The current generated snapshot is stored in [`outputs/comparison_total_table.json`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_total_table.json) and [`outputs/comparison_review.md`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_review.md).
-- The checked-in generated snapshot was rebuilt on `2026-04-10` from fresh project-side reruns and is now the maintained audited baseline for the five-project shared sample surface.
+- The checked-in generated snapshot is now the maintained audited baseline for the six-project shared sample surface.
 
 Default read-only entrypoint:
 
@@ -57,6 +57,7 @@ conda run -n wangdao python comparison/scripts/run_all_tracks.py
 Current shared batch snapshot:
 
 - `CTD_R`: `task_family = Mean-Std`; shared-eval aggregate benchmark over repeated per-OD CTD runs
+- `DDP_R`: `task_family = CTP`; shared-eval batch benchmark over DDP policy fit plus Monte Carlo evaluation
 - `SEGAC_R`: `task_family = SOTA`; multi-OD training and evaluation benchmark
 - `FMA_R`: `task_family = Bound/Approximation`; non-learning batch summary benchmark
 - `GP4_R`: `task_family = SOTA`; Gaussian GP4 online-rollout batch benchmark
@@ -64,6 +65,7 @@ Current shared batch snapshot:
 
 Interpret those rows with their contracts:
 
+- `DDP_R` batch is a `Mean-Std CTP` row. Its public primary metric is `empirical_mean_std_objective`, while `competitive_ratio` remains the single DDP-specific companion metric. Do not read it as if it were the same task contract as plain `Mean-Std` RSP rows.
 - `CTD_R` batch is an aggregate over repeated single-OD runs on the shared eval set. Its formal primary metric is the equal-weight mean of child `empirical_mean + zeta * empirical_std`, while `empirical_sota_at_T` stays supplementary.
 - `SEGAC_R` batch is a true multi-OD training and evaluation run.
 - `FMA_R` batch keeps `sota_lower_bound` as its public primary metric and also exposes `empirical_sota_at_T` plus one public bound-gap field.

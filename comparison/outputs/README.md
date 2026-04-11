@@ -17,11 +17,12 @@ Current default run writes:
 
 Current maintained default meaning:
 
-- `comparison_total_table.json` currently holds exactly five repository-level shared batch rows, one for each main sample project `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R`.
+- `comparison_total_table.json` currently holds exactly six repository-level shared batch rows, one for each main sample project `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R`.
 - Those rows are generated from project-side batch benchmark reports over the shared `shared_eval` OD set.
 - Those rows now keep `task_family`, `primary_metric_name`, `primary_metric_value`, and unified timing fields directly in the generated public surface.
+- `DDP_R` is now the admitted `CTP` row on this surface, so generated reviews and total tables must keep the explicit contract warning that it cannot be read as plain `Mean-Std` RSP.
 - Only the latest generated `siouxfalls_shared_v1` artifact set should be retained in this directory for the maintained shared sample surface.
-- The checked-in files here were regenerated on `2026-04-10` from fresh five-project reruns and now serve as the maintained audited baseline for the current shared sample surface.
+- The checked-in files here now serve as the maintained audited baseline for the current six-project shared sample surface.
 
 Rules:
 

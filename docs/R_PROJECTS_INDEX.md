@@ -10,7 +10,7 @@ Read first:
 
 | Project | Positioning | Current Rating | Formal Entry | Config Format | Legacy Boundary |
 | --- | --- | --- | --- | --- | --- |
-| `DDP_R` | Main Python replication directory for DDP | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `chengdu` remains transitional while shared `SiouxFalls` now follows the maintained benchmark-report path |
+| `DDP_R` | Main Python replication directory for DDP | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `chengdu` remains transitional while shared `SiouxFalls` now follows the maintained CTP benchmark-report path |
 | `CTD_R` | Lightweight shared-dataset CTD sample project | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered JSON | Project-local legacy/demo paths have been removed from the maintained surface |
 | `FMA_R` | Shared-dataset FMA/RFMA comparison workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | Project-local simple/legacy paths have been removed from the maintained surface |
 | `GP3_R` | Main GP3 Python replication and dual-source audit directory | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `outputs/` is a compatibility directory and checkpoints are allowed only in `single` mode |
@@ -22,11 +22,12 @@ Read first:
 
 - All seven `*_R` projects now expose formal `scripts/run_single.py`, `run_batch.py`, and `run_matrix.py`.
 - All maintained projects can emit project-side benchmark reports for repository-level aggregation.
-- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now act as the cleaned shared-benchmark sample projects for this repository phase.
+- `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now act as the cleaned shared-benchmark sample projects for this repository phase.
 - `CTD_R` and `SEGAC_R` now share the same cleaned default `SiouxFalls` teaching contract: canonical root data, shared root OD lists, `od_mode + train_ods_ref + eval_ods_ref`, and evaluation budget `alpha = 1.05`.
 - `FMA_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths, shares the same public comparison metric, and preserves its own fourth-moment / budgeted probability evaluation semantics in native fields.
 - `GP4_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths and keeps `canonical_edge_var` as the only maintained formal variance path.
-- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now expose one shared batch benchmark report each over the same `shared_eval` OD set, which defines the current repository-level default comparison surface.
+- `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now expose one shared batch benchmark report each over the same `shared_eval` OD set, which defines the current repository-level default comparison surface.
+- `DDP_R` now uses that batch surface as the admitted `CTP` sample row: public primary metric `empirical_mean_std_objective`, single public project-specific metric `competitive_ratio`, and `ddp_mean_policy_iterations` retained only inside `native_metrics`.
 - `CTD_R` uses that batch surface as a shared-eval aggregate over repeated single-OD runs, `SEGAC_R` uses it as true multi-OD train/eval, and `FMA_R` uses it as non-learning multi-OD batch summarization.
 - `GP4_R` uses that batch surface as a shared-eval aggregate over repeated single-OD Gaussian GP4 rollouts.
 - `GE_DDRL_R` uses that batch surface as a shared-eval aggregate over repeated single-OD `training_core` runs.
@@ -40,7 +41,7 @@ Read first:
 ## Current Working Goal
 
 - Keep `SiouxFalls` as the default shared benchmark across the repository.
-- Use `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the style and contract reference for the remaining projects.
+- Use `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the style and contract reference for the remaining project.
 - Simplify each remaining project by removing unnecessary formal-path compatibility layers rather than adding new wrappers.
 - Keep `chengdu` and `anaheim` as later explicit scenario families instead of default paths in the current cleanup phase.
 

@@ -4,17 +4,17 @@
 
 - The repository-level doc spine is already reduced to a small formal surface.
 - `comparison/` is now a read-only aggregator over project-side benchmark reports.
-- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are the current shared-benchmark sample projects for shared dataset usage and formal result contracts.
+- `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are now the current shared-benchmark sample projects for shared dataset usage and formal result contracts.
 - The default `siouxfalls_shared_v1` comparison surface is now scoped to one explicit shared batch benchmark report per main sample project, aligned to the same `shared_eval` OD set where applicable.
-- Those five sample projects now also define the repository's current public timing-field contract: fixed keys with `null` for non-applicable phases instead of fake `0.0` placeholders.
-- Those five sample projects now emit the maintained paper-facing public fields directly from project-side reports: `task_family`, `primary_metric_name`, `primary_metric_value`, shared empirical statistics, unified timing fields, and one public project-specific metric pair.
+- Those six sample projects now also define the repository's current public timing-field contract: fixed keys with `null` for non-applicable phases instead of fake `0.0` placeholders.
+- Those six sample projects now emit the maintained paper-facing public fields directly from project-side reports: `task_family`, `primary_metric_name`, `primary_metric_value`, shared empirical statistics, unified timing fields, and one public project-specific metric pair.
 - `comparison` now carries `task_family` and `primary_metric_name` directly into JSON, CSV, and review outputs instead of flattening every row into one fake `on_time_rate` surface.
-- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` have now been rerun end to end on the maintained `single / batch / matrix` paths under the current primary-metric contract.
-- The checked-in generated comparison snapshot was rebuilt on `2026-04-10` from those regenerated project-side reports and is now the maintained audited baseline for the five-project shared sample surface.
+- `DDP_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now define the six-project maintained shared sample surface on `SiouxFalls`, while `GP3_R` remains the only non-admitted project.
+- The checked-in generated comparison snapshot was rebuilt from regenerated project-side reports and is now the maintained audited baseline for the six-project shared sample surface.
 - `CTD_R` now keeps its `Mean-Std` shared batch primary metric on the formal `empirical_mean + zeta * empirical_std` surface, exposes `empirical_sota_at_T` only as a supplementary field, and splits primary versus supplementary evaluation contracts in the public row.
 - `CTD_R` and `GP4_R` matrix paths now also write matrix-level `benchmark_report.json`, and `CTD_R` plus `SEGAC_R` now expose maintained shared-benchmark matrix configs instead of only template smoke wrappers.
-- `DDP_R` already exposes a maintained shared `SiouxFalls` batch entry at the project level, but the repository-level shared sample surface and its benchmark metadata still admit only the five current sample projects.
-- `GP3_R` still remains outside the default shared sample surface and currently stays on its public routing and approximate Chengdu contracts.
+- `DDP_R` now keeps `task_family = CTP` on the shared public surface, exposes `empirical_mean_std_objective` as its primary metric, and keeps `competitive_ratio` as its single public project-specific companion metric.
+- `GP3_R` still remains outside the default shared sample surface and is now the only non-admitted project.
 - `GP4_R` is now stable on the shared formal path with `zeta: 1.05` and `backbone_sample_count: 2`, but the latest public result still mainly reflects budget relaxation rather than a visibly different route choice from shortest path.
 - `GE_DDRL_R` is now admitted on the shared formal path through the maintained `training_core` backend, keeps `task_family = Universal`, and exposes `empirical_sota_at_T` plus supplementary distribution and generalization fields on the shared public row.
 - `data/datasets/chengdu/` already exists as the repository-level canonical target, but it is still marked `scaffold_only`; only `DDP_R` and `GP3_R` are currently marked `supported_by_adapter`, `CTD_R` is blocked by the missing full-demand contract, and the remaining projects are still planned-only on `chengdu`.
@@ -24,22 +24,22 @@
 
 - Keep shrinking the repository into a small, auditable, teaching-friendly system.
 - Keep `SiouxFalls` as the default shared benchmark family across maintained `*_R` projects.
-- Keep the regenerated five-project `SiouxFalls` outputs and the rebuilt `comparison/outputs/` snapshot from `2026-04-10` as the current audited source of truth for repository-level shared comparison.
+- Keep the regenerated six-project `SiouxFalls` outputs and the rebuilt `comparison/outputs/` snapshot as the current audited source of truth for repository-level shared comparison.
 - Reorganize paper-facing metrics into one explicit cross-project protocol that keeps task families, timing semantics, and project-specific metrics comparable without flattening them into one fake objective.
-- Promote `DDP_R` and `GP3_R` into the same cleaned shared-sample comparison pattern now used by the five current sample projects.
+- Promote `GP3_R` into the same cleaned shared-sample comparison pattern now used by the six current sample projects.
 - Prepare a second-stage paper-facing `chengdu` benchmark path for all seven algorithms without changing the repository default benchmark away from `SiouxFalls`.
 - Continue removing redundant project-local compatibility layers, docs, tests, outputs, and obsolete comparison configs from formal paths.
 - Keep project-side result contracts clear so `comparison/` stays a read-only aggregator.
 
 ## Current Plan
 
-1. Keep `SiouxFalls` as the repository default benchmark and treat the current five-project shared sample surface as the stable audited style reference while the paper-facing expansion work is prepared.
-2. Keep the regenerated `2026-04-10` five-project project-side reports and rebuilt `comparison/outputs/` files as the maintained source of truth unless a later rerun explicitly replaces them.
+1. Keep `SiouxFalls` as the repository default benchmark and treat the current six-project shared sample surface as the stable audited style reference while the paper-facing expansion work is prepared.
+2. Keep the regenerated six-project project-side reports and rebuilt `comparison/outputs/` files as the maintained source of truth unless a later rerun explicitly replaces them.
 3. Reorganize the metric protocol from `MyPaper/docs/metric.md` into one maintained cross-project comparison contract with four fixed layers for every project: primary task metric, shared empirical statistics, efficiency fields, and applicability or generalization fields.
 4. Group paper-facing comparisons by task family instead of forcing one scalar ranking across incompatible objectives: `SOTA`, `Mean-Std`, `alpha-reliable / universal`, `bound / approximation`, and `CTP`; never rank `DDP_R` as if it were the same objective as plain RSP unless a shared CTP dataset contract is explicitly constructed.
 5. Keep the shared public row schema stable and extend project-side benchmark reports only through explicit fields such as primary metric family, empirical mean or std, empirical `SOTA@T`, empirical `t_alpha`, offline time, online decision time, prior-knowledge requirement, output type, and project-specific diagnostics such as bound gap, proactive gain, competitive ratio, or generalization quality.
-6. Admit `DDP_R` and `GP3_R` into the cleaned shared sample pattern in two steps: first stabilize their project-side shared `SiouxFalls` batch benchmark reports under the same timing-field and metric-semantics rules, then update repository `comparison` configs, benchmark metadata, total tables, and docs only after those reports are stable.
-7. Treat `DDP_R` as the lower-risk admission path because it already has a maintained shared `SiouxFalls` benchmark entry; treat `GP3_R` as the blocking migration item because it still needs a maintained project-side shared batch benchmark report that matches the current project-side-report contract.
+6. Keep `DDP_R` stable as the admitted `CTP` sample on the shared `SiouxFalls` surface, and admit `GP3_R` next only after its project-side shared batch benchmark report matches the current timing-field and metric-semantics rules.
+7. Treat `GP3_R` as the current blocking migration item before the seven-project paper surface can exist.
 8. Upgrade `data/datasets/chengdu/` from `scaffold_only` to a real canonical family before starting any seven-project paper benchmark: generate maintained canonical `edges.csv`, `odlists.yaml`, and supporting metadata from the retained `DDP/experiment/*.xlsx`, `DDP/experiment/Chengdu_OD_pair.xlsx`, and `GP3/chengdu_mapA.mat` sources, and document all approximation boundaries explicitly.
 9. Move `chengdu` migration project by project instead of trying to force all seven algorithms through one patch: `DDP_R` and `GP3_R` should switch to the canonical root family first, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` should then receive thin root-data adapters, and `CTD_R` cannot be admitted until the repository defines a maintained Chengdu demand contract that satisfies its runtime needs.
 10. After the canonical Chengdu contract and project adapters are ready, create one explicit paper-facing `chengdu_shared_v1` comparison track that reads seven project-side benchmark reports, keeps shared OD, deadline, `zeta`, `alpha`, rollout-count, and train or eval budget definitions fixed, and writes one repository-level total table for the paper.
@@ -48,7 +48,7 @@
 ## Active Paper Comparison Expansion
 
 - Phase A: lock the metric taxonomy and result schema first so `SiouxFalls` and `Chengdu` later emit the same paper-facing fields.
-- Phase B: expand the current shared `SiouxFalls` sample surface from five projects to seven by admitting `DDP_R` and `GP3_R`.
+- Phase B: expand the current shared `SiouxFalls` sample surface from six projects to seven by admitting `GP3_R`.
 - Phase C: canonicalize `chengdu` data at the repository root and migrate every project to that family through explicit thin adapters.
 - Phase D: run the seven-project Chengdu benchmark only after Phase C is complete; until then, treat Chengdu results as transitional or project-local, not as the final paper table.
 
@@ -68,7 +68,7 @@
 - Always restrict `chengdu_scenario_name` to `weekday_peak`, `weekday_offpeak`, `weekend_peak`, or `weekend_offpeak`; never introduce finer paper-facing Chengdu scenario labels in this phase.
 - Always generate separate comparison outputs per task family instead of one mixed table: at minimum `mean_std`, `sota`, `alpha_reliable_universal`, `bound_approximation`, and `ctp`.
 - Always start implementation from project-side report emitters in the maintained shared `SiouxFalls` sample path, then extend `comparison/runner.py`, `comparison/scripts/run_all_tracks.py`, and the total-table writers after the project-side schema is stable.
-- Always treat `DDP_R` as the first admission target because it already emits a maintained shared `SiouxFalls` batch benchmark report; always treat `GP3_R` shared batch report generation as the next blocking item before the seven-project paper surface can exist.
+- Always treat `DDP_R` as the maintained `CTP` sample already admitted on the shared `SiouxFalls` surface; always treat `GP3_R` shared batch report generation as the next blocking item before the seven-project paper surface can exist.
 
 ## Maintenance Rule
 
