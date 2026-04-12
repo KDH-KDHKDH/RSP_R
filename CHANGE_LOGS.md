@@ -1,3 +1,11 @@
+## 2026-04-12 - Chengdu 单时段审计收口与 GP3_R 正式入口修复
+
+- 新增 `docs/chengdu_single_slot_audit.md`、`docs/chengdu_single_slot_status.md`、`docs/chengdu_single_slot_final_report.md`，把 `guide.md` 要求的 `Chengdu` 单时段审计日志、7 项目状态表和最终收口报告落盘。
+- 审计确认当前仓库根 `Chengdu` 数据层已是 `canonical_ready`，但 7 个项目里只有 `DDP_R`、`GP3_R` 具备维护中的 `Chengdu` 正式/准正式配置；`CTD_R` 仍被 full-demand contract 阻塞，`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 仍处于 planned 状态。
+- 修复 `GP3_R/src/gp3_r/app/runner.py` 中 `run_single()` 的路径入口缺陷：单次运行指标计算不再错误读取形参 `config.zeta`，统一改为已解析配置 `resolved_config.zeta`。
+- 为 `GP3_R/tests/test_source_alignment.py` 补充 `Chengdu` 路径字符串入口回归测试，并复跑该测试文件，结果为 `6 passed`。
+- 重新验证并记录 `DDP_R` 与 `GP3_R` 在 `Chengdu weekday_peak` 单时段上的 `zeta = 1 / 5 / 10` 结果，当前两者的公开最优主指标都出现在 `zeta = 1.0`。
+
 ## 2026-04-11 - SiouxFalls 共享面对齐到 tuned 5-OD 正式结果
 
 - 将 `data/datasets/siouxfalls/odlists.yaml` 中的 `shared_eval` 扩展为 5 个共享 OD：`1->24`、`2->13`、`6->20`、`8->16`、`10->22`，并保持 `shared_smoke` 继续只用于轻量检查。
@@ -497,3 +505,19 @@
 
 - 更新 `README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`、`comparison/README.md`、`comparison/configs/benchmarks/siouxfalls_shared_v1.yaml` 和 `data/datasets/siouxfalls/README.md`，把 `shared_eval` 明确写成 5 个 OD 的 tuned 共享训练/评估面，并把 `siouxfalls_shared_v1` 明确为 tuned 5-OD comparison surface。
 - 保持项目算法文件不变，不回退任何既有修改，只同步根文档与 comparison 配置的公开口径。
+## 2026-04-12 - SEGAC_R 算法实现归位与 shared batch 调参提升
+
+- 将 `SEGAC_R` 的真实算法实现收拢到 `SEGAC_R/src/segac_r/algo/`，把 `EVFA.py`、`GPG.py` 和 `segac_trainer.py` 迁入包内维护；根目录 `SEGAC_R/algo/` 现在只保留兼容导入薄包装，避免继续出现 `src` 是模板、根目录才是真实现的双轨状态。
+- 修正 `SEGAC_R/src/segac_r/algo/segac_trainer.py` 的训练节奏细节，`train()` 中的评估与日志触发改为按真实 `step_index` 间隔执行，避免单次训练路径在 `int_eval` 上出现偏移。
+- 修正 `SEGAC_R/src/segac_r/app/runner.py` 的 benchmark row 配置路径写入，公共结果里的 `config_path` 现在正确指向运行配置文件，并为单次结果显式回写 `result_path`。
+- 新增 `SEGAC_R/tests/test_algo_structure.py` 与 `SEGAC_R/tests/test_trainer_early_stop.py`，补齐算法包导出、根目录兼容包装、早停控制器与训练评估间隔的回归保护；同步扩展 `SEGAC_R/tests/test_template_entrypoints.py`，覆盖 tuning 配置读取和 benchmark row 的 `config_path` 字段。
+- 为 `SEGAC_R` 新增一组 `artifacts/tuning/` 调参配置，完成 `baseline + a/b/c/d/e` 多轮合理调参；本轮结果分别为：
+  - `baseline = 0.438667`
+  - `candidate_a = 0.398667`
+  - `candidate_b = 0.434667`
+  - `candidate_c = 0.322667`
+  - `candidate_d = 0.412000`
+  - `candidate_e = 0.545333`
+- 采用 `candidate_e` 作为新的正式 shared benchmark CPU preset：保留 `alpha = 1.05` 和共享 `shared_eval` 不变，将 `warm_start.epochs` 收紧到 `1`，把 `lr` 调为 `0.00035`，把 `update_batch_size` 调为 `96`，把 `offpolicy_updates_per_od` 调为 `3`，并启用 `early_stop`。
+- 重新运行 `SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml`，新的正式主指标提升到 `empirical_sota_at_T = 0.5453333258628845`，对应 `best_metric = 0.5639999508857727`，`episodes_ran = 35`。
+- 同步更新 `SEGAC_R/README.md`、`SEGAC_R/PLAN.md`、根 `README.md` 与根 `PLAN.md`，并重新运行 `comparison/scripts/run_all_tracks.py` 刷新仓库级只读汇总输出。

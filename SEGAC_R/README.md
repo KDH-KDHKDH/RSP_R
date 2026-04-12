@@ -20,6 +20,7 @@
 2. [`src/segac_r/app/config.py`](/F:/project/RSPPaperReplication/SEGAC_R/src/segac_r/app/config.py) resolves scenarios, presets, shared ODs, and artifact paths.
 3. [`src/segac_r/app/runner.py`](/F:/project/RSPPaperReplication/SEGAC_R/src/segac_r/app/runner.py) executes the single-run training/eval path and standardizes metrics and timing.
 4. [`src/segac_r/app/experiment.py`](/F:/project/RSPPaperReplication/SEGAC_R/src/segac_r/app/experiment.py) aggregates batch and matrix runs.
+5. [`src/segac_r/algo/`](/F:/project/RSPPaperReplication/SEGAC_R/src/segac_r/algo/__init__.py) now holds the maintained trainer, policy-gradient learner, and value-function implementation. Root [`algo/`](/F:/project/RSPPaperReplication/SEGAC_R/algo/segac_trainer.py) is kept only as a thin compatibility wrapper.
 
 ## Formal Entrypoints
 
@@ -32,6 +33,7 @@ conda run -n wangdao python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/runs/s
 
 The formal shared comparison entry is `sioux_shared_benchmark_batch`, which trains and evaluates on the shared `shared_eval` OD set and writes one batch benchmark report for repository-level comparison.
 This batch path is the maintained multi-OD learning benchmark for the current repository comparison surface.
+The maintained shared-benchmark preset now uses one warm-start epoch, stronger off-policy updates, and enabled early stop after the tuning pass that improved the project-side shared batch metric.
 
 ## Outputs
 

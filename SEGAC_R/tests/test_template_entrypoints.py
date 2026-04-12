@@ -102,6 +102,7 @@ def test_run_single_writes_structured_result() -> None:
     assert Path(result["benchmark_report_path"]).is_file()
     benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
+    assert benchmark_report["benchmark_rows"][0]["config_path"] == result["config_path"]
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text
     assert "setup" in log_text
@@ -135,6 +136,7 @@ def test_run_batch_writes_structured_result() -> None:
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
     assert benchmark_report["benchmark_rows"][0]["record_count"] == 5
     assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 5
+    assert benchmark_report["benchmark_rows"][0]["config_path"] == result["config_path"]
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text
     assert "epoch" in log_text

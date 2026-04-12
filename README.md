@@ -104,7 +104,7 @@ Current shared batch snapshot:
 - `DDP_R`: Mean-Std CTP shared-eval batch benchmark; public primary metric is `empirical_mean_std_objective = 11.945378855963902`, with `competitive_ratio = 1.0419925379374468` kept as the project-specific companion metric
 - `CTD_R`: per-OD shared-eval aggregation benchmark over the tuned five-OD surface; public primary metric is `empirical_mean_std_objective = 12.49669616129709`, with `empirical_sota_at_T = 0.7146484375` kept as the supplementary success-rate field
 - `GP3_R`: planning-style shared-eval batch benchmark; public primary metric is `empirical_mean_std_objective = 12.485936971393865`, with `max_relative_gap = 0.00858867348521367` kept as the project-specific companion metric
-- `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is `empirical_sota_at_T = 0.4333333373069763`
+- `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is `empirical_sota_at_T = 0.5453333377838135`
 - `FMA_R`: non-learning multi-OD batch summary benchmark; public primary metric is `sota_lower_bound = 0.9633849617157647`, with `empirical_sota_at_T = 0.9980209918365581` kept as the empirical companion field
 - `GP4_R`: Gaussian GP4 online-rollout batch benchmark; public primary metric is `empirical_sota_at_T = 0.69375`
 - `GE_DDRL_R`: training-core shared-eval aggregate benchmark; `task_family = Universal` and the public anchor metric is `empirical_sota_at_T = 0.74375`

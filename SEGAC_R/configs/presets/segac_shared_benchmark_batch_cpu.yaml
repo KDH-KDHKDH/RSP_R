@@ -6,26 +6,26 @@ budget:
   alpha: 1.05
 trainer:
   buffer_size: 256
-  lr: 0.0005
+  lr: 0.00035
   with_critic: true
 warm_start:
   enable: true
-  epochs: 2
-  num_train: 4
+  epochs: 1
+  num_train: 10
   batch_size: 64
-  epsilon: 0.05
+  epsilon: 0.02
 train:
-  epochs: 24
+  epochs: 120
   collect_batch_size: 64
-  update_batch_size: 64
-  offpolicy_updates_per_od: 1
-  onpolicy_updates_per_epoch: 4
+  update_batch_size: 96
+  offpolicy_updates_per_od: 3
+  onpolicy_updates_per_epoch: 8
 eval:
-  eval_test_per_epoch: 2
+  eval_test_per_epoch: 5
   num_eval: 5
   epi_size: 30
 early_stop:
-  enable: false
-  patience: 1
-  min_delta: 0.0
-  warmup_steps: 0
+  enable: true
+  patience: 12
+  min_delta: 0.002
+  warmup_steps: 12

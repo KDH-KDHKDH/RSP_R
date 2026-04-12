@@ -162,7 +162,7 @@ def _build_benchmark_rows(result: dict, *, benchmark: dict | None) -> list[dict[
             "best_metric": result.get("best_metric"),
             "episodes_ran": result.get("episodes_ran"),
             "budget_alpha": result.get("budget_alpha"),
-            "config_path": result.get("result_path"),
+            "config_path": result.get("config_path"),
             "dataset_mode": result.get("dataset_mode"),
             "evaluation_contract": result.get("evaluation_contract"),
             "time_contract": result.get("time_contract"),
@@ -599,6 +599,7 @@ def execute_run_config(config: dict) -> dict:
         result["timing"] = _standardize_timing(dict(result["timing"]))
         result_file = Path(result_path)
         result_file.parent.mkdir(parents=True, exist_ok=True)
+        result["result_path"] = result_file.as_posix()
         result_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         _attach_benchmark_report(result, benchmark=benchmark_cfg, result_path=result_file.as_posix(), log_path=str(logger.log_path))
         result_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
