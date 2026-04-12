@@ -1,6 +1,6 @@
 name: chengdu_weekday_peak
-network_path: ../../../data/datasets/chengdu/edges_weekday_peak.csv
-od_path: ../../../data/datasets/chengdu/odlists.yaml
+network_path: ../../../data/datasets/chengdu/weekday_peak/edges.csv
+od_path: ../../../data/datasets/chengdu/weekday_peak/odlists.yaml
 dataset_mode: root_chengdu_canonical_edges
 od_mode: multi
 eval_ods_ref: shared_eval

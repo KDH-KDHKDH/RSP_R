@@ -9,6 +9,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 REPO_ROOT = PROJECT_ROOT.parent
 CONFIG_ROOT = PROJECT_ROOT / "configs"
+DEFAULT_ODLIST_PATH = REPO_ROOT / "data" / "datasets" / "siouxfalls" / "odlists.yaml"
 
 
 def _read_yaml(path: Path) -> dict:
@@ -58,6 +59,23 @@ def _resolve_config_path(config_path: Union[str, Path]) -> Path:
     if project_relative.exists():
         return project_relative.resolve()
     return repo_relative.resolve()
+
+
+def _resolve_repo_path(value: str) -> Path:
+    candidate = Path(value)
+    if candidate.is_absolute():
+        return candidate.resolve()
+    if str(value).startswith(f"{PROJECT_ROOT.name}/"):
+        return (REPO_ROOT / value).resolve()
+    return (REPO_ROOT / candidate).resolve()
+
+
+def _read_odlists(path: Path) -> dict:
+    payload = _read_yaml(path)
+    od_lists = payload.get("od_lists")
+    if not isinstance(od_lists, dict):
+        raise ValueError(f"shared odlists missing `od_lists`: {path}")
+    return od_lists
 
 
 def load_run_config(config_path: Union[str, Path]) -> dict:
@@ -141,11 +159,8 @@ def _materialize_od_contract(config: dict) -> dict:
     if od_mode not in {"single", "multi"}:
         raise ValueError("formal run config missing required field: od_mode=single|multi")
 
-    odlists_path = REPO_ROOT / "data" / "datasets" / "siouxfalls" / "odlists.yaml"
-    odlists_payload = _read_yaml(odlists_path)
-    od_lists = odlists_payload.get("od_lists")
-    if not isinstance(od_lists, dict):
-        raise ValueError(f"shared SiouxFalls odlists missing `od_lists`: {odlists_path}")
+    odlists_path = _resolve_repo_path(str(config.get("od_path") or DEFAULT_ODLIST_PATH.as_posix()))
+    od_lists = _read_odlists(odlists_path)
     if train_ods_ref not in od_lists:
         raise KeyError(f"unknown train_ods_ref '{train_ods_ref}' in {odlists_path}")
     if eval_ods_ref not in od_lists:
@@ -165,6 +180,7 @@ def _materialize_od_contract(config: dict) -> dict:
     merged["od_mode"] = od_mode
     merged["train_ods_ref"] = train_ods_ref
     merged["eval_ods_ref"] = eval_ods_ref
+    merged["od_path"] = odlists_path.as_posix()
     merged["ods"] = {"train": train_ods, "eval": eval_ods}
     return merged
 

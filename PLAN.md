@@ -19,7 +19,10 @@
 - The current tuned five-OD `siouxfalls_shared_v1` anchor rows are now `CTD_R = 12.49669616129709`, `GP3_R = 12.485936971393865`, `DDP_R = 11.945378855963902`, `SEGAC_R = 0.5453333377838135`, `GP4_R = 0.69375`, `GE_DDRL_R = 0.74375`, and `FMA_R = 0.9633849617157647` on their respective public primary metrics.
 - `GP4_R` is now stable on the shared formal path with `zeta: 1.05` and `backbone_sample_count: 2`, but the latest public result still mainly reflects budget relaxation rather than a visibly different route choice from shortest path.
 - `GE_DDRL_R` is now admitted on the shared formal path through the maintained `training_core` backend, keeps `task_family = Universal`, and exposes `empirical_sota_at_T` plus supplementary distribution and generalization fields on the shared public row.
-- `data/datasets/chengdu/` is now a canonical-ready four-scenario family with one shared topology file plus maintained scenario edge tables; `DDP_R` and `GP3_R` now read that root family directly, `CTD_R` is still blocked by the missing full-demand contract, and the remaining projects are still planned-only on `chengdu`.
+- `data/datasets/chengdu/` is now a canonical-ready four-scenario family with one shared topology file, maintained scenario edge tables, and preferred scenario-flat runtime directories that mirror the `SiouxFalls` surface as `edges.csv + demand.csv + odlists.yaml + meta.yaml`.
+- `DDP_R`, `GP3_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now all have a maintained public `Chengdu weekday_peak single_slot` formal path.
+- The current project-side Chengdu public reports are now emitted under one shared benchmark name `chengdu_weekday_peak_single_slot_v1`, and `comparison/configs/chengdu_weekday_peak_single_slot_v1.yaml` can aggregate them as a read-only track.
+- The repository-level environment contract is now rooted at `uv-py312` on Python `3.12`, with dependency management centralized in the root `pyproject.toml`.
 - Root shared data in `data/datasets/siouxfalls/` remains the default benchmark family for formal cross-project work.
 
 ## Current Goal
@@ -28,8 +31,9 @@
 - Keep `SiouxFalls` as the default shared benchmark family across maintained `*_R` projects.
 - Keep the regenerated seven-project `SiouxFalls` outputs and the rebuilt `comparison/outputs/` snapshot as the current audited source of truth for repository-level shared comparison.
 - Reorganize paper-facing metrics into one explicit cross-project protocol that keeps task families, timing semantics, and project-specific metrics comparable without flattening them into one fake objective.
-- Keep all seven admitted projects on the same cleaned shared-sample comparison pattern while the paper-facing `chengdu` expansion work is prepared.
-- Prepare a second-stage paper-facing `chengdu` benchmark path for all seven algorithms without changing the repository default benchmark away from `SiouxFalls`.
+- Keep all seven admitted projects on the same cleaned shared-sample comparison pattern while the new `Chengdu weekday_peak single_slot` public surface is audited.
+- Prepare the next Chengdu phase as a stronger paper-facing benchmark path beyond the current single-slot public contract, without changing the repository default benchmark away from `SiouxFalls`.
+- Keep environment setup, validation, and execution instructions consolidated on the root `uv` workflow instead of the retired machine-local `wangdao` conda path.
 - Continue removing redundant project-local compatibility layers, docs, tests, outputs, and obsolete comparison configs from formal paths.
 - Keep project-side result contracts clear so `comparison/` stays a read-only aggregator.
 
@@ -42,27 +46,27 @@
 5. Keep the generated `SiouxFalls` paper-facing outputs layered into strict leaderboards, observation rows, and one capability portrait; never emit a mixed seven-project total ranking on that shared surface.
 6. Keep the shared public row schema stable and extend project-side benchmark reports only through explicit fields such as primary metric family, empirical mean or std, empirical `SOTA@T`, empirical `t_alpha`, offline time, online decision time, prior-knowledge requirement, output type, and project-specific diagnostics such as bound gap, proactive gain, competitive ratio, or generalization quality.
 7. Keep `DDP_R` stable as the admitted `CTP` sample on the shared `SiouxFalls` surface, keep `GP3_R` stable as the admitted planning-style `Mean-Std` sample, and extend the paper-facing schema only through explicit project-side benchmark report fields.
-8. Treat canonical `chengdu` migration rather than project admission as the current blocking expansion item before the next paper-facing surface can exist.
-9. Keep `data/datasets/chengdu/` canonical-ready as a maintained four-scenario family with one shared topology file, one maintained scenario edge table per public scenario, root `odlists.yaml`, and metadata that documents all approximation boundaries explicitly.
-10. Keep `DDP_R` and `GP3_R` on that canonical root family first, then add thin root-data adapters for `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R`; `CTD_R` still cannot be admitted until the repository defines a maintained Chengdu demand contract that satisfies its runtime needs.
-11. After the canonical Chengdu contract and project adapters are stable, create one explicit paper-facing `chengdu_shared_v1` comparison track that reads seven project-side benchmark reports, keeps shared OD, deadline, `zeta`, `alpha`, rollout-count, and train or eval budget definitions fixed, and writes one repository-level total table for the paper.
-12. Validate each Chengdu expansion step with the existing structure and comparison tests plus project-local benchmark smoke or batch tests; only promote a project or a dataset family into the repository-level paper surface after its project-side report, docs, and comparison admission all agree.
+8. Treat the current `chengdu_weekday_peak_single_slot_v1` surface as the first maintained public Chengdu checkpoint rather than the final paper-facing benchmark.
+9. Keep `data/datasets/chengdu/` canonical-ready with one explicit note that `demand.csv` is currently a sparse public single-slot contract, not a full paper-equivalent demand matrix.
+10. Keep the current Chengdu public deviations explicit: `GP3_R` remains approximate because of `chengdu_mapA.mat`, `CTD_R` uses sparse demand plus `let_path_surrogate`, and `FMA_R` uses a public LET surrogate baseline.
+11. After the single-slot public surface is stable, create a stronger paper-facing Chengdu track with broader OD, budget, and report contracts.
+12. Validate each Chengdu expansion step with the existing structure and comparison tests plus project-local benchmark smoke or batch tests; only promote a later Chengdu paper surface after its project-side reports, docs, and comparison admission all agree.
 
 ## Current Chengdu Adapter Audit
 
 - `siouxfalls` and `chengdu` now share one canonical edge-column contract at the root data layer: `edge_id`, `from`, `to`, `length`, `free_flow_time`, `cost_mean`, `cost_var`, `cost_std`, `capacity`, and `traversal_probability`.
 - The current root-data difference is layout rather than column semantics: `siouxfalls` keeps one maintained `edges.csv`, while `chengdu` keeps one shared topology file plus four maintained public scenario edge tables.
-- `DDP_R` is now already satisfied by canonical `chengdu`: it only needs `from`, `to`, `length`, `cost_mean`, `cost_std`, `traversal_probability`, plus root `odlists.yaml`.
-- `GP3_R` is now already satisfied by canonical `chengdu`: it only needs `from`, `to`, `cost_mean`, `cost_var`, plus root `odlists.yaml`, and it still keeps `GP3/chengdu_mapA.mat` only as a structure-alignment reference for the approximate public path.
-- `SEGAC_R` is data-ready for `chengdu`: it needs `from`, `to`, `cost_mean`, `cost_var`, plus root `odlists.yaml`; current blocking work is runner and scenario acceptance rather than missing data.
+- `DDP_R` is now already satisfied by canonical `chengdu`: it only needs `from`, `to`, `length`, `cost_mean`, `cost_std`, `traversal_probability`, plus scenario-flat `odlists.yaml`.
+- `GP3_R` is now already satisfied by canonical `chengdu`: it only needs `from`, `to`, `cost_mean`, `cost_var`, plus scenario-flat `odlists.yaml`, and it still keeps `GP3/chengdu_mapA.mat` only as a structure-alignment reference for the approximate public path.
+- `SEGAC_R` is data-ready for `chengdu`: it needs `from`, `to`, `cost_mean`, `cost_var`, plus scenario-flat `odlists.yaml`; current blocking work is runner and scenario acceptance rather than missing data.
 - `FMA_R` is data-ready for `chengdu`: it needs `from`, `to`, `cost_mean`, and can optionally read `cost_var`; current blocking work is runner and scenario acceptance rather than missing data.
-- `GP4_R` is data-ready for `chengdu`: it needs `from`, `to`, `cost_mean`, `cost_var`, plus root `odlists.yaml`; current blocking work is code that still hard-limits the formal path to `map_name = sioux` and `variance_source = canonical_edge_var` on the Sioux-only surface.
-- `GE_DDRL_R` is data-ready for `chengdu`: it needs `edge_id`, `from`, `to`, `cost_mean`, `cost_std`, `cost_var`, plus root `odlists.yaml`; current blocking work is code that still hard-limits the formal path to `dataset_mode = root_siouxfalls_canonical_edges`.
+- `GP4_R` is data-ready for `chengdu`: it needs `from`, `to`, `cost_mean`, `cost_var`, plus scenario-flat `odlists.yaml`; current blocking work is code that still hard-limits the formal path to `map_name = sioux` and `variance_source = canonical_edge_var` on the Sioux-only surface.
+- `GE_DDRL_R` is data-ready for `chengdu`: it needs `edge_id`, `from`, `to`, `cost_mean`, `cost_std`, `cost_var`, plus scenario-flat `odlists.yaml`; current blocking work is code that still hard-limits the formal path to `dataset_mode = root_siouxfalls_canonical_edges`.
 - `CTD_R` is not data-ready for `chengdu`: even though the canonical Chengdu edge schema is now aligned, the project still requires a maintained Chengdu `demand.csv` or equivalent full-demand contract, which remains a separate later phase.
 
 ## Current Chengdu Execution Order
 
-1. Keep `DDP_R` and `GP3_R` stable on the new root canonical `chengdu` family and treat them as the reference adapter pair.
+1. Keep `DDP_R` and `GP3_R` stable on the new canonical `chengdu` family and treat them as the reference adapter pair.
 2. Admit `SEGAC_R` next because its runtime only needs the simplest `from/to/cost_mean/cost_var + odlists` contract and already accepts canonical-column renaming cleanly.
 3. Admit `FMA_R` after `SEGAC_R` because its runtime needs only `from/to/cost_mean` and optional `cost_var`, so the required root-data adapter should stay thin.
 4. Admit `GP4_R` after `FMA_R` because its remaining blockers are now code-level `sioux` restrictions rather than missing Chengdu edge semantics.

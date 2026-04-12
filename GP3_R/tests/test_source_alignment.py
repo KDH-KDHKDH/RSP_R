@@ -33,11 +33,27 @@ def test_chengdu_incidence_matrix_matches_source_shape() -> None:
     assert incidence_matrix.shape == (1902, 5943)
 
 
+def test_chengdu_single_slot_official_config_loads_shared_smoke_contract() -> None:
+    run_config = load_single_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+
+    assert run_config.run_name == "chengdu_weekday_peak_single_slot_official"
+    assert run_config.scenario_name == "chengdu_weekday_peak"
+    assert run_config.dataset_kind == "root_chengdu_canonical_edges"
+    assert Path(run_config.dataset_options["edges_path"]).name == "edges.csv"
+    assert Path(run_config.dataset_options["edges_path"]).parent.name == "weekday_peak"
+    assert run_config.od_mode == "single"
+    assert run_config.eval_ods_ref == "shared_smoke"
+    assert run_config.origin == 1
+    assert run_config.destination == 81
+    assert run_config.benchmark is not None
+    assert run_config.benchmark.name == "chengdu_weekday_peak_single_slot_v1"
+
+
 def test_root_chengdu_dataset_builds_diagonal_covariance_from_edge_var() -> None:
     snapshot = load_source_snapshot(
         "root_chengdu_canonical_edges",
         {
-            "edges_path": PROJECT_ROOT.parent / "data" / "datasets" / "chengdu" / "edges_weekday_peak.csv",
+            "edges_path": PROJECT_ROOT.parent / "data" / "datasets" / "chengdu" / "weekday_peak" / "edges.csv",
             "dataset_name": "Weekday_Peak",
             "incidence_mat_path": PROJECT_ROOT.parent / "GP3" / "chengdu_mapA.mat",
             "covariance_strategy": "diagonal_from_edge_cost_var",
@@ -98,6 +114,22 @@ def test_chengdu_approximate_run_succeeds() -> None:
     assert result["exact_fallback_enabled"] is False
     assert result["runtime"]["event_log_path"].endswith(".jsonl")
     assert output_path.is_file()
+
+
+def test_chengdu_run_path_entrypoint_succeeds() -> None:
+    output_path = PROJECT_ROOT / "artifacts" / "tuning" / "test_chengdu_weekday_peak_path_entry.json"
+    if output_path.exists():
+        output_path.unlink()
+    run_config_path = PROJECT_ROOT / "configs" / "runs" / "chengdu_weekday_peak.yaml"
+    result = run_single(run_config_path)
+
+    assert result["status"] in {"converged", "max_iterations_reached"}
+    assert result["scenario"] == "chengdu_weekday_peak"
+    assert result["dataset_mode"] == "root_chengdu_canonical_edges"
+    assert result["config_paths"]["run"] == str(run_config_path.resolve())
+    assert Path(result["config_paths"]["run"]).is_file()
+    assert Path(result["config_paths"]["scenario"]).is_file()
+    assert Path(result["config_paths"]["preset"]).is_file()
 
 
 def test_exact_fallback_can_be_disabled_for_source_style_networks(monkeypatch: pytest.MonkeyPatch) -> None:

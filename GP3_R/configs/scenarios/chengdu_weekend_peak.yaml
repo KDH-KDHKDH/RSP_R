@@ -1,14 +1,14 @@
 name: chengdu_weekend_peak
 dataset:
   kind: root_chengdu_canonical_edges
-  edges_path: ../../../data/datasets/chengdu/edges_weekend_peak.csv
+  edges_path: ../../../data/datasets/chengdu/weekend_peak/edges.csv
   incidence_mat_path: ../../../GP3/chengdu_mapA.mat
   dataset_name: Weekend_Peak
   covariance_strategy: diagonal_from_edge_cost_var
 od:
   origin: 1
   destination: 81
-od_path: ../../../data/datasets/chengdu/odlists.yaml
+od_path: ../../../data/datasets/chengdu/weekend_peak/odlists.yaml
 od_mode: single
 eval_ods_ref: shared_smoke
 source_repo: GP3

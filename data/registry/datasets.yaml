@@ -1,7 +1,7 @@
 schema_version: data_registry.v1
 description: Canonical repository-level registry for shared benchmark families.
 canonical_contract:
-  edges_file_pattern: edges.csv | edges_<scenario>.csv
+  edges_file_pattern: edges.csv | <scenario>/edges.csv | edges_<scenario>.csv
   odlists_file: odlists.yaml
   demand_file_optional: demand.csv
   meta_file: meta.yaml
@@ -57,12 +57,40 @@ datasets:
     canonical_root: data/datasets/chengdu
     canonical_files:
       edges_topology_csv: data/datasets/chengdu/edges_topology.csv
+      scenario_runtime_roots:
+        weekday_offpeak: data/datasets/chengdu/weekday_offpeak
+        weekday_peak: data/datasets/chengdu/weekday_peak
+        weekend_offpeak: data/datasets/chengdu/weekend_offpeak
+        weekend_peak: data/datasets/chengdu/weekend_peak
+      scenario_runtime_files:
+        weekday_offpeak:
+          edges_csv: data/datasets/chengdu/weekday_offpeak/edges.csv
+          odlists_yaml: data/datasets/chengdu/weekday_offpeak/odlists.yaml
+          demand_csv: data/datasets/chengdu/weekday_offpeak/demand.csv
+          meta_yaml: data/datasets/chengdu/weekday_offpeak/meta.yaml
+        weekday_peak:
+          edges_csv: data/datasets/chengdu/weekday_peak/edges.csv
+          odlists_yaml: data/datasets/chengdu/weekday_peak/odlists.yaml
+          demand_csv: data/datasets/chengdu/weekday_peak/demand.csv
+          meta_yaml: data/datasets/chengdu/weekday_peak/meta.yaml
+        weekend_offpeak:
+          edges_csv: data/datasets/chengdu/weekend_offpeak/edges.csv
+          odlists_yaml: data/datasets/chengdu/weekend_offpeak/odlists.yaml
+          demand_csv: data/datasets/chengdu/weekend_offpeak/demand.csv
+          meta_yaml: data/datasets/chengdu/weekend_offpeak/meta.yaml
+        weekend_peak:
+          edges_csv: data/datasets/chengdu/weekend_peak/edges.csv
+          odlists_yaml: data/datasets/chengdu/weekend_peak/odlists.yaml
+          demand_csv: data/datasets/chengdu/weekend_peak/demand.csv
+          meta_yaml: data/datasets/chengdu/weekend_peak/meta.yaml
       scenario_edges_csvs:
         weekday_offpeak: data/datasets/chengdu/edges_weekday_offpeak.csv
         weekday_peak: data/datasets/chengdu/edges_weekday_peak.csv
         weekend_offpeak: data/datasets/chengdu/edges_weekend_offpeak.csv
         weekend_peak: data/datasets/chengdu/edges_weekend_peak.csv
-      odlists_yaml: data/datasets/chengdu/odlists.yaml
+      compatibility_aliases:
+        odlists_yaml: data/datasets/chengdu/odlists.yaml
+        demand_csv: data/datasets/chengdu/demand.csv
       meta_yaml: data/datasets/chengdu/meta.yaml
     current_source_assets:
       - DDP/experiment/Chengdu-weekday-offpeak.xlsx

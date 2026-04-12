@@ -59,7 +59,7 @@ def _write_report(
                 "track": "siouxfalls_shared_v1",
                 "benchmark_name": "siouxfalls_shared_v1",
                 "benchmark_family": "siouxfalls_shared",
-                "environment_name": "wangdao",
+                "environment_name": "uv-py312",
                 "track_group": "benchmark",
                 "paper_role": "project_report",
                 "maturity_level": "project_side",
@@ -216,7 +216,7 @@ def test_run_track_config_reads_project_reports_only() -> None:
                     "track_group: benchmark",
                     "paper_role: read_only_aggregate",
                     "maturity_level: project_side_reports",
-                    "environment_name: wangdao",
+                    "environment_name: uv-py312",
                     "benchmark: Shared Sioux",
                     "entries:",
                     f"  - project: CTD_R",
@@ -319,7 +319,7 @@ def test_run_track_config_reads_explicit_report_paths_only() -> None:
                     "track_group: benchmark",
                     "paper_role: read_only_aggregate",
                     "maturity_level: project_side_reports",
-                    "environment_name: wangdao",
+                    "environment_name: uv-py312",
                     "benchmark: Shared Sioux",
                     "entries:",
                     "  - project: CTD_R",
@@ -367,7 +367,7 @@ def test_run_track_config_preserves_null_time_fields_and_blank_csv_cells() -> No
                     "track_group: benchmark",
                     "paper_role: read_only_aggregate",
                     "maturity_level: project_side_reports",
-                    "environment_name: wangdao",
+                    "environment_name: uv-py312",
                     "benchmark: Shared Sioux",
                     "entries:",
                     "  - project: FMA_R",
@@ -406,7 +406,7 @@ def test_run_track_config_rejects_legacy_generated_entries() -> None:
                     "track_group: benchmark",
                     "paper_role: read_only_aggregate",
                     "maturity_level: project_side_reports",
-                    "environment_name: wangdao",
+                    "environment_name: uv-py312",
                     "benchmark: Shared Sioux",
                     "generated_entries:",
                     "  seed_list_path: comparison/configs/seed_lists/legacy.yaml",
@@ -446,7 +446,7 @@ def test_run_track_config_skips_aggregate_reports_by_default() -> None:
                     "track_group: benchmark",
                     "paper_role: read_only_aggregate",
                     "maturity_level: project_side_reports",
-                    "environment_name: wangdao",
+                    "environment_name: uv-py312",
                     "benchmark: Shared Sioux",
                     "entries:",
                     f"  - project: SEGAC_R",
@@ -494,7 +494,7 @@ def test_run_track_config_reads_aggregate_reports_when_enabled() -> None:
                     "track_group: benchmark",
                     "paper_role: read_only_aggregate",
                     "maturity_level: project_side_reports",
-                    "environment_name: wangdao",
+                    "environment_name: uv-py312",
                     "benchmark: Shared Sioux",
                     "entries:",
                     "  - project: CTD_R",
@@ -541,7 +541,7 @@ def test_write_index_and_review_collects_total_table() -> None:
                     "track": "siouxfalls_shared_v1",
                     "benchmark_name": "siouxfalls_shared_v1",
                     "benchmark_family": "siouxfalls_shared",
-                    "environment_name": "wangdao",
+                    "environment_name": "uv-py312",
                     "track_group": "benchmark",
                     "paper_role": "read_only_aggregate",
                     "maturity_level": "project_side_reports",
@@ -601,11 +601,7 @@ def test_write_index_and_review_collects_total_table() -> None:
             ]
             is False
         )
-        total_review_text = Path(artifact_paths["total_review_path"]).read_text(encoding="utf-8")
-        assert "paper_unseen_destination" in total_review_text
-        assert "reproduction_unseen_destination" in total_review_text
-        assert "time_contract" in total_review_text
-        assert "mismatch_note" in total_review_text
+        assert "total_review_path" not in artifact_paths
         layer_artifacts = index_payload["total_table"]["scientific_layer_artifacts"]
         assert set(layer_artifacts) == {
             "strict_mean_std_rsp",

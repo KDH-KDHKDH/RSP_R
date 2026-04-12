@@ -53,8 +53,11 @@ def _resolve_dataset_csv(config: dict) -> str:
 
 
 def _resolve_dataset_mode(*, csv_path: str) -> str:
-    if Path(csv_path).resolve() == (REPO_ROOT / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
+    resolved = Path(csv_path).resolve()
+    if resolved == (REPO_ROOT / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
         return "root_siouxfalls_canonical_edges"
+    if resolved.parent == (REPO_ROOT / "data" / "datasets" / "chengdu").resolve():
+        return "root_chengdu_canonical_edges"
     return "root_shared_dataset_edges"
 
 

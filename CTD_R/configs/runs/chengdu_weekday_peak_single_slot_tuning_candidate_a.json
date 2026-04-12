@@ -1,0 +1,24 @@
+{
+  "mode": "single",
+  "run_name": "chengdu_weekday_peak_single_slot_tuning_candidate_a",
+  "scenario": "../scenarios/chengdu_weekday_peak_single_slot_official.json",
+  "preset": "../presets/sioux_default.json",
+  "episodes": 200,
+  "average_runs": 1,
+  "interval": 25,
+  "epsilon": 0.3,
+  "alpha": 0.01,
+  "beta": 0.001,
+  "lambda_mean": 0.9,
+  "lambda_variance": 0.9,
+  "algorithms": ["ctd_lambda"],
+  "seed": 0,
+  "comparison_eval": {
+    "enabled": true,
+    "evaluation_episodes": 32,
+    "budget_alpha": 1.05,
+    "budget_source": "let_path_mean_cost",
+    "seed_offset": 321
+  },
+  "output_path": "../../artifacts/tuning/chengdu_weekday_peak_single_slot/ctd_candidate_a.json"
+}

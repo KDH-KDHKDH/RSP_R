@@ -10,10 +10,8 @@ Current default run writes:
 - `siouxfalls_shared_v1_summary.json`
 - `siouxfalls_shared_v1_summary.csv`
 - `comparison_index.json`
-- `comparison_review.md`
 - `comparison_total_table.json`
 - `comparison_total_table.csv`
-- `comparison_total_review.md`
 - `comparison_total_table_strict_mean_std_rsp.json`
 - `comparison_total_table_strict_mean_std_rsp.csv`
 - `comparison_total_table_shared_on_time_view.json`
@@ -41,4 +39,4 @@ Rules:
 - Always treat every file in this directory as generated.
 - Always regenerate these files from `comparison/configs/*.yaml`.
 - Always treat `*_manifest.json` as a normalized inventory of consumed project reports.
-- Never hand-edit generated JSON, CSV, or Markdown in this directory.
+- Never hand-edit generated JSON or CSV in this directory.

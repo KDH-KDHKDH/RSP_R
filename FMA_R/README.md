@@ -8,25 +8,26 @@
 
 ## Dataset
 
-- Formal runs require [`data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv).
-- Shared ODs come from [`data/datasets/siouxfalls/odlists.yaml`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/odlists.yaml).
+- Formal runs require [`data/datasets/siouxfalls/edges.csv`](../data/datasets/siouxfalls/edges.csv).
+- Shared ODs come from [`data/datasets/siouxfalls/odlists.yaml`](../data/datasets/siouxfalls/odlists.yaml).
 - Project-local `simple` configs and project-local network fallback have been removed from the maintained path.
-- The upstream reference module is still loaded from [`FMA/`](/F:/project/RSPPaperReplication/FMA), while the maintained reproduction graph is built from the shared root dataset.
+- The upstream reference module is still loaded from [`FMA/`](../FMA), while the maintained reproduction graph is built from the shared root dataset.
 - The maintained batch sample is aligned to the canonical non-zero-variance SiouxFalls contract, but the RFMA reproduction still keeps its upstream variance sidecar in the current baseline instead of claiming a fully direct canonical variance path.
 
 ## Data Flow
 
-1. [`scripts/run_single.py`](/F:/project/RSPPaperReplication/FMA_R/scripts/run_single.py), [`scripts/run_batch.py`](/F:/project/RSPPaperReplication/FMA_R/scripts/run_batch.py), and [`scripts/run_matrix.py`](/F:/project/RSPPaperReplication/FMA_R/scripts/run_matrix.py) load layered YAML from `configs/runs/`.
-2. [`src/fma_r/app/config.py`](/F:/project/RSPPaperReplication/FMA_R/src/fma_r/app/config.py) resolves shared OD references and artifact paths.
-3. [`src/fma_r/app/runner.py`](/F:/project/RSPPaperReplication/FMA_R/src/fma_r/app/runner.py) runs the baseline/reference split, standardizes timing fields, and writes the project benchmark report.
-4. [`src/fma_r/algo/fma.py`](/F:/project/RSPPaperReplication/FMA_R/src/fma_r/algo/fma.py) builds the maintained reproduction graph from the shared dataset.
+1. [`scripts/run_single.py`](scripts/run_single.py), [`scripts/run_batch.py`](scripts/run_batch.py), and [`scripts/run_matrix.py`](scripts/run_matrix.py) load layered YAML from `configs/runs/`.
+2. [`src/fma_r/app/config.py`](src/fma_r/app/config.py) resolves shared OD references and artifact paths.
+3. [`src/fma_r/app/runner.py`](src/fma_r/app/runner.py) runs the baseline/reference split, standardizes timing fields, and writes the project benchmark report.
+4. [`src/fma_r/algo/fma.py`](src/fma_r/algo/fma.py) builds the maintained reproduction graph from the shared dataset.
 
 ## Formal Entrypoints
 
 ```bash
-conda run -n wangdao python FMA_R/scripts/run_single.py FMA_R/configs/runs/sioux_shared_smoke.yaml
-conda run -n wangdao python FMA_R/scripts/run_batch.py FMA_R/configs/runs/sioux_shared_benchmark_batch.yaml
-conda run -n wangdao python FMA_R/scripts/run_matrix.py FMA_R/configs/runs/sioux_shared_benchmark_matrix.yaml
+uv run python FMA_R/scripts/run_single.py FMA_R/configs/runs/sioux_shared_smoke.yaml
+uv run python FMA_R/scripts/run_single.py FMA_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python FMA_R/scripts/run_batch.py FMA_R/configs/runs/sioux_shared_benchmark_batch.yaml
+uv run python FMA_R/scripts/run_matrix.py FMA_R/configs/runs/sioux_shared_benchmark_matrix.yaml
 ```
 
 The formal shared comparison entry is `sioux_shared_benchmark_batch`, which evaluates the shared `shared_eval` OD set and writes one project-side batch benchmark report.
@@ -49,6 +50,6 @@ This batch path does not add a training stage; it runs the maintained reference-
 ## Validation
 
 ```bash
-conda run -n wangdao python -m pytest -q FMA_R/tests/test_phase1_single_run.py FMA_R/tests/test_batch_run.py FMA_R/tests/test_matrix_run.py
-conda run -n wangdao python -m pytest -q test_replication_layout.py
+uv run python -m pytest -q FMA_R/tests/test_phase1_single_run.py FMA_R/tests/test_batch_run.py FMA_R/tests/test_matrix_run.py
+uv run python -m pytest -q test_replication_layout.py
 ```

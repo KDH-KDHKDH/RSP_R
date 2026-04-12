@@ -257,20 +257,21 @@ Run repository-wide reporting after all projects are admitted:
 
 Run repository validation in the verified environment:
 
-```powershell
-conda run -n wangdao python -V
-conda run -n wangdao python -m pytest -q test_replication_layout.py
-conda run -n wangdao python -m pytest -q comparison/tests/test_runner.py
+```bash
+uv sync --python 3.12 --group dev
+uv run python -V
+uv run python -m pytest -q test_replication_layout.py
+uv run python -m pytest -q comparison/tests/test_runner.py
 ```
 
 Run project-level validation before changing admission status:
 
-```powershell
-conda run -n wangdao python -m pytest -q DDP_R/tests
-conda run -n wangdao python -m pytest -q GP3_R/tests
-conda run -n wangdao python -m pytest -q CTD_R/tests
-conda run -n wangdao python -m pytest -q SEGAC_R/tests
-conda run -n wangdao python -m pytest -q FMA_R/tests
-conda run -n wangdao python -m pytest -q GP4_R/tests
-conda run -n wangdao python -m pytest -q GE_DDRL_R/tests
+```bash
+uv run python -m pytest -q DDP_R/tests
+uv run python -m pytest -q GP3_R/tests
+uv run python -m pytest -q CTD_R/tests
+uv run python -m pytest -q SEGAC_R/tests
+uv run python -m pytest -q FMA_R/tests
+uv run python -m pytest -q GP4_R/tests
+uv run python -m pytest -q GE_DDRL_R/tests
 ```

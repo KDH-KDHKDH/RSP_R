@@ -60,6 +60,34 @@ def test_canonical_sioux_csv_loaders_match_public_contract() -> None:
     assert trips.demand[1][24] == 100.0
 
 
+def test_load_single_run_config_reads_chengdu_public_contract() -> None:
+    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "chengdu_weekday_peak_single_slot_official.json")
+    assert config.kind == "sioux_tntp"
+    assert config.od_mode == "single"
+    assert config.train_ods_ref == "shared_smoke"
+    assert config.eval_ods_ref == "shared_smoke"
+    assert config.train_ods == ((1, 81),)
+    assert config.eval_ods == ((1, 81),)
+    assert config.origin == 1
+    assert config.destination == 81
+    assert config.reference_mode == "let_path_surrogate"
+    assert config.network_path.as_posix().endswith("data/datasets/chengdu/weekday_peak/edges.csv")
+    assert config.trips_path.as_posix().endswith("data/datasets/chengdu/weekday_peak/demand.csv")
+
+
+def test_canonical_chengdu_csv_loaders_match_public_contract() -> None:
+    network = load_tntp_network(PROJECT_ROOT.parent / "data" / "datasets" / "chengdu" / "weekday_peak" / "edges.csv")
+    trips = load_tntp_trips(PROJECT_ROOT.parent / "data" / "datasets" / "chengdu" / "weekday_peak" / "demand.csv")
+
+    assert network.node_count == 1902
+    assert network.link_count == 5943
+    assert network.zone_count == 1902
+    assert network.edges[0].std_cost is not None
+    assert trips.zone_count == 1674
+    assert trips.total_od_flow == 30.0
+    assert trips.demand[1][81] == 1.0
+
+
 def test_run_single_executes_short_sioux_override() -> None:
     tmp_dir = _make_local_tmp_dir()
     config_path = tmp_dir / "sioux_single.json"

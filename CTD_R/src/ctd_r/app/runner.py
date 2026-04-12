@@ -53,18 +53,20 @@ def _resolve_sioux_dataset_mode(config: SingleRunConfig) -> str:
     network_suffix = config.network_path.suffix.lower()
     trips_suffix = config.trips_path.suffix.lower()
     if network_suffix == ".csv" and trips_suffix == ".csv":
+        if config.network_path.parent.name == "chengdu":
+            return "root_chengdu_canonical_tables"
         return "root_siouxfalls_canonical_tables"
     return "ctd_tntp_public"
 
 
 def _resolve_sioux_source_repo(dataset_mode: str) -> str:
-    if dataset_mode == "root_siouxfalls_canonical_tables":
+    if dataset_mode.startswith("root_"):
         return "repository_root_data"
     return "TransportationNetworks"
 
 
 def _resolve_sigma_values(config: SingleRunConfig, *, dataset_mode: str, network) -> tuple[float, ...]:
-    if dataset_mode == "root_siouxfalls_canonical_tables":
+    if dataset_mode.startswith("root_"):
         return load_canonical_sigma_values(network)
     if config.nu is None:
         raise ValueError("legacy TNTP sioux run requires nu")
@@ -144,7 +146,7 @@ def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig
                 "track": benchmark_name,
                 "benchmark_name": benchmark_name,
                 "benchmark_family": config.benchmark.family,
-                "environment_name": "wangdao",
+                "environment_name": "uv-py312",
                 "track_group": "benchmark",
                 "paper_role": "project_report",
                 "maturity_level": "project_side",
@@ -326,6 +328,8 @@ def _run_sioux(
     trips = load_tntp_trips(Path(config.trips_path))
     sigma_values = _resolve_sigma_values(config, dataset_mode=dataset_mode, network=network)
     edge_variance_source = "canonical_cost_std" if dataset_mode == "root_siouxfalls_canonical_tables" else "legacy_nu_seed_sigma"
+    if dataset_mode == "root_chengdu_canonical_tables":
+        edge_variance_source = "canonical_cost_std"
     edge_specs = []
     for edge_id, (edge, sigma_value) in enumerate(zip(network.edges, sigma_values), start=1):
         edge_specs.append(
@@ -340,12 +344,21 @@ def _run_sioux(
             }
         )
     graph = build_graph(tuple(edge_specs), origin=int(config.origin), destination=int(config.destination))
-    exact_reference_path = min(
-        enumerate_path_metrics(graph=graph, zeta=float(config.zeta), max_depth=network.node_count),
-        key=lambda item: item.objective_value,
-    )
     let_edge_costs = {edge.edge_id: edge.mean_cost for edge in graph.edges}
     let_path = shortest_path_by_edge_cost(graph=graph, edge_costs=let_edge_costs, zeta=float(config.zeta))
+    reference_mode = str(
+        config.reference_mode
+        or ("let_path_surrogate" if dataset_mode == "root_chengdu_canonical_tables" else "exact_simple_path_enumeration")
+    )
+    if reference_mode == "exact_simple_path_enumeration":
+        exact_reference_path = min(
+            enumerate_path_metrics(graph=graph, zeta=float(config.zeta), max_depth=network.node_count),
+            key=lambda item: item.objective_value,
+        )
+    elif reference_mode == "let_path_surrogate":
+        exact_reference_path = let_path
+    else:
+        raise ValueError(f"unsupported reference_mode: {reference_mode}")
     reference_prep_time_s = perf_counter() - reference_prep_started
     training_started = perf_counter()
     summary = run_algorithm_suite(
@@ -385,6 +398,7 @@ def _run_sioux(
             "origin": config.origin,
             "destination": config.destination,
             "reference_mode": "exact_simple_path_enumeration",
+            "reference_mode_runtime": reference_mode,
             "od_demand": trips.demand[int(config.origin)][int(config.destination)],
         },
         reference_label="exact_reference_path",
@@ -410,6 +424,7 @@ def _run_sioux(
     summary["primary_evaluation_contract"] = SINGLE_PRIMARY_EVALUATION_CONTRACT
     summary["supplementary_success_eval_contract"] = SINGLE_SUPPLEMENTARY_SUCCESS_EVAL_CONTRACT
     summary["time_contract"] = "reference_prep_plus_offline_train_plus_online_eval"
+    summary["reference_mode"] = reference_mode
     summary["let_path"] = {
         "edge_ids": list(let_path.edge_ids),
         "node_path": list(let_path.node_path),

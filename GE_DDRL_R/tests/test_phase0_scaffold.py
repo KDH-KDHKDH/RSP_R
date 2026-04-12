@@ -328,6 +328,22 @@ def test_invalid_dataset_mode_fails_loud() -> None:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def test_chengdu_single_contract_loads_root_canonical_edges() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+    network = load_network_data(
+        network_path=config["network_path"],
+        dataset_mode=config["dataset_mode"],
+        rsp_parameter=config["rsp_parameter"],
+    )
+
+    assert config["dataset_mode"] == "root_chengdu_canonical_edges"
+    assert config["origin"] == 1
+    assert config["destination"] == 81
+    assert config["od_path"].endswith("data/datasets/chengdu/weekday_peak/odlists.yaml")
+    assert network.edge_count == 5943
+    assert network.node_count == 1902
+
+
 def test_legacy_backend_fails_loud() -> None:
     tmp_dir = _make_local_tmp_dir()
     try:

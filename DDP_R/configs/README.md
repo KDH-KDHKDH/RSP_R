@@ -41,4 +41,4 @@ Shared formal contract:
 - Shared benchmark reports keep `project_specific_metric_name = competitive_ratio`
 - `ddp_mean_policy_iterations` stays only inside `native_metrics` for audit
 
-Maintained `chengdu` scenarios now read `../../../data/datasets/chengdu/edges_<scenario>.csv` plus root `odlists.yaml` directly.
+Maintained `chengdu` scenarios now read the scenario-flat runtime surface `../../../data/datasets/chengdu/<scenario>/edges.csv` plus sibling `odlists.yaml` directly.

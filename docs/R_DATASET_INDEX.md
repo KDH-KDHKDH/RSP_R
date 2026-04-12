@@ -29,11 +29,11 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - Current implementation snapshot:
   - `data/datasets/siouxfalls/` is now populated with canonical `edges.csv`, `odlists.yaml`, `demand.csv`, and `meta.yaml` generated from the public TNTP source files.
   - The current canonical `siouxfalls` edge table now keeps the maintained non-zero variance baseline directly in `edges.csv`; formal consumers should not depend on temporary sibling edge variants.
-  - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with `edges_topology.csv` plus `edges_weekday_offpeak.csv`, `edges_weekday_peak.csv`, `edges_weekend_offpeak.csv`, and `edges_weekend_peak.csv`.
+  - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with `edges_topology.csv`, retained `edges_<scenario>.csv` compatibility tables, and preferred scenario-flat runtime directories such as `data/datasets/chengdu/weekday_peak/`.
   - `data/registry/datasets.yaml` now marks `siouxfalls` and `chengdu` as `canonical_ready`, while `anaheim` remains `scaffold_only`.
   - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now use the repository-root shared `SiouxFalls` dataset in their maintained runtime paths.
-  - `DDP_R` and `GP3_R` now use the repository-root canonical `chengdu` family in their maintained public paths.
-  - Remaining projects may still be transitional until their adapters are simplified.
+  - `DDP_R`, `GP3_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now all use the repository-root canonical `chengdu` family on their maintained weekday-peak single-slot public paths.
+  - `data/datasets/chengdu/weekday_peak/demand.csv` is now the maintained sparse public demand contract for the current public single-slot path, with the root copy retained as a family-level compatibility alias.
 
 ## Shared Public Benchmark Layer
 
@@ -78,7 +78,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `Chengdu-weekend-offpeak.xlsx`
   - `Chengdu-weekend-peak.xlsx`
   - `Chengdu_OD_pair.xlsx`
-  - maintained public Chengdu scenarios now read `data/datasets/chengdu/edges_<scenario>.csv`
+  - maintained public Chengdu scenarios now prefer `data/datasets/chengdu/<scenario>/edges.csv`
 
 ## CTD_R
 
@@ -115,7 +115,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - Shared benchmark adaptation:
   - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`, using the tuned five-OD `shared_eval` surface
   - maintained shared public rows keep `task_family = Mean-Std`, `empirical_mean_std_objective` as the primary metric, and `max_relative_gap` as the planning-gap companion field
-  - maintained public Chengdu scenarios now read `data/datasets/chengdu/edges_<scenario>.csv` directly and use `GP3/chengdu_mapA.mat` only for structure-alignment validation on the approximate public path
+  - maintained public Chengdu scenarios now prefer `data/datasets/chengdu/<scenario>/edges.csv` and use `GP3/chengdu_mapA.mat` only for structure-alignment validation on the approximate public path
 
 ## SEGAC_R
 
@@ -164,4 +164,8 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - `FMA_R`: data-ready; current missing work is runner and scenario admission, not missing edge columns.
 - `GP4_R`: data-ready; current missing work is removal of Sioux-only runtime guards, not missing edge columns.
 - `GE_DDRL_R`: data-ready; current missing work is removal of Sioux-only dataset-mode guards, not missing edge columns.
-- `CTD_R`: not data-ready; current missing work is a maintained Chengdu demand contract rather than additional edge fields.
+- `CTD_R`: now public-path ready through `weekday_peak/edges.csv + demand.csv + odlists.yaml`, with the current boundary kept explicit as sparse demand plus a surrogate reference rather than full paper-equivalent Chengdu demand parity.
+- `SEGAC_R`: ready on the current public weekday-peak single-slot path.
+- `FMA_R`: ready on the current public weekday-peak single-slot path, with a public surrogate baseline note.
+- `GP4_R`: ready on the current public weekday-peak single-slot path.
+- `GE_DDRL_R`: ready on the current public weekday-peak single-slot path.

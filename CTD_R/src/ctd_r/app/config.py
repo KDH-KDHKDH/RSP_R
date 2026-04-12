@@ -64,6 +64,7 @@ class SingleRunConfig:
     network_path: Path | None = None
     trips_path: Path | None = None
     nu: float | None = None
+    reference_mode: str | None = None
     comparison_eval: ComparisonEvalConfig = field(default_factory=ComparisonEvalConfig)
     benchmark: BenchmarkConfig = field(default_factory=BenchmarkConfig)
 
@@ -104,6 +105,7 @@ class BatchRunConfig:
     network_path: Path | None = None
     trips_path: Path | None = None
     nu: float | None = None
+    reference_mode: str | None = None
     comparison_eval: ComparisonEvalConfig = field(default_factory=ComparisonEvalConfig)
     benchmark: BenchmarkConfig = field(default_factory=BenchmarkConfig)
 
@@ -166,6 +168,7 @@ def load_single_run_config(config_path: str | Path) -> SingleRunConfig:
         network_path=_optional_path(config_file.parent, merged.get("network_path")),
         trips_path=_optional_path(config_file.parent, merged.get("trips_path")),
         nu=_optional_float(merged.get("nu")),
+        reference_mode=_optional_str(merged.get("reference_mode")),
         comparison_eval=comparison_eval,
         benchmark=load_benchmark_config(_require_optional_mapping(merged, "benchmark")),
     )
@@ -246,6 +249,7 @@ def load_batch_run_config(config_path: str | Path) -> BatchRunConfig:
         network_path=_optional_path(config_file.parent, merged.get("network_path")),
         trips_path=_optional_path(config_file.parent, merged.get("trips_path")),
         nu=_optional_float(merged.get("nu")),
+        reference_mode=_optional_str(merged.get("reference_mode")),
         comparison_eval=comparison_eval,
         benchmark=load_benchmark_config(_require_optional_mapping(merged, "benchmark")),
     )
@@ -464,10 +468,11 @@ def _resolve_output_path(config_dir: Path, output_root: Path, raw_path: str | Pa
     return (config_dir / path).resolve()
 
 
-def _load_shared_od_lists() -> dict[str, list[list[int]]]:
-    odlists_path = REPO_ROOT / "data" / "datasets" / "siouxfalls" / "odlists.yaml"
+def _load_shared_od_lists(odlists_path: Path | None = None) -> dict[str, list[list[int]]]:
+    if odlists_path is None:
+        odlists_path = REPO_ROOT / "data" / "datasets" / "siouxfalls" / "odlists.yaml"
     if not odlists_path.is_file():
-        raise FileNotFoundError(f"shared SiouxFalls odlists missing: {odlists_path}")
+        raise FileNotFoundError(f"shared odlists missing: {odlists_path}")
     payload = yaml.safe_load(odlists_path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("od_lists"), dict):
         raise ValueError(f"invalid shared SiouxFalls odlists payload: {odlists_path}")
@@ -501,7 +506,13 @@ def _resolve_sioux_od_contract(raw_config: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("sioux_tntp config requires non-empty train_ods_ref")
     if not isinstance(eval_ods_ref, str) or not eval_ods_ref:
         raise ValueError("sioux_tntp config requires non-empty eval_ods_ref")
-    od_lists = _load_shared_od_lists()
+    raw_od_path = raw_config.get("od_path")
+    odlists_path = (
+        _resolve_path(REPO_ROOT, raw_od_path)
+        if isinstance(raw_od_path, (str, Path))
+        else REPO_ROOT / "data" / "datasets" / "siouxfalls" / "odlists.yaml"
+    )
+    od_lists = _load_shared_od_lists(odlists_path)
     if train_ods_ref not in od_lists:
         raise KeyError(f"unknown train_ods_ref '{train_ods_ref}' in shared SiouxFalls odlists")
     if eval_ods_ref not in od_lists:
@@ -514,6 +525,7 @@ def _resolve_sioux_od_contract(raw_config: dict[str, Any]) -> dict[str, Any]:
     normalized["eval_ods_ref"] = eval_ods_ref
     normalized["train_ods"] = train_ods
     normalized["eval_ods"] = eval_ods
+    normalized["od_path"] = str(odlists_path)
     normalized["origin"] = int(train_ods[0][0])
     normalized["destination"] = int(train_ods[0][1])
     return normalized
@@ -562,7 +574,7 @@ def _require_optional_mapping(raw_config: dict[str, Any], field_name: str) -> di
 
 def _normalize_reference_paths(raw_mapping: dict[str, Any], base_dir: Path) -> dict[str, Any]:
     normalized = dict(raw_mapping)
-    for key in ("network_path", "trips_path", "output_path"):
+    for key in ("network_path", "trips_path", "output_path", "od_path"):
         value = normalized.get(key)
         if isinstance(value, str) and not Path(value).is_absolute():
             normalized[key] = str((base_dir / value).resolve())

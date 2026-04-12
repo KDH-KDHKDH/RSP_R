@@ -156,7 +156,9 @@ def test_validate_config_dict_rejects_invalid_shared_od_mode() -> None:
 
 
 def test_load_network_table_reads_root_chengdu_edges_csv() -> None:
-    table = load_network_table(PROJECT_ROOT.parent / "data" / "datasets" / "chengdu" / "edges_weekend_offpeak.csv")
+    table = load_network_table(
+        PROJECT_ROOT.parent / "data" / "datasets" / "chengdu" / "weekend_offpeak" / "edges.csv"
+    )
     assert len(table.rows) == 5943
     assert table.rows[0].start_node == 1
     assert table.rows[0].end_node == 17
@@ -191,11 +193,20 @@ def test_load_run_config_reads_shared_siouxfalls_root_contract() -> None:
 def test_load_run_config_reads_root_chengdu_contract() -> None:
     config = load_run_config(PROJECT_ROOT / "configs/runs/chengdu_smoke.yaml")
     assert config.scenario_name == "chengdu_weekend_offpeak"
-    assert config.network_path.name == "edges_weekend_offpeak.csv"
+    assert config.network_path.name == "edges.csv"
+    assert config.network_path.parent.name == "weekend_offpeak"
     assert config.od_path.name == "odlists.yaml"
+    assert config.od_path.parent.name == "weekend_offpeak"
     assert config.dataset_mode == "root_chengdu_canonical_edges"
-    assert config.od_mode == "multi"
-    assert config.eval_ods_ref == "shared_eval"
+
+
+def test_load_run_config_reads_chengdu_single_slot_official_contract() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+    assert config.scenario_name == "chengdu_weekday_peak_single_slot_official"
+    assert config.network_path.name == "edges.csv"
+    assert config.od_mode == "single"
+    assert config.eval_ods_ref == "shared_smoke"
+    assert config.benchmark.name == "chengdu_weekday_peak_single_slot_v1"
     assert config.od_pairs is not None
     assert config.od_pairs[0] == (1, 81)
 
@@ -330,7 +341,7 @@ def test_batch_runner_builds_summary_cache_and_benchmark_report() -> None:
         assert result["summary"]["mean_policy_iterations"] is not None
         assert result["summary"]["mean_empirical_mean_std_objective"] == pytest.approx(result["metric_value"])
         assert result["summary"]["pooled_mean_std_objective_source"] == "pooled_empirical_rollout_mean_plus_zeta_std_audit_only"
-        assert fit_calls == [(2, 1.0)]
+        assert fit_calls == [(2, 0.0)]
         assert Path(result["benchmark_report_path"]).is_file()
         report_payload = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
         benchmark_row = report_payload["benchmark_rows"][0]

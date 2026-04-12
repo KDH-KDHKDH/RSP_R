@@ -1,0 +1,12 @@
+run_name: chengdu_weekday_peak_single_slot_tuning_candidate_b
+mode: single
+scenario: chengdu_weekday_peak_single_slot_official.yaml
+preset: gp4_shared_default.yaml
+seed: 0
+sampling_count: 6
+backbone_sample_count: 2
+evaluation_samples: 8
+max_rollout_steps: 128
+output:
+  result_path: GP4_R/artifacts/tuning/chengdu_weekday_peak_single_slot/gp4_candidate_b.json
+  log_dir: GP4_R/artifacts/tuning/chengdu_weekday_peak_single_slot/logs

@@ -2,166 +2,170 @@
 
 ## Status
 
-This file is a review queue, not an execution log.
-No Markdown file listed here should be deleted until the user explicitly approves it.
+This file now records both pending candidates and already executed delete batches.
 
-Approved and executed in the first batch on `2026-04-06`:
+Approved and executed on `2026-04-06`:
 
 - Group A
 - Group B
 
-Second scan result on `2026-04-06`:
+Approved and executed on `2026-04-08`:
 
-- `outputs/`, `artifacts/`, and `comparison/outputs/` now retain only directory-level `README.md` files.
-- No additional generated-Markdown delete batch is needed in those directories.
-- The remaining future candidates are legacy or deindex-only documents and still require explicit review.
+- Group E
+- Group F
+- Group G
+- Group H
 
-Third scan result on `2026-04-06` (targeted):
+Re-applied on `2026-04-12`:
 
-- scope: `CTD_R/docs/legacy/*.md` and `CTD_R/data/TransportationNetworks/*/README.md`
-- conclusion: split into `must_keep_audit`, `archive_not_delete`, and `delete_candidate`
-- reduction update: switch to `merge_then_delete` for redundant CTD legacy audit siblings
-- merge execution update: canonical merge completed into `CTD_R/docs/legacy/phase3_metric_audit.md`
-- delete execution update: Group D `merge_then_delete` siblings approved and removed
+- Group H
 
-## Candidate Groups
+## Executed Groups
 
-### Group A - Backup duplicate docs
+### Group E - Superseded repository planning and review docs
 
 Reason:
-- duplicated historical planning and audit files under `*_backup_*`
-- not part of the current public entrypoints
-- currently kept only because the backup directory still exists
+- duplicated guidance already covered by the surviving repository spine
+- not needed as separate public entrypoints after README cleanup
 
-Candidates:
-- `DDP_R_backup_phase1_20260402_153336/README.md`
-- `DDP_R_backup_phase1_20260402_153336/spec.md`
-- `DDP_R_backup_phase1_20260402_153336/repo_audit.md`
-- `DDP_R_backup_phase1_20260402_153336/reproduction_plan.md`
-- `DDP_R_backup_phase1_20260402_153336/result_audit.md`
-- `DDP_R_backup_phase1_20260402_153336/review_checklist.md`
-- `DDP_R_backup_phase1_20260402_153336/review_criteria.md`
-- `DDP_R_backup_phase1_20260402_153336/outputs/chengdu_matrix/chengdu_matrix_summary.md`
-- `SEGAC_R_backup_phase_template_20260403_145043/README.md`
-
-Risk:
-- removes some historical context from backup folders
+Deleted files:
+- `docs/GP4_REPLICATION_PLAN.md`
+- `docs/GP4_REPLICATION_REVIEW_STANDARD.md`
+- `docs/GE_DDRL_REPLICATION_PLAN.md`
+- `docs/GE_DDRL_REPLICATION_REVIEW_STANDARD.md`
+- `docs/REPOSITORY_FINAL_STATE_REVIEW_STANDARD.md`
+- `docs/legacy/MARKDOWN_INVENTORY_20260405.md`
 
 Replacement entrypoint:
 - root `README.md`
-- corresponding live `DDP_R/` and `SEGAC_R/` docs
+- `docs/REPOSITORY_FINAL_STATE_PLAN.md`
+- `docs/legacy/README.md`
 
-### Group B - Generated output review docs
+### Group F - Superseded comparison planning and review docs
 
 Reason:
-- generated or output-adjacent review documents
-- not part of the main reading path
-- machine-readable outputs already exist beside them
+- track contracts now live in `comparison/configs/`, tests, and the surviving comparison README set
+- separate phase plans no longer improve current maintenance
 
-Candidates:
+Deleted files:
+- `comparison/docs/fma_track_plan.md`
+- `comparison/docs/fma_track_review_standard.md`
+- `comparison/docs/learning_track_multi_seed_plan.md`
+- `comparison/docs/learning_track_multi_seed_review_standard.md`
+- `comparison/docs/routing_track_expansion_plan.md`
+- `comparison/docs/routing_track_expansion_review_standard.md`
+
+Replacement entrypoint:
+- `comparison/README.md`
+- `comparison/docs/README.md`
+- `comparison/docs/core_schema_review_standard.md`
+- `comparison/docs/track_layering_plan.md`
+
+### Group G - Project-level duplicate docs merged into project README
+
+Reason:
+- project `README.md` is now the teaching-first entrypoint
+- the deleted files repeated status, schema, comparison, and audit notes that are better kept inline in one place
+
+Deleted files:
+- `CTD_R/docs/README.md`
+- `CTD_R/docs/project_status.md`
+- `CTD_R/docs/review_standard.md`
+- `CTD_R/docs/result_audit.md`
+- `CTD_R/docs/result_schema.md`
+- `CTD_R/docs/data_inventory.md`
+- `CTD_R/docs/comparison_plan.md`
+- `CTD_R/docs/comparison_review_standard.md`
+- `CTD_R/docs/runtime_plan.md`
+- `CTD_R/docs/runtime_review_standard.md`
+- `DDP_R/docs/README.md`
+- `DDP_R/docs/project_status.md`
+- `DDP_R/docs/review_standard.md`
+- `DDP_R/docs/result_audit.md`
+- `DDP_R/docs/result_schema.md`
+- `DDP_R/docs/data_inventory.md`
+- `DDP_R/docs/comparison_plan.md`
+- `DDP_R/docs/comparison_review_standard.md`
+- `FMA_R/docs/README.md`
+- `FMA_R/docs/project_status.md`
+- `FMA_R/docs/review_standard.md`
+- `FMA_R/docs/result_audit.md`
+- `FMA_R/docs/result_schema.md`
+- `FMA_R/docs/data_inventory.md`
+- `FMA_R/docs/comparison_plan.md`
+- `FMA_R/docs/comparison_review_standard.md`
+- `GP3_R/docs/README.md`
+- `GP3_R/docs/project_status.md`
+- `GP3_R/docs/review_standard.md`
+- `GP3_R/docs/result_audit.md`
+- `GP3_R/docs/result_schema.md`
+- `GP3_R/docs/data_inventory.md`
+- `GP3_R/docs/comparison_plan.md`
+- `GP3_R/docs/comparison_review_standard.md`
+- `GP3_R/docs/source_alignment_audit.md`
+- `SEGAC_R/docs/README.md`
+- `SEGAC_R/docs/project_status.md`
+- `SEGAC_R/docs/review_standard.md`
+- `SEGAC_R/docs/result_audit.md`
+- `SEGAC_R/docs/result_schema.md`
+- `SEGAC_R/docs/data_inventory.md`
+- `SEGAC_R/docs/comparison_plan.md`
+- `SEGAC_R/docs/comparison_review_standard.md`
+- `GP4_R/docs/README.md`
+- `GP4_R/docs/project_status.md`
+- `GP4_R/docs/review_standard.md`
+- `GP4_R/docs/result_audit.md`
+- `GP4_R/docs/result_schema.md`
+- `GP4_R/docs/upstream_mapping.md`
+- `GE_DDRL_R/docs/README.md`
+- `GE_DDRL_R/docs/project_status.md`
+- `GE_DDRL_R/docs/review_standard.md`
+- `GE_DDRL_R/docs/result_audit.md`
+- `GE_DDRL_R/docs/result_schema.md`
+- `GE_DDRL_R/docs/upstream_mapping.md`
+
+Retained exception:
+- `CTD_R/docs/legacy/README.md`
+- `CTD_R/docs/legacy/phase3_metric_audit.md`
+
+Replacement entrypoint:
+- each project `README.md`
+
+### Group H - Generated output review Markdown
+
+Reason:
+- generated Markdown duplicated machine-readable outputs or directory boundary READMEs
+
+Deleted files:
 - `comparison/outputs/comparison_review.md`
-- `DDP_R/outputs/chengdu_matrix/chengdu_matrix_summary.md`
-- `DDP_R/artifacts/official/chengdu_matrix/chengdu_matrix_summary.md`
-
-Risk:
-- removes human-readable narrative summaries for old outputs
+- `comparison/outputs/comparison_total_review.md`
 
 Replacement entrypoint:
 - `comparison/outputs/README.md`
-- machine-readable `.json` / `.csv` outputs
-- project `result_audit.md`
+- generated `.json` and `.csv` outputs
 
-### Group C - Deindex-only legacy docs
+Re-application note on `2026-04-12`:
+- comparison generator no longer keeps `comparison_review.md` and `comparison_total_review.md` on the maintained formal path
+- the tracked copies were removed again after later regeneration drift
 
-Reason:
-- historical inventory or planning material that should stay archived but not remain in the active reading spine
+## Retained Spine
 
-Current action:
-- keep archived, do not delete in the first removal batch
-
-Files:
-- `docs/legacy/MARKDOWN_INVENTORY_20260405.md`
-- `CTD_R/docs/legacy/phase3_convergence_audit.md`
-- `CTD_R/docs/legacy/phase3_ctd_lambda_formula_audit.md`
-- `CTD_R/docs/legacy/phase3_lambda_variance_sweep_audit.md`
-- `CTD_R/docs/legacy/phase3_metric_audit.md`
-
-### Group D - CTD legacy/docs and TransportationNetworks READMEs (third batch)
-
-`must_keep_audit`:
-
-- `CTD_R/docs/legacy/README.md`
-- `CTD_R/docs/legacy/phase3_metric_audit.md`
-- `CTD_R/data/TransportationNetworks/README.md`
-
-Reason:
-- currently referenced by structure tests or project docs
-- retain unique audit context and third-party dataset attribution boundary
-
-Current action:
-- keep, do not delete
-
-`archive_not_delete`:
-
-- `CTD_R/data/TransportationNetworks/*/README.md` (network-level README files)
-
-Reason:
-- historical or external reference material
-- low value for active reading path but still useful for provenance and offline audit
-
-Current action:
-- keep archived/deindexed, do not delete in this batch
-
-`delete_candidate` (needs explicit approval before delete):
-
-- none (merge_then_delete siblings already deleted after approval)
-
-`merge target`:
-
-- `CTD_R/docs/legacy/phase3_metric_audit.md` remains the canonical Phase 3 audit summary after merge.
-
-`merge status`:
-
-- completed; sibling conclusions have been merged into the canonical file.
-- deletion completed for the three sibling files after explicit approval.
-
-`optional aggressive delete_candidate` (needs explicit approval before delete):
-
-- `CTD_R/data/TransportationNetworks/*/README.md`
-
-Risk:
-- local per-network source notes become unavailable offline if deleted
-
-Replacement entrypoint:
-- `CTD_R/data/TransportationNetworks/README.md`
-
-## Approval Template
-
-When asking for deletion approval, always report:
-
-- candidate group
-- exact file paths
-- reason for deletion
-- replacement entrypoint
-- expected test or link updates
-
-## Not Delete Candidates
-
-The following files are explicitly out of the first delete batch:
+Keep these files unless they are replaced in the same batch:
 
 - `README.md`
 - `docs/IMPLEMENTATION_BASELINE.md`
 - `docs/R_PROJECTS_INDEX.md`
 - `docs/R_DATASET_INDEX.md`
+- `docs/REPOSITORY_FINAL_STATE_PLAN.md`
+- `docs/DOC_CLEANUP_PLAN.md`
+- `docs/DOC_REVIEW_STANDARD.md`
+- `docs/DOC_DELETE_CANDIDATES.md`
 - `docs/legacy/README.md`
 - `comparison/README.md`
 - `comparison/docs/README.md`
+- `comparison/docs/core_schema_review_standard.md`
+- `comparison/docs/track_layering_plan.md`
 - `comparison/configs/README.md`
 - `comparison/outputs/README.md`
-- all project `README.md`
-- all project `docs/README.md`
-- all project `review_standard.md`
-- all project `project_status.md`
-- all project `result_schema.md`
-- all project `result_audit.md`
-- all project `data_inventory.md`
+- each project `README.md`
+- boundary README files that still explain live directories

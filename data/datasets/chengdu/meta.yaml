@@ -9,7 +9,13 @@ canonical_files:
     weekday_peak: edges_weekday_peak.csv
     weekend_offpeak: edges_weekend_offpeak.csv
     weekend_peak: edges_weekend_peak.csv
+  scenario_runtime_dirs:
+    weekday_offpeak: weekday_offpeak/
+    weekday_peak: weekday_peak/
+    weekend_offpeak: weekend_offpeak/
+    weekend_peak: weekend_peak/
   odlists_yaml: odlists.yaml
+  demand_csv: demand.csv
 canonical_semantics:
   node_id_base: 1
   edge_count: 5943
@@ -20,6 +26,7 @@ canonical_semantics:
     - weekend_offpeak
     - weekend_peak
   od_pair_count: 30
+  sparse_public_demand_row_count: 30
   free_flow_time_source: scenario_cost_mean_placeholder
   capacity_source: unavailable_placeholder_zero
   cost_var_source: source_sigma_squared
@@ -33,6 +40,8 @@ source_lineage:
   - GP3/chengdu_mapA.mat
 migration_notes:
   - Canonical root Chengdu data now keeps one shared topology file plus four maintained public scenario edge tables.
+  - Canonical root Chengdu data now also keeps four scenario-flat runtime directories so maintained Chengdu paths can mirror the same surface shape as SiouxFalls.
+  - Canonical root Chengdu data now also keeps one maintained sparse public `demand.csv` for the current single-slot public path.
   - Canonical scenario edge tables now precompute cost_mean, cost_var, and cost_std in the data layer, and maintained runtime projects should read those values directly.
   - GP3 public Chengdu runs remain approximate because they still rely on the public incidence reference from GP3/chengdu_mapA.mat rather than a maintained full-covariance source.
-  - CTD_R remains blocked until the repository defines a maintained Chengdu full-demand contract.
+  - CTD_R public Chengdu runs now use the sparse public demand contract plus `let_path_surrogate`; they still do not claim full paper-equivalent Chengdu demand parity.

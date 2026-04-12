@@ -60,7 +60,7 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
 
         assert result["mode"] == "single"
         assert result["zeta"] == pytest.approx(1.05)
-        assert result["backbone_sample_count"] == 2
+        assert result["backbone_sample_count"] == 16
         assert result["metric_name"] == "empirical_sota_at_T"
         assert 0.0 <= float(result["metric_value"]) <= 1.0
         assert result["primary_metric_name"] == "empirical_sota_at_T"
@@ -121,7 +121,7 @@ def test_batch_run_aggregates_single_od_reports() -> None:
 
         assert result["mode"] == "batch"
         assert result["zeta"] == pytest.approx(1.05)
-        assert result["backbone_sample_count"] == 2
+        assert result["backbone_sample_count"] == 16
         assert result["metric_name"] == "empirical_sota_at_T"
         assert result["record_count"] == 5
         assert result["od_pair_count"] == 5
@@ -254,3 +254,16 @@ def test_invalid_backbone_sample_count_fails_loud() -> None:
             load_run_config(run_path)
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_chengdu_single_contract_loads_root_graph() -> None:
+    payload = load_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+    graph = load_graph(payload)
+
+    assert payload["dataset_mode"] == "root_chengdu_canonical_edges"
+    assert payload["origin"] == 1
+    assert payload["destination"] == 81
+    assert payload["od_path"].endswith("data/datasets/chengdu/weekday_peak/odlists.yaml")
+    assert graph.graph_name == "chengdu"
+    assert graph.origin == 1
+    assert graph.destination == 81

@@ -1,3 +1,40 @@
+## 2026-04-12 - Chengdu scenario-flat 入口统一与最终 comparison 收口
+
+- 将 `CTD_R` 的 tuned single-slot 正式场景、`DDP_R` 的四个 maintained Chengdu scenario 与 `GP3_R` 的四个 maintained Chengdu scenario 全部切到 `data/datasets/chengdu/<scenario>/edges.csv + odlists.yaml`，使 `chengdu` 的正式入口尽量与 `siouxfalls` 的扁平 runtime surface 保持同一形状。
+- 更新 `data/registry/datasets.yaml`、根 `README.md`、`docs/R_DATASET_INDEX.md`、`DDP_R/configs/README.md` 与 `GP3_R/scripts/README.md` / `GP3_R/configs/README.md`，明确根级 `edges_<scenario>.csv` 与根 `demand.csv` 只作为兼容层保留，教学与 formal surface 优先指向 scenario-flat 目录。
+- 同步修正 `DDP_R/tests/test_phase1_skeleton.py`、`GP3_R/tests/test_source_alignment.py` 与 `test_canonical_chengdu_data.py` 的路径断言和结构回归，避免继续把旧 Chengdu 根路径当作 maintained formal 入口，并新增 scenario-flat 与根级兼容别名一致性的检查。
+- 补齐 `data/datasets/chengdu/{weekday_offpeak,weekday_peak,weekend_offpeak,weekend_peak}/` 四个 scenario-flat 目录中的 `edges.csv`、`demand.csv`、`odlists.yaml` 与 `meta.yaml`，并复跑通过结构面、数据面与项目入口回归。
+- 新增 `comparison/configs/chengdu_weekday_peak_single_slot_final_v1.yaml` 与 `comparison/configs/benchmarks/chengdu_weekday_peak_single_slot_final_v1.yaml`，把 `DDP_R` / `GP3_R` / `CTD_R` 的 official winner 和 `SEGAC_R` / `FMA_R` / `GP4_R` / `GE_DDRL_R` 的 tuned winner 收口为一个最终单表交付。
+
+## 2026-04-12 - 仓库清理批次与 comparison 生成面收口
+
+- 重新执行并固化 `Group H` 清理边界：`comparison/runner.py`、`comparison/scripts/run_all_tracks.py`、相关测试与 README 已同步更新，正式 comparison 产物不再生成和跟踪 `comparison_review.md`、`comparison_total_review.md` 这两份冗余 Markdown。
+- 删除与当前仓库主目标无关的残留文件：`test_gateway.py`、`tmp/chengdu_od_expand.py`、`GE_DDRL_R/configs/presets/ge_ddrl_user_trial.yaml`、`GE_DDRL_R/configs/runs/sioux_shared_benchmark_batch_user_trial.yaml`。
+- 本轮同时清理本地 pytest 缓存、空 `docs/` 目录、`index.json` 和临时目录，避免这些生成残留继续污染工作树。
+
+## 2026-04-12 - 根级 uv 环境迁移与文档入口更新
+
+- 新增根级 `pyproject.toml`、`.python-version` 与 `docs/UV_ENVIRONMENT.md`，将仓库正式环境从旧的 `conda + wangdao` 工作流迁移到根级 `uv-py312` Python 3.12 工作流。
+- 更新 `AGENTS.md`、根 `README.md`、`PLAN.md`、`docs/IMPLEMENTATION_BASELINE.md`、`comparison/README.md` 与 `guide.md`，统一正式命令为 `uv sync`、`uv run python ...`、`uv run pytest ...`，并移除仓库主文档中的旧机器私有绝对路径引用。
+- 为后续 `Chengdu` 七项目持续跑数、调参与 comparison 维护，新增一个稳定的仓库级依赖并集入口，避免继续依赖每台机器各自命名的 conda 环境。
+
+## 2026-04-12 - Chengdu 单时段 7 项目受控调参与 tuned comparison
+
+- 为 7 个项目分别增加 `Chengdu weekday_peak single_slot` 的 tuning candidate 配置，并在不改变公共时段、公共单 OD、公共评测语义的前提下完成受控调参。
+- 调参结果显示：`SEGAC_R` 的 tuned 方案显著提升 `mean_score`；`FMA_R`、`GP4_R`、`GE_DDRL_R` 的 tuned 方案主要改善了运行成本；`DDP_R`、`GP3_R`、`CTD_R` 在当前公共面上未获得更优主指标，因此保留 official 作为最终 winner。
+- 新增 7 个项目的 `chengdu_weekday_peak_single_slot_tuned_official` 配置，并全部重跑成功，结果统一写入 `artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/`。
+- 新增 `comparison/configs/chengdu_weekday_peak_single_slot_tuned_v1.yaml` 与配套 benchmark metadata，并成功生成 `comparison/outputs/chengdu_weekday_peak_single_slot_tuned_v1.{json,csv}` 等 tuned 聚合产物。
+- 同步更新 `docs/chengdu_single_slot_status.md`、`docs/chengdu_single_slot_final_report.md` 与 `comparison/README.md`，补充 official vs tuned 的对照、winner 选择依据和 tuned comparison 入口。
+
+## 2026-04-12 - Chengdu 单时段 7 项目正式面跑通
+
+- 为 `DDP_R`、`GP3_R`、`CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 全部补齐 `Chengdu weekday_peak single_slot official` 配置，并成功跑通各自的正式 `run_single.py` 入口。
+- 新增 `data/datasets/chengdu/demand.csv` 作为当前 public single-slot 路径的稀疏 demand 合同；`CTD_R` 现已通过 `sparse demand + let_path_surrogate` 路径在 Chengdu weekday_peak 上跑通。
+- 为 `SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 增加 `od_path` 或 `root_chengdu_canonical_edges` 适配；其中 `FMA_R` 额外增加 `public_let_surrogate` baseline，`GP4_R` 放宽 `map_name = chengdu`，`GE_DDRL_R` 放宽到 `root_chengdu_canonical_edges`。
+- 为 `DDP_R`、`GP3_R` 追加 `official benchmark` 配置，使 7 个项目都能在 `artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_v1/` 下写出 `benchmark_report.json`。
+- 新增 `comparison/configs/chengdu_weekday_peak_single_slot_v1.yaml` 与 `comparison/configs/benchmarks/chengdu_weekday_peak_single_slot_v1.yaml`，并成功生成 `comparison/outputs/chengdu_weekday_peak_single_slot_v1.{json,csv}` 等只读聚合产物。
+- 重写 `docs/chengdu_single_slot_audit.md`、`docs/chengdu_single_slot_status.md`、`docs/chengdu_single_slot_final_report.md`，将结论从“2 项目可跑”更新为“7 项目 public single-slot 正式面全部跑通”，同时保留 `GP3_R` approximate、`CTD_R` sparse demand、`FMA_R` surrogate baseline 的边界说明。
+
 ## 2026-04-12 - Chengdu 单时段审计收口与 GP3_R 正式入口修复
 
 - 新增 `docs/chengdu_single_slot_audit.md`、`docs/chengdu_single_slot_status.md`、`docs/chengdu_single_slot_final_report.md`，把 `guide.md` 要求的 `Chengdu` 单时段审计日志、7 项目状态表和最终收口报告落盘。

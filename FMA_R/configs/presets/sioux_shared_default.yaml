@@ -1,4 +1,4 @@
 preset_name: sioux_shared_default
 kappa: 0.3
-tf: 1.05
-K: 20
+tf: 1.35
+K: 180

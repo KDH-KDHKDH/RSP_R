@@ -516,7 +516,7 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: BenchmarkC
             "track": benchmark.name,
             "benchmark_name": benchmark.name,
             "benchmark_family": benchmark.family,
-            "environment_name": "wangdao",
+            "environment_name": "uv-py312",
             "track_group": "benchmark",
             "paper_role": "project_report",
             "maturity_level": "project_side",

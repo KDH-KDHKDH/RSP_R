@@ -88,10 +88,8 @@ def main(argv: list[str] | None = None) -> int:
         if payload.get("summary_csv_path"):
             print(payload["summary_csv_path"])
     print(artifact_paths["index_path"])
-    print(artifact_paths["review_path"])
     print(artifact_paths["total_table_json_path"])
     print(artifact_paths["total_table_csv_path"])
-    print(artifact_paths["total_review_path"])
     return 0
 
 

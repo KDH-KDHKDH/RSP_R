@@ -1,0 +1,17 @@
+scenario: ../scenarios/chengdu_weekday_peak_multi_od_eval100.yaml
+preset: ../presets/ddp_tuned.yaml
+run_name: chengdu_weekday_peak_multi_od_official
+output_path: ../../artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/result.json
+output_csv_path: ../../artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/result.csv
+zeta: 1.0
+max_times: 20
+seed: 0
+od_limit: 100
+seed_stride: 1
+benchmark:
+  name: chengdu_weekday_peak_multi_od_v1
+  family: chengdu_multi_od
+  metric_name: empirical_mean_std_objective
+output:
+  log_dir: ../../artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/logs
+  ckpt_dir: ../../artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/checkpoints

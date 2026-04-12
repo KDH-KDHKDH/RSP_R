@@ -1,0 +1,45 @@
+track: chengdu_weekday_peak_single_slot_tuned_v1
+benchmark_name: chengdu_weekday_peak_single_slot_tuned_v1
+benchmark_family: chengdu_single_slot
+track_group: benchmark
+paper_role: read_only_aggregate
+maturity_level: project_side_reports
+environment_name: uv-py312
+benchmark: Tuned shared Chengdu weekday-peak single-slot benchmark aggregated from project-side reports for all seven projects.
+description: Read-only aggregation over the tuned Chengdu weekday-peak single-slot project reports. Comparison never executes project runners and keeps GP3/CTD/FMA public-path approximation notes explicit.
+entries:
+  - project: DDP_R
+    include_aggregate_reports: true
+    report_paths:
+      - DDP_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/benchmark_report.json
+  - project: GP3_R
+    include_aggregate_reports: true
+    report_paths:
+      - GP3_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/benchmark_report.json
+  - project: CTD_R
+    include_aggregate_reports: true
+    report_paths:
+      - CTD_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/benchmark_report.json
+  - project: SEGAC_R
+    include_aggregate_reports: true
+    report_paths:
+      - SEGAC_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/benchmark_report.json
+  - project: FMA_R
+    include_aggregate_reports: true
+    report_paths:
+      - FMA_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/benchmark_report.json
+  - project: GP4_R
+    include_aggregate_reports: true
+    report_paths:
+      - GP4_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/benchmark_report.json
+  - project: GE_DDRL_R
+    include_aggregate_reports: true
+    report_paths:
+      - GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/benchmark_report.json
+output:
+  output_root: comparison/outputs
+  json_name: chengdu_weekday_peak_single_slot_tuned_v1.json
+  csv_name: chengdu_weekday_peak_single_slot_tuned_v1.csv
+  manifest_json_name: chengdu_weekday_peak_single_slot_tuned_v1_manifest.json
+  summary_json_name: chengdu_weekday_peak_single_slot_tuned_v1_summary.json
+  summary_csv_name: chengdu_weekday_peak_single_slot_tuned_v1_summary.csv

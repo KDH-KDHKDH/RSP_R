@@ -78,7 +78,7 @@ def run_single(config: Union[PathLike, SingleRunConfig]) -> Dict[str, object]:
                 initial_state=initial_state,
             )
             solve_time_s = perf_counter() - solve_started
-            metrics = calculate_metrics(network=network, path_metrics=algorithm_result["path"], zeta=config.zeta)
+            metrics = calculate_metrics(network=network, path_metrics=algorithm_result["path"], zeta=resolved_config.zeta)
             evaluation_started = perf_counter()
             empirical_eval = evaluate_path_rollout(
                 path_metrics=algorithm_result["path"],
@@ -675,7 +675,7 @@ def _build_benchmark_rows(*, result: Mapping[str, object], benchmark: BenchmarkC
             "track": benchmark.name,
             "benchmark_name": benchmark.name,
             "benchmark_family": benchmark.family,
-            "environment_name": "wangdao",
+            "environment_name": "uv-py312",
             "track_group": "benchmark",
             "paper_role": "project_report",
             "maturity_level": "project_side",

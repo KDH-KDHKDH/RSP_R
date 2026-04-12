@@ -20,8 +20,17 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     return payload
 
 
-def _read_shared_odlists() -> dict[str, list[list[int]]]:
-    payload = _read_yaml(SHARED_ODLIST_PATH)
+def _resolve_repo_path(value: str) -> Path:
+    path = Path(value)
+    if path.is_absolute():
+        return path.resolve()
+    if str(value).startswith(f"{PROJECT_ROOT.name}/"):
+        return (REPO_ROOT / value).resolve()
+    return (REPO_ROOT / path).resolve()
+
+
+def _read_shared_odlists(path: Path) -> dict[str, list[list[int]]]:
+    payload = _read_yaml(path)
     od_lists = payload.get("od_lists")
     if not isinstance(od_lists, dict):
         raise ValueError(f"shared odlists missing od_lists mapping: {SHARED_ODLIST_PATH}")
@@ -65,7 +74,8 @@ def _resolve_layer_path(layer: str, ref: str) -> Path:
 
 def _resolve_od_pairs(config: dict[str, Any]) -> list[list[int]]:
     od_mode = str(config.get("od_mode", "single"))
-    shared_odlists = _read_shared_odlists()
+    od_path = _resolve_repo_path(str(config.get("od_path") or SHARED_ODLIST_PATH.as_posix()))
+    shared_odlists = _read_shared_odlists(od_path)
     ref_name = str(config.get("eval_ods_ref") or config.get("train_ods_ref") or "").strip()
     if ref_name:
         if ref_name not in shared_odlists:
@@ -186,6 +196,7 @@ def _normalize_run_fields(config: dict[str, Any], *, config_path: Path) -> dict[
 
     config["benchmark"] = _normalize_benchmark(config)
     config["output"] = _normalize_output(config, config_path=config_path)
+    config["od_path"] = _resolve_repo_path(str(config.get("od_path") or SHARED_ODLIST_PATH.as_posix())).as_posix()
     od_pairs = _resolve_od_pairs(config)
     config["od_pairs"] = od_pairs
     if mode == "single":

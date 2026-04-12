@@ -70,11 +70,12 @@ Always document one verified environment path for this repository.
 Run the following before project commands:
 
 ```bash
-conda run -n wangdao python -V
+uv sync --python 3.12 --group dev
+uv run python -V
 ```
 
 Always treat the active terminal result as the source of truth for the interpreter version.
-Current verified environment name is `wangdao`, and the user terminal currently reports `Python 3.11.14`.
+Current verified environment label is `uv-py312`, and the current host reports `Python 3.12.3`.
 
 Always keep Python version requirements as a range in project metadata.
 Never rely on a machine-private shell state without documenting the execution command.
@@ -191,8 +192,8 @@ Never swallow errors.
 
 Run this checklist before implementing a new algorithm folder:
 
-1. Run `conda run -n wangdao python -V` and record the actual interpreter version if needed.
-2. Confirm later validation commands also use `conda run -n wangdao ...`.
+1. Run `uv run python -V` and record the actual interpreter version if needed.
+2. Confirm later validation commands also use `uv run ...`.
 3. Create the required directory structure.
 4. Create layered configs under `configs/`.
 5. Create simple entry scripts under `scripts/`.

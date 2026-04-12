@@ -1,0 +1,45 @@
+benchmark_name: chengdu_weekday_peak_single_slot_v1
+map_name: Chengdu
+version: 1
+selection_rule: Weekday-peak single-slot repository-level public benchmark centered on one shared Chengdu OD.
+shared_assets:
+  canonical_root: data/datasets/chengdu
+  canonical_scenario_root: data/datasets/chengdu/weekday_peak
+  canonical_edges_file: data/datasets/chengdu/weekday_peak/edges.csv
+  canonical_odlists_file: data/datasets/chengdu/weekday_peak/odlists.yaml
+  canonical_demand_file: data/datasets/chengdu/weekday_peak/demand.csv
+shared_definitions:
+  canonical_shared_odlists: data/datasets/chengdu/weekday_peak/odlists.yaml
+  maintained_smoke_ods_ref: shared_smoke
+  maintained_eval_ods_ref: shared_smoke
+  maintained_eval_ods_count: 1
+  maintained_eval_surface_note: weekday_peak single-slot shared public surface
+project_adapters:
+  DDP_R:
+    scenario_family: chengdu_weekday_peak_single_slot_official
+    dataset_mode: root_chengdu_canonical_edges
+    adaptation: Runs the maintained public DDP single-slot path on the scenario-flat Chengdu weekday-peak runtime surface and the shared smoke OD.
+  GP3_R:
+    scenario_family: chengdu_weekday_peak_single_slot_official
+    dataset_mode: root_chengdu_canonical_edges
+    adaptation: Runs the maintained public approximate GP3 single-slot path on the scenario-flat Chengdu weekday-peak runtime surface and the shared smoke OD.
+  CTD_R:
+    scenario_family: chengdu_weekday_peak_single_slot_official
+    dataset_mode: root_chengdu_canonical_tables
+    adaptation: Runs the maintained public CTD single-slot path on the scenario-flat Chengdu weekday-peak runtime surface plus sparse public demand and a LET surrogate reference.
+  SEGAC_R:
+    scenario_family: chengdu_weekday_peak_single_slot_official
+    dataset_mode: root_chengdu_canonical_edges
+    adaptation: Runs the maintained public SEGAC single-slot path on the scenario-flat Chengdu weekday-peak runtime surface and the shared smoke OD.
+  FMA_R:
+    scenario_family: chengdu_weekday_peak_single_slot_official
+    dataset_mode: root_chengdu_canonical_edges
+    adaptation: Runs the maintained public FMA single-slot path on the scenario-flat Chengdu weekday-peak runtime surface with a public LET surrogate baseline.
+  GP4_R:
+    scenario_family: chengdu_weekday_peak_single_slot_official
+    dataset_mode: root_chengdu_canonical_edges
+    adaptation: Runs the maintained public GP4 single-slot path on the scenario-flat Chengdu weekday-peak runtime surface and the shared smoke OD.
+  GE_DDRL_R:
+    scenario_family: chengdu_weekday_peak_single_slot_official
+    dataset_mode: root_chengdu_canonical_edges
+    adaptation: Runs the maintained public GE-DDRL single-slot path on the scenario-flat Chengdu weekday-peak runtime surface and the shared smoke OD.

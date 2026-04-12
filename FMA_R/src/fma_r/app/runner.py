@@ -10,7 +10,7 @@ from typing import Mapping, Union
 
 import numpy as np
 
-from fma_r.algo.fma import run_baseline_fma, run_rfma_reproduction
+from fma_r.algo.fma import run_baseline_fma, run_public_surrogate_baseline, run_rfma_reproduction, supports_upstream_baseline
 from fma_r.app.config import PROJECT_ROOT, load_matrix_config, load_run_config, merge_run_config_with_overrides
 from fma_r.app.runlog import create_run_logger
 
@@ -70,7 +70,7 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: Mapping[st
             "track": str(benchmark["name"]),
             "benchmark_name": str(benchmark["name"]),
             "benchmark_family": benchmark.get("family"),
-            "environment_name": "wangdao",
+            "environment_name": "uv-py312",
             "track_group": "benchmark",
             "paper_role": "project_report",
             "maturity_level": "project_side",
@@ -604,17 +604,32 @@ def _run_single_case(
     if logger is not None:
         logger.log("baseline_start", map_name=config["map_name"])
     baseline_started = perf_counter()
-    baseline = run_baseline_fma(
-        project_root=PROJECT_ROOT,
-        map_name=str(config["map_name"]),
-        origin=int(config["origin"]),
-        destination=int(config["destination"]),
-        kappa=float(config["kappa"]),
-        tf=float(config["tf"]),
-        K=int(config["K"]),
-        baseline_module=baseline_module,
-        logger=logger,
-    )
+    if supports_upstream_baseline(str(config["map_name"])):
+        baseline = run_baseline_fma(
+            project_root=PROJECT_ROOT,
+            map_name=str(config["map_name"]),
+            origin=int(config["origin"]),
+            destination=int(config["destination"]),
+            kappa=float(config["kappa"]),
+            tf=float(config["tf"]),
+            K=int(config["K"]),
+            baseline_module=baseline_module,
+            logger=logger,
+        )
+        baseline_source = "upstream_reference_policy_iteration"
+    else:
+        baseline = run_public_surrogate_baseline(
+            project_root=PROJECT_ROOT,
+            map_name=str(config["map_name"]),
+            origin=int(config["origin"]),
+            destination=int(config["destination"]),
+            kappa=float(config["kappa"]),
+            tf=float(config["tf"]),
+            network_csv_path=network_csv_path,
+            rng=rng,
+            logger=logger,
+        )
+        baseline_source = "public_let_surrogate"
     baseline_time_s = perf_counter() - baseline_started
     if logger is not None:
         logger.log(
@@ -692,6 +707,7 @@ def _run_single_case(
         "empirical_mean_std_objective": None,
         "sota_bound_gap": float(reproduction["metrics"]["on_time_true"] - reproduction["metrics"]["on_time_lower"]),
         "status": "completed",
+        "baseline_source": baseline_source,
         "timing": {
             "setup_time_s": None,
             "reference_time_s": baseline_time_s,
@@ -734,6 +750,8 @@ def _comparison_contract_payload(
     dataset_mode = "root_shared_dataset_edges"
     if network_csv_path == (PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
         dataset_mode = "root_siouxfalls_canonical_edges"
+    elif network_csv_path.parent == (PROJECT_ROOT.parent / "data" / "datasets" / "chengdu").resolve():
+        dataset_mode = "root_chengdu_canonical_edges"
     return {
         "dataset_mode": dataset_mode,
         "evaluation_contract": "baseline_reference_plus_reproduction_recompute",
@@ -762,7 +780,7 @@ def _infer_variance_mode(map_name: str) -> str:
     variance_path = PROJECT_ROOT / "Networks" / map_name / "variance.npy"
     if variance_path.exists():
         return "variance_npy"
-    return "randomized_from_kappa"
+    return "canonical_edge_cost_var_or_randomized_from_kappa"
 
 
 def _write_json(output_path: Path, payload: Mapping[str, object]) -> None:

@@ -10,25 +10,28 @@ Never optimize for one-off local shortcuts that bypass documented entrypoints.
 
 Always treat these as the repository-level doc spine:
 
-- [`README.md`](/F:/project/RSPPaperReplication/README.md)
-- [`PLAN.md`](/F:/project/RSPPaperReplication/PLAN.md)
-- [`docs/IMPLEMENTATION_BASELINE.md`](/F:/project/RSPPaperReplication/docs/IMPLEMENTATION_BASELINE.md)
-- [`docs/R_PROJECTS_INDEX.md`](/F:/project/RSPPaperReplication/docs/R_PROJECTS_INDEX.md)
-- [`docs/R_DATASET_INDEX.md`](/F:/project/RSPPaperReplication/docs/R_DATASET_INDEX.md)
-- [`comparison/README.md`](/F:/project/RSPPaperReplication/comparison/README.md)
+- [`README.md`](README.md)
+- [`PLAN.md`](PLAN.md)
+- [`docs/IMPLEMENTATION_BASELINE.md`](docs/IMPLEMENTATION_BASELINE.md)
+- [`docs/R_PROJECTS_INDEX.md`](docs/R_PROJECTS_INDEX.md)
+- [`docs/R_DATASET_INDEX.md`](docs/R_DATASET_INDEX.md)
+- [`comparison/README.md`](comparison/README.md)
 
 Always treat `outputs/` as legacy snapshots unless a project README states otherwise.
 Never treat backup folders (`*_backup_*`) as active entrypoints.
 
 ## Environment Setup
 
-Always use the `wangdao` conda environment for validation:
+Always validate through the repository-root `uv` environment:
 
-```powershell
-conda run -n wangdao python -V
+```bash
+uv sync --python 3.12 --group dev
+uv run python -V
 ```
 
-Always prefer `conda run -n wangdao ...` in automation to avoid shell activation drift.
+Always prefer `uv run ...` in automation to avoid shell activation drift.
+Always treat the root `pyproject.toml` plus `.python-version` as the canonical environment contract.
+Always treat `uv-py312` as the maintained public environment label in benchmark metadata.
 Never assume the current shell is already on the correct interpreter.
 
 ## Execution Entry Rules
@@ -43,20 +46,20 @@ Always keep shared-benchmark cross-project metadata explicit through stable trac
 
 Always run repository structure checks after doc or layout changes:
 
-```powershell
-conda run -n wangdao python -m pytest -q test_replication_layout.py
+```bash
+uv run python -m pytest -q test_replication_layout.py
 ```
 
 For CTD formal-path/doc updates, also run:
 
-```powershell
-conda run -n wangdao python -m pytest -q CTD_R/tests/test_single_run.py CTD_R/tests/test_batch_run.py
+```bash
+uv run python -m pytest -q CTD_R/tests/test_single_run.py CTD_R/tests/test_batch_run.py
 ```
 
 If full-suite execution is needed:
 
-```powershell
-conda run -n wangdao python -m pytest -q
+```bash
+uv run python -m pytest -q
 ```
 
 ## Documentation Reduction Policy
@@ -69,10 +72,10 @@ Always apply merge-first reduction for overlapping legacy docs:
 
 Always update these files together for doc-cleanup batches:
 
-- [`docs/DOC_CLEANUP_PLAN.md`](/F:/project/RSPPaperReplication/docs/DOC_CLEANUP_PLAN.md)
-- [`docs/DOC_REVIEW_STANDARD.md`](/F:/project/RSPPaperReplication/docs/DOC_REVIEW_STANDARD.md)
-- [`docs/DOC_DELETE_CANDIDATES.md`](/F:/project/RSPPaperReplication/docs/DOC_DELETE_CANDIDATES.md)
-- [`CHANGE_LOGS.md`](/F:/project/RSPPaperReplication/CHANGE_LOGS.md)
+- [`docs/DOC_CLEANUP_PLAN.md`](docs/DOC_CLEANUP_PLAN.md)
+- [`docs/DOC_REVIEW_STANDARD.md`](docs/DOC_REVIEW_STANDARD.md)
+- [`docs/DOC_DELETE_CANDIDATES.md`](docs/DOC_DELETE_CANDIDATES.md)
+- [`CHANGE_LOGS.md`](CHANGE_LOGS.md)
 
 Never delete Markdown files that are not listed in `docs/DOC_DELETE_CANDIDATES.md`.
 Never delete a listed candidate before explicit user approval.
@@ -85,7 +88,7 @@ Never leave doc cleanup actions undocumented.
 
 ## Repository Plan
 
-Always maintain root [`PLAN.md`](/F:/project/RSPPaperReplication/PLAN.md) as the canonical repository-level status, goal, and plan document.
+Always maintain root [`PLAN.md`](PLAN.md) as the canonical repository-level status, goal, and plan document.
 Always update `PLAN.md` when the active repository plan, current phase, or near-term implementation approach changes.
 Always synchronize `PLAN.md`, `README.md`, and `CHANGE_LOGS.md` in the same update when repository-level planning rules or workflow boundaries change.
 
@@ -133,18 +136,17 @@ Always understand the current repository goal as:
 Current completed state:
 
 - Repository-level docs have already been heavily reduced to a small spine.
-- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are the current main sample projects.
-- `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` already use the direct shared `SiouxFalls` OD contract through `od_mode + train_ods_ref + eval_ods_ref`.
-- Those five projects have already been run successfully on their maintained formal paths, and the default comparison surface now reads one shared batch benchmark report from each project.
-- Comparison contracts for those five projects are already stable enough for repository-level horizontal comparison.
+- All seven maintained `*_R` projects are admitted on the shared `SiouxFalls` comparison surface.
+- All seven maintained `*_R` projects also have a public `Chengdu weekday_peak single_slot` path plus official and tuned comparison tracks.
+- Repository-level environment setup now uses root `uv` management with the maintained metadata label `uv-py312`.
 
 Current next goal:
 
-1. Use `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the final sample pattern.
-2. Apply the same simplification pattern to the remaining projects, focusing on `DDP_R` and `GP3_R`.
-3. Keep `DDP_R` and `GP3_R` transitional for non-default `chengdu`, but keep shared `SiouxFalls` clean as the default path.
+1. Keep `SiouxFalls` as the default shared benchmark surface and current audited source of truth.
+2. Use the existing `Chengdu weekday_peak single_slot` delivery as the launch point for the next broader Chengdu run, tuning, and scientific comparison phase.
+3. Keep all benchmark metadata, docs, and validation commands aligned to the root `uv` environment instead of machine-local conda names.
 4. Continue reducing project-specific comparison glue by making project outputs clearer instead of adding comparison-side patches.
-5. Keep the shared-benchmark total table and the default shared batch comparison surface maintained as new projects join the repository-level comparison surface.
+5. Keep the shared-benchmark total table and the default shared batch comparison surface maintained as new Chengdu evidence is added.
 
 ## Handoff Rules
 

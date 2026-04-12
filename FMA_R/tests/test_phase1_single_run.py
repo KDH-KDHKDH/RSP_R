@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import shutil
 import sys
 
 import numpy as np
@@ -12,6 +13,7 @@ if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
 
+from fma_r.algo.fma import run_public_surrogate_baseline
 from fma_r.app.config import load_run_config
 from fma_r.app.runner import run_single
 
@@ -34,8 +36,8 @@ class FakeBaselineMap:
 class FakeBaselineSolver:
     def __init__(self, map_obj, budget, K):
         assert map_obj.updated_od == [1, 24]
-        assert budget == 10.5
-        assert K == 20
+        assert budget == 13.5
+        assert K == 180
 
     def policy_iteration(self):
         return 0.61, 0.47, 0.12, [0, 1, 2, 23], [1, 2, 3]
@@ -59,9 +61,9 @@ def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budg
     assert map_name == "SiouxFalls"
     assert origin == 1
     assert destination == 24
-    assert budget == 10.5
+    assert budget == 13.5
     assert kappa == 0.3
-    assert K == 20
+    assert K == 180
     assert Path(network_csv_path) == (PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv")
     assert np.array_equal(variance, np.array([1.0, 2.0, 3.0]))
     assert rng is not None
@@ -85,8 +87,8 @@ def test_load_run_config_merges_layers() -> None:
     assert config["origin"] == 1
     assert config["destination"] == 24
     assert config["kappa"] == 0.3
-    assert config["tf"] == 1.05
-    assert config["K"] == 20
+    assert config["tf"] == 1.35
+    assert config["K"] == 180
     assert config["seed"] == 808
     assert config["train_ods_ref"] == "shared_eval"
     assert config["eval_ods_ref"] == "shared_eval"
@@ -94,6 +96,48 @@ def test_load_run_config_merges_layers() -> None:
     assert config["output"]["result_path"].endswith(
         "FMA_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_smoke/result.json"
     )
+
+
+def test_load_run_config_reads_chengdu_single_slot_contract() -> None:
+    config = load_run_config("FMA_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+    assert config["run_name"] == "chengdu_weekday_peak_single_slot_official"
+    assert config["scenario_name"] == "chengdu_weekday_peak_single_slot_official"
+    assert config["map_name"] == "Chengdu"
+    assert config["origin"] == 1
+    assert config["destination"] == 81
+    assert config["od_path"].endswith("data/datasets/chengdu/weekday_peak/odlists.yaml")
+    assert config["network_csv_path"] == "data/datasets/chengdu/weekday_peak/edges.csv"
+
+
+def test_public_surrogate_baseline_runs_on_canonical_csv() -> None:
+    tmp_dir = PROJECT_ROOT / "tests" / ".tmp_fma" / "surrogate_baseline_case"
+    if tmp_dir.exists():
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    tmp_dir.mkdir(parents=True, exist_ok=False)
+    csv_path = tmp_dir / "chengdu_like.csv"
+    csv_path.write_text(
+        "from,to,cost_mean\n1,2,2.0\n2,3,3.0\n1,3,6.0\n",
+        encoding="utf-8",
+    )
+    try:
+        result = run_public_surrogate_baseline(
+            project_root=PROJECT_ROOT,
+            map_name="Chengdu",
+            origin=1,
+            destination=3,
+            kappa=0.3,
+            tf=1.05,
+            network_csv_path=csv_path,
+            rng=FixedChoiceRng(),
+        )
+
+        assert result["T"] > 0.0
+        assert result["prob_true"] >= 0.0
+        assert result["g_delay_bound"] >= 0.0
+        assert result["node_path"] == [1, 2, 3]
+        assert result["variance"].shape == (3,)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 def test_run_single_writes_result_and_log(monkeypatch) -> None:
     monkeypatch.setattr("fma_r.app.runner.run_rfma_reproduction", fake_run_rfma_reproduction)

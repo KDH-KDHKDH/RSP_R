@@ -1,0 +1,11 @@
+run_name: chengdu_weekday_peak_single_slot_tuning_candidate_a
+mode: single
+scenario: chengdu_weekday_peak_single_slot_official.yaml
+preset: sioux_shared_default.yaml
+seed: 808
+tf: 1.05
+K: 80
+output:
+  result_path: FMA_R/artifacts/tuning/chengdu_weekday_peak_single_slot/fma_candidate_a.json
+  log_dir: FMA_R/artifacts/tuning/chengdu_weekday_peak_single_slot/logs
+  log_name_pattern: "{run_name}_{mode}_{ts}.log"

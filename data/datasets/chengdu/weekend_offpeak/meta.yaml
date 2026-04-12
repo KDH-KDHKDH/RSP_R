@@ -1,0 +1,23 @@
+dataset: chengdu
+scenario: weekend_offpeak
+schema_version: dataset_meta.v1
+benchmark_tier: primary
+status: canonical_ready
+canonical_files:
+  edges_csv: edges.csv
+  odlists_yaml: odlists.yaml
+  demand_csv: demand.csv
+canonical_semantics:
+  node_id_base: 1
+  edge_count: 5943
+  node_count: 1902
+  cost_mean_source: scenario_public_edge_table
+  cost_var_source: source_sigma_squared
+  traversal_probability_source: source_prob_column
+source_lineage:
+  - ../edges_weekend_offpeak.csv
+  - ../odlists.yaml
+  - ../demand.csv
+migration_notes:
+  - This scenario-flat directory mirrors the SiouxFalls runtime shape: edges.csv plus demand.csv, odlists.yaml, and meta.yaml.
+  - demand.csv is currently reused from the maintained sparse public Chengdu contract until scenario-specific public demand is introduced.

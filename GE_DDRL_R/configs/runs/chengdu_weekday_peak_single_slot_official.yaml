@@ -1,0 +1,16 @@
+run_name: chengdu_weekday_peak_single_slot_official
+mode: single
+scenario: chengdu_weekday_peak_single_slot_official.yaml
+preset: ge_ddrl_shared_default.yaml
+train_episodes: 2
+episodes: 8
+embedding_num_walks: 4
+embedding_walk_length: 6
+embedding_dim: 4
+layer_size: 16
+batch_size: 16
+buffer_size: 64
+num_quantiles: 4
+output:
+  result_path: GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_v1/chengdu_weekday_peak_single_slot_official/result.json
+  log_dir: GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_v1/chengdu_weekday_peak_single_slot_official/logs

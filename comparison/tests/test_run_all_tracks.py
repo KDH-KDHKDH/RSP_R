@@ -65,10 +65,8 @@ def test_default_track_list_matches_index_tracks(monkeypatch) -> None:
             )
             return {
                 "index_path": str(index_path),
-                "review_path": str(tmp_path / "comparison_review.md"),
                 "total_table_json_path": str(tmp_path / "comparison_total_table.json"),
                 "total_table_csv_path": str(tmp_path / "comparison_total_table.csv"),
-                "total_review_path": str(tmp_path / "comparison_total_review.md"),
             }
 
         monkeypatch.setattr(run_all_tracks, "run_track_config", fake_run_track_config)
@@ -84,6 +82,7 @@ def test_default_track_list_matches_index_tracks(monkeypatch) -> None:
 
 
 def test_resume_flag_is_ignored_but_forward_compatible(monkeypatch) -> None:
+    tmp_path = _make_local_tmp_dir()
     calls: list[tuple[str, bool]] = []
 
     def fake_run_track_config(track_config_path: str, *, resume: bool = False) -> dict[str, object]:
@@ -110,20 +109,22 @@ def test_resume_flag_is_ignored_but_forward_compatible(monkeypatch) -> None:
         }
 
     def fake_write_index_and_review(*, track_payloads, output_root="comparison/outputs"):
-        Path("index.json").write_text(
+        index_path = tmp_path / "index.json"
+        index_path.write_text(
             json.dumps({"tracks": [{"track": payload["track"]} for payload in track_payloads]}),
             encoding="utf-8",
         )
         return {
-            "index_path": "index.json",
-            "review_path": "review.md",
+            "index_path": str(index_path),
             "total_table_json_path": "total.json",
             "total_table_csv_path": "total.csv",
-            "total_review_path": "total_review.md",
         }
 
-    monkeypatch.setattr(run_all_tracks, "run_track_config", fake_run_track_config)
-    monkeypatch.setattr(run_all_tracks, "write_index_and_review", fake_write_index_and_review)
+    try:
+        monkeypatch.setattr(run_all_tracks, "run_track_config", fake_run_track_config)
+        monkeypatch.setattr(run_all_tracks, "write_index_and_review", fake_write_index_and_review)
 
-    assert run_all_tracks.main(["--resume"]) == 0
-    assert calls == [(run_all_tracks.DEFAULT_TRACK_CONFIGS[0], True)]
+        assert run_all_tracks.main(["--resume"]) == 0
+        assert calls == [(run_all_tracks.DEFAULT_TRACK_CONFIGS[0], True)]
+    finally:
+        shutil.rmtree(tmp_path, ignore_errors=True)

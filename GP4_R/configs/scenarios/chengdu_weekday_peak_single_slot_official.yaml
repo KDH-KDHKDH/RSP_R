@@ -1,0 +1,14 @@
+scenario_name: chengdu_weekday_peak_single_slot_official
+benchmark:
+  name: chengdu_weekday_peak_single_slot_v1
+  family: chengdu_single_slot
+  metric_name: empirical_sota_at_T
+map_name: chengdu
+dataset_mode: root_chengdu_canonical_edges
+distribution_mode: gaussian_mean_covariance_link_model
+variance_source: canonical_edge_var
+network_path: data/datasets/chengdu/weekday_peak/edges.csv
+od_path: data/datasets/chengdu/weekday_peak/odlists.yaml
+od_mode: single
+train_ods_ref: shared_smoke
+eval_ods_ref: shared_smoke

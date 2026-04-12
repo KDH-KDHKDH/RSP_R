@@ -2,94 +2,49 @@
 
 ## Goal
 
-Always keep the repository documentation readable from a small set of public entrypoints.
-Always separate current guidance, supporting notes, historical audit material, and generated result documents.
-Always prioritize subtraction: merge first, then delete duplicates.
-Never delete Markdown files without a recorded review reason and explicit user approval.
+Always keep the repository readable from a very small public spine.
+Always merge useful conclusions into a surviving entrypoint before deleting duplicates.
+Always bias toward direct deletion when a Markdown file no longer supports the current run path, current comparison path, or current audit boundary.
 
-## Current Intent
+## Public Spine
 
-This cleanup pass focuses on reducing document sprawl without changing code or experiment behavior.
-The first execution phase creates the review contract and the deletion candidate list.
-The second execution phase deletes only the files that the user explicitly approves.
-The next execution phases should aggressively reduce historical-document count while preserving minimal audit traceability.
+Keep these files stable unless they are replaced in the same batch:
 
-## Scope
+- root `README.md`
+- `docs/IMPLEMENTATION_BASELINE.md`
+- `docs/R_PROJECTS_INDEX.md`
+- `docs/R_DATASET_INDEX.md`
+- `data/README.md`
+- `comparison/README.md`
 
-- In scope:
-  - repository-level Markdown cleanup rules
-  - `docs/`, `comparison/`, `*_R/docs/`, `outputs/`, `artifacts/`, `*_backup_*`
-  - index updates, legacy indexing, and structure-test alignment
-- Out of scope:
-  - source-code refactors
-  - experiment reruns
-  - rewriting upstream baseline repository docs
+Every other Markdown file must justify its existence.
 
-## Cleanup Order
+## Reduction Rule
 
-1. Always stabilize the public entrypoints first:
-   - root `README.md`
-   - `docs/IMPLEMENTATION_BASELINE.md`
-   - `docs/R_PROJECTS_INDEX.md`
-   - `docs/R_DATASET_INDEX.md`
-   - `comparison/README.md`
-2. Always classify Markdown files into:
-   - `authoritative`
-   - `supporting`
-   - `legacy`
-   - `generated`
-   - `external`
-3. Always turn any ambiguous document into one of three actions:
-   - keep
-   - archive / deindex
-   - delete candidate
-4. Always try merge-before-delete for legacy audit clusters:
-   - keep one canonical summary
-   - move unique conclusions into the canonical summary
-   - delete redundant sibling files after approval
-5. Always prepare a user-facing delete list before any destructive action.
-6. Always update indexes, tests, and `CHANGE_LOGS.md` in the same cleanup batch.
+For each Markdown file, choose one action:
 
-## Planned Execution
+- keep as a public entrypoint
+- keep as a small boundary README
+- keep as the only remaining audit record
+- merge into a surviving entrypoint, then delete
+- delete directly
 
-- Phase 1:
-  - add cleanup rules
-  - add delete candidate inventory
-  - add test contracts for the new cleanup workflow
-- Phase 2:
-  - present delete candidates to the user
-  - wait for approval
-- Phase 3:
-  - delete approved Markdown files
-  - repair links and indexes
-  - rerun validation
-- Phase 4:
-  - run focused merge passes on legacy clusters
-  - convert merged files into delete candidates
-  - execute approved deletions
+Do not keep a separate file just because it once described a phase, review pass, or temporary repair step.
 
-## Reduction Targets
+## Current Execution Strategy
 
-Always keep repository-level documentation as a small stable spine.
-Always keep each legacy cluster to one index plus one canonical summary by default.
-Never keep multiple legacy files that repeat the same findings without new evidence.
+This repository now uses hard reduction:
+
+1. Collapse duplicated project docs into each project `README.md`.
+2. Collapse duplicated comparison planning docs into active config and test contracts.
+3. Keep only one small legacy index at the repository level.
+4. Update structure tests to match the new boundary in the same batch.
 
 ## Validation
 
-Always verify the following after each cleanup batch:
+After each cleanup batch, verify:
 
-- main README links still resolve
-- repository-level structure tests still match the intended doc boundary
-- no authoritative document points to deleted Markdown
-- legacy indexes still expose retained historical material
+- surviving README links still resolve
+- `test_replication_layout.py` reflects the new minimum boundary
+- no kept README still points to a deleted Markdown file
 - `CHANGE_LOGS.md` records the cleanup action in Chinese
-
-## Delete Gate
-
-Never delete a Markdown file until all of the following are true:
-
-- it is not a public entrypoint
-- it is not required by `test_replication_layout.py`
-- it is not the only remaining audit record for a decision
-- it is listed in `docs/DOC_DELETE_CANDIDATES.md`
-- the user has approved that candidate group

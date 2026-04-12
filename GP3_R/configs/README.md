@@ -49,7 +49,7 @@ Shared formal `SiouxFalls` contract:
 Current Chengdu comparison runs intentionally stay approximate:
 
 - graph structure comes from `GP3/chengdu_mapA.mat`
-- edge moments now come from root canonical `data/datasets/chengdu/edges_<scenario>.csv`
+- edge moments now come from the scenario-flat runtime surface `data/datasets/chengdu/<scenario>/edges.csv`
 - `covariance_strategy = diagonal_from_edge_cost_var`
 - results therefore expose `dataset_mode = root_chengdu_canonical_edges` and `covariance_mode = diagonal_from_edge_cost_var`
 

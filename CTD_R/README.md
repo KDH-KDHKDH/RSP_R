@@ -8,8 +8,9 @@
 
 ## Dataset
 
-- Formal runs read [`data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv), [`data/datasets/siouxfalls/demand.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/demand.csv), and [`data/datasets/siouxfalls/odlists.yaml`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/odlists.yaml).
-- On the maintained shared path, edge uncertainty is read directly from canonical `cost_std` or `cost_var` in [`data/datasets/siouxfalls/edges.csv`](/F:/project/RSPPaperReplication/data/datasets/siouxfalls/edges.csv).
+- Formal runs read [`data/datasets/siouxfalls/edges.csv`](../data/datasets/siouxfalls/edges.csv), [`data/datasets/siouxfalls/demand.csv`](../data/datasets/siouxfalls/demand.csv), and [`data/datasets/siouxfalls/odlists.yaml`](../data/datasets/siouxfalls/odlists.yaml).
+- The maintained public Chengdu single-slot path reads [`data/datasets/chengdu/weekday_peak/edges.csv`](../data/datasets/chengdu/weekday_peak/edges.csv), [`data/datasets/chengdu/weekday_peak/demand.csv`](../data/datasets/chengdu/weekday_peak/demand.csv), and [`data/datasets/chengdu/weekday_peak/odlists.yaml`](../data/datasets/chengdu/weekday_peak/odlists.yaml).
+- On the maintained shared path, edge uncertainty is read directly from canonical `cost_std` or `cost_var` in [`data/datasets/siouxfalls/edges.csv`](../data/datasets/siouxfalls/edges.csv).
 - `nu + seed` sigma generation is now retained only for legacy TNTP-style inputs and is no longer part of the maintained shared `SiouxFalls` path.
 - `od_mode: single` reads the first OD from the referenced shared list.
 - `od_mode: multi` reads the full referenced shared list.
@@ -17,18 +18,19 @@
 
 ## Data Flow
 
-1. [`scripts/run_single.py`](/F:/project/RSPPaperReplication/CTD_R/scripts/run_single.py), [`scripts/run_batch.py`](/F:/project/RSPPaperReplication/CTD_R/scripts/run_batch.py), and [`scripts/run_matrix.py`](/F:/project/RSPPaperReplication/CTD_R/scripts/run_matrix.py) load layered JSON from `configs/runs/`.
-2. [`src/ctd_r/app/config.py`](/F:/project/RSPPaperReplication/CTD_R/src/ctd_r/app/config.py) resolves the shared OD contract and runtime paths.
-3. [`src/ctd_r/app/runner.py`](/F:/project/RSPPaperReplication/CTD_R/src/ctd_r/app/runner.py) loads the shared root dataset, reads canonical edge variance, runs the CTD algorithms, and standardizes timing and metrics.
-4. [`src/ctd_r/app/experiment.py`](/F:/project/RSPPaperReplication/CTD_R/src/ctd_r/app/experiment.py) aggregates batch and matrix runs.
+1. [`scripts/run_single.py`](scripts/run_single.py), [`scripts/run_batch.py`](scripts/run_batch.py), and [`scripts/run_matrix.py`](scripts/run_matrix.py) load layered JSON from `configs/runs/`.
+2. [`src/ctd_r/app/config.py`](src/ctd_r/app/config.py) resolves the shared OD contract and runtime paths.
+3. [`src/ctd_r/app/runner.py`](src/ctd_r/app/runner.py) loads the shared root dataset, reads canonical edge variance, runs the CTD algorithms, and standardizes timing and metrics.
+4. [`src/ctd_r/app/experiment.py`](src/ctd_r/app/experiment.py) aggregates batch and matrix runs.
 
 ## Formal Entrypoints
 
 ```bash
-conda run -n wangdao python CTD_R/scripts/run_single.py CTD_R/configs/runs/sioux_smoke.json
-conda run -n wangdao python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_shared_benchmark_batch.json
-conda run -n wangdao python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_zeta_scan_smoke.json
-conda run -n wangdao python CTD_R/scripts/run_matrix.py CTD_R/configs/runs/sioux_shared_benchmark_matrix.json
+uv run python CTD_R/scripts/run_single.py CTD_R/configs/runs/sioux_smoke.json
+uv run python CTD_R/scripts/run_single.py CTD_R/configs/runs/chengdu_weekday_peak_single_slot_official.json
+uv run python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_shared_benchmark_batch.json
+uv run python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_zeta_scan_smoke.json
+uv run python CTD_R/scripts/run_matrix.py CTD_R/configs/runs/sioux_shared_benchmark_matrix.json
 ```
 
 The formal shared comparison entry is `sioux_shared_benchmark_batch`, which aggregates the shared `shared_eval` OD set into one project-side batch benchmark report.
@@ -49,6 +51,6 @@ The formal public primary metric on this path is `empirical_mean_std_objective =
 ## Validation
 
 ```bash
-conda run -n wangdao python -m pytest -q CTD_R/tests/test_single_run.py CTD_R/tests/test_batch_run.py CTD_R/tests/test_matrix_run.py CTD_R/tests/test_runtime.py
-conda run -n wangdao python -m pytest -q test_replication_layout.py
+uv run python -m pytest -q CTD_R/tests/test_single_run.py CTD_R/tests/test_batch_run.py CTD_R/tests/test_matrix_run.py CTD_R/tests/test_runtime.py
+uv run python -m pytest -q test_replication_layout.py
 ```

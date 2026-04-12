@@ -62,6 +62,21 @@ def test_load_run_config_reads_shared_benchmark_batch_run() -> None:
     assert config["ods"]["eval"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
 
 
+def test_load_run_config_reads_chengdu_single_slot_contract() -> None:
+    config = load_run_config("SEGAC_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+    assert config["run_name"] == "chengdu_weekday_peak_single_slot_official"
+    assert config["execution_mode"] == "single"
+    assert config["od_mode"] == "single"
+    assert config["train_ods_ref"] == "shared_smoke"
+    assert config["eval_ods_ref"] == "shared_smoke"
+    assert config["od_path"].endswith("data/datasets/chengdu/weekday_peak/odlists.yaml")
+    assert config["dataset"]["csv_path"] == "data/datasets/chengdu/weekday_peak/edges.csv"
+    assert config["dataset"]["origin"] == 1
+    assert config["dataset"]["destination"] == 81
+    assert config["ods"]["train"] == [[1, 81]]
+    assert config["ods"]["eval"] == [[1, 81]]
+
+
 def test_load_matrix_config_reads_run_list() -> None:
     config = load_matrix_config("SEGAC_R/configs/runs/sioux_shared_benchmark_matrix.yaml")
     assert config["execution_mode"] == "matrix"

@@ -7,6 +7,7 @@ Thumbs.db
 # Local tool state
 .paper/
 .trae/
+.venv/
 
 # Python caches
 __pycache__/
@@ -24,8 +25,10 @@ __pycache__/
 
 # Temporary files
 tmp_test_write.txt
+/index.json
 *.tmp
 *.temp
+uv.lock.tmp
 
 # Runtime logs and checkpoints
 *.log
@@ -54,6 +57,10 @@ comparison/outputs/**
 /GP3/
 /GP4/
 /SEGAC/
+
+# User-side paper materials stay outside the repository baseline
+/MyPaper/docs/*.docx
+/MyPaper/docs/*.pdf
 
 # Project-local raw data assets stay opt-in; root data/ is the tracked canonical layer
 /CTD_R/data/

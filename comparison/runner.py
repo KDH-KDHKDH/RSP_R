@@ -19,6 +19,7 @@ from comparison.mappers import CORE_ROW_FIELDS, NORMALIZED_STATUSES, SCHEMA_VERS
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REUSABLE_RESULT_STATUSES = {"completed", "converged"}
 UNIFIED_COMPARISON_METRIC_NAME = "project_primary_metric"
+DEFAULT_ENVIRONMENT_NAME = "uv-py312"
 SUPPORTED_TRACK_FIELDS = frozenset(
     {
         "track",
@@ -47,7 +48,7 @@ def run_track_config(track_config_path: str | Path, *, resume: bool = False) -> 
     track_group = raw_config.get("track_group")
     paper_role = raw_config.get("paper_role")
     maturity_level = raw_config.get("maturity_level")
-    environment_name = str(raw_config.get("environment_name", "wangdao"))
+    environment_name = str(raw_config.get("environment_name", DEFAULT_ENVIRONMENT_NAME))
     entries = list(raw_config.get("entries") or [])
     if not entries:
         raise ValueError("comparison track must provide a non-empty entries list")
@@ -173,10 +174,8 @@ def write_index_and_review(
         raise ValueError("track_payloads must be non-empty")
     resolved_output_root = _resolve_repo_path(output_root)
     index_path = resolved_output_root / "comparison_index.json"
-    review_path = resolved_output_root / "comparison_review.md"
     total_table_json_path = resolved_output_root / "comparison_total_table.json"
     total_table_csv_path = resolved_output_root / "comparison_total_table.csv"
-    total_review_path = resolved_output_root / "comparison_total_review.md"
     total_rows = _build_total_table_rows(track_payloads)
     total_summary = _build_total_table_summary(total_rows)
     scientific_layer_artifacts = _write_scientific_layer_artifacts(
@@ -212,14 +211,11 @@ def write_index_and_review(
         "total_table": {
             "json_path": str(total_table_json_path),
             "csv_path": str(total_table_csv_path),
-            "review_path": str(total_review_path),
             "row_count": len(total_rows),
             "scientific_layer_artifacts": scientific_layer_artifacts,
         },
     }
     _write_json(index_path, index_payload)
-    review_path.parent.mkdir(parents=True, exist_ok=True)
-    review_path.write_text(_build_review_markdown(track_payloads), encoding="utf-8")
     _write_json(
         total_table_json_path,
         {
@@ -231,16 +227,10 @@ def write_index_and_review(
         },
     )
     _write_csv(total_table_csv_path, total_rows)
-    total_review_path.write_text(
-        _build_total_review_markdown(track_payloads=track_payloads, total_rows=total_rows, total_summary=total_summary),
-        encoding="utf-8",
-    )
     return {
         "index_path": str(index_path),
-        "review_path": str(review_path),
         "total_table_json_path": str(total_table_json_path),
         "total_table_csv_path": str(total_table_csv_path),
-        "total_review_path": str(total_review_path),
     }
 
 
@@ -584,7 +574,7 @@ def _build_review_markdown(track_payloads: list[Mapping[str, object]]) -> str:
         "",
         "## Environment",
         "",
-        "- Environment name: `wangdao`",
+        f"- Environment name: `{track_payloads[0].get('environment_name', DEFAULT_ENVIRONMENT_NAME)}`",
         f"- Python: `{environment.get('python_version', 'unknown')}` via `{environment.get('python_executable', 'unknown')}`",
         f"- Platform: `{environment.get('platform', 'unknown')}`",
         "- Key packages: " + ", ".join(f"`{name}={version or 'missing'}`" for name, version in package_versions.items()),

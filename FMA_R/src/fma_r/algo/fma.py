@@ -1,12 +1,14 @@
 import importlib.util
 import inspect
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 
-from fma_r.algo.policy import run_policy_iteration_paper_like
+from fma_r.algo.policy import initialize_policy_let, retrieve_policy_path, run_policy_iteration_paper_like
+from fma_r.eval.metrics import calculate_policy_metrics
 from fma_r.eval.network import build_network
 
 
@@ -17,6 +19,10 @@ MAP_NAMES = {
     "Winnipeg": 3,
     "Chicago_Sketch": 4,
 }
+
+
+def supports_upstream_baseline(map_name: str) -> bool:
+    return map_name in MAP_NAMES
 def _variance_path(project_root: Path, map_name: str) -> Optional[Path]:
     candidate = project_root / "Networks" / map_name / "variance.npy"
     return candidate if candidate.exists() else None
@@ -95,6 +101,56 @@ def run_baseline_fma(
         "on_time_lower": float(1.0 - float(g_delay_bound)),
         "time_s": float(time_s),
         "node_path": node_path,
+        "variance": variance_vector,
+    }
+
+
+def run_public_surrogate_baseline(
+    project_root: Path,
+    map_name: str,
+    origin: int,
+    destination: int,
+    kappa: float,
+    tf: float,
+    network_csv_path: Path,
+    variance=None,
+    rng=None,
+    logger=None,
+):
+    started = time.perf_counter()
+    graph = build_rfma_graph(
+        project_root=project_root,
+        map_name=map_name,
+        kappa=kappa,
+        network_csv_path=network_csv_path,
+        variance=variance,
+        rng=rng,
+    )
+    policy = initialize_policy_let(graph, destination)
+    node_path, reached = retrieve_policy_path(policy, origin, destination)
+    if not reached or len(node_path) < 2:
+        raise ValueError(f"failed to build public LET surrogate path for {map_name}: {origin}->{destination}")
+    budget = float(
+        tf * sum(float(graph[node_path[index]][node_path[index + 1]]["m1"]) for index in range(len(node_path) - 1))
+    )
+    metrics = calculate_policy_metrics(graph, policy, origin, destination, budget)
+    variance_vector = np.asarray([float(edge_data["variance"]) for *_nodes, edge_data in graph.edges(data=True)], dtype=float)
+    if logger is not None:
+        logger.log(
+            "baseline_surrogate",
+            source="public_let_surrogate",
+            budget=budget,
+            prob_true=float(metrics["on_time_true"]),
+            g_delay_bound=float(metrics["delay_bound"]),
+            node_path=node_path,
+        )
+    return {
+        "T": budget,
+        "prob_true": float(metrics["on_time_true"]),
+        "g_delay_bound": float(metrics["delay_bound"]),
+        "on_time_lower": float(metrics["on_time_lower"]),
+        "time_s": float(time.perf_counter() - started),
+        "node_path": [int(node) for node in node_path],
         "variance": variance_vector,
     }
 

@@ -1,0 +1,17 @@
+{
+  "scenario_name": "chengdu_weekday_peak_single_slot_official",
+  "kind": "sioux_tntp",
+  "benchmark": {
+    "name": "chengdu_weekday_peak_single_slot_v1",
+    "family": "chengdu_single_slot",
+    "metric_name": "empirical_mean_std_objective"
+  },
+  "network_path": "../../../data/datasets/chengdu/weekday_peak/edges.csv",
+  "trips_path": "../../../data/datasets/chengdu/weekday_peak/demand.csv",
+  "od_path": "../../../data/datasets/chengdu/weekday_peak/odlists.yaml",
+  "od_mode": "single",
+  "train_ods_ref": "shared_smoke",
+  "eval_ods_ref": "shared_smoke",
+  "max_steps": 128,
+  "reference_mode": "let_path_surrogate"
+}

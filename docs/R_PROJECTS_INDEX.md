@@ -3,8 +3,8 @@
 Use this page as the unified index for every replication directory whose name ends with `R`.
 
 Read first:
-1. [IMPLEMENTATION_BASELINE.md](/F:/project/RSPPaperReplication/docs/IMPLEMENTATION_BASELINE.md)
-2. [R_DATASET_INDEX.md](/F:/project/RSPPaperReplication/docs/R_DATASET_INDEX.md)
+1. [IMPLEMENTATION_BASELINE.md](IMPLEMENTATION_BASELINE.md)
+2. [R_DATASET_INDEX.md](R_DATASET_INDEX.md)
 
 ## Project Matrix
 
@@ -27,6 +27,8 @@ Read first:
 - `FMA_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths, shares the same public comparison metric, and preserves its own fourth-moment / budgeted probability evaluation semantics in native fields.
 - `GP4_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths and keeps `canonical_edge_var` as the only maintained formal variance path.
 - `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now expose one shared batch benchmark report each over the tuned five-OD `shared_eval` set, which defines the current repository-level default comparison surface.
+- All seven `*_R` projects now also expose a maintained public `Chengdu weekday_peak single_slot` formal path.
+- Those seven public Chengdu single-slot paths now write project-side reports under `artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_v1/`.
 - The maintained shared comparison surface is now explicitly layered rather than read as one mixed total ranking: `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and one all-project capability portrait.
 - `DDP_R` now uses that batch surface as the admitted `CTP` sample row: public primary metric `empirical_mean_std_objective`, single public project-specific metric `competitive_ratio`, and `ddp_mean_policy_iterations` retained only inside `native_metrics`.
 - `GP3_R` now uses that batch surface as the admitted planning-style `Mean-Std` row: public primary metric `empirical_mean_std_objective`, visible `mean_std_objective_source`, and one public `max_relative_gap` companion metric.
@@ -55,7 +57,7 @@ Read first:
 - Keep `SiouxFalls` as the default shared benchmark across the repository.
 - Use `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the style and contract reference for maintained shared-benchmark work.
 - Simplify each remaining project by removing unnecessary formal-path compatibility layers rather than adding new wrappers.
-- Keep `chengdu` and `anaheim` as later explicit scenario families instead of default paths in the current cleanup phase.
+- Keep `chengdu` and `anaheim` as explicit scenario families instead of default paths; the current Chengdu public surface is single-slot only and does not replace the default SiouxFalls benchmark.
 
 ## Current Baseline
 

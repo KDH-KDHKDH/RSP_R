@@ -73,6 +73,15 @@ def _normalize_od_pairs(raw_pairs: object, *, config_path: Path) -> list[list[in
     return normalized_pairs
 
 
+def _resolve_repo_path(value: str) -> Path:
+    candidate = Path(value)
+    if candidate.is_absolute():
+        return candidate.resolve()
+    if str(value).startswith(f"{PROJECT_ROOT.name}/"):
+        return (REPO_ROOT / value).resolve()
+    return (REPO_ROOT / candidate).resolve()
+
+
 def _materialize_shared_od_contract(merged: dict) -> dict:
     train_ods_ref = merged.get("train_ods_ref")
     eval_ods_ref = merged.get("eval_ods_ref")
@@ -87,14 +96,15 @@ def _materialize_shared_od_contract(merged: dict) -> dict:
     if normalized_od_mode not in {"single", "multi"}:
         raise ValueError("shared SiouxFalls config requires od_mode=single|multi")
 
-    odlists_payload = _read_yaml(SHARED_SIOUX_ODLISTS_PATH)
+    odlists_path = _resolve_repo_path(str(merged.get("od_path") or SHARED_SIOUX_ODLISTS_PATH.as_posix()))
+    odlists_payload = _read_yaml(odlists_path)
     od_lists = odlists_payload.get("od_lists")
     if not isinstance(od_lists, dict):
-        raise ValueError(f"shared SiouxFalls odlists missing `od_lists`: {SHARED_SIOUX_ODLISTS_PATH}")
+        raise ValueError(f"shared odlists missing `od_lists`: {odlists_path}")
     if train_ods_ref not in od_lists:
-        raise KeyError(f"unknown train_ods_ref '{train_ods_ref}' in {SHARED_SIOUX_ODLISTS_PATH}")
+        raise KeyError(f"unknown train_ods_ref '{train_ods_ref}' in {odlists_path}")
     if eval_ods_ref not in od_lists:
-        raise KeyError(f"unknown eval_ods_ref '{eval_ods_ref}' in {SHARED_SIOUX_ODLISTS_PATH}")
+        raise KeyError(f"unknown eval_ods_ref '{eval_ods_ref}' in {odlists_path}")
 
     train_ods = _normalize_od_pairs(od_lists[train_ods_ref], config_path=SHARED_SIOUX_ODLISTS_PATH)
     eval_ods = _normalize_od_pairs(od_lists[eval_ods_ref], config_path=SHARED_SIOUX_ODLISTS_PATH)
@@ -106,6 +116,7 @@ def _materialize_shared_od_contract(merged: dict) -> dict:
     updated["od_mode"] = normalized_od_mode
     updated["train_ods_ref"] = train_ods_ref
     updated["eval_ods_ref"] = eval_ods_ref
+    updated["od_path"] = odlists_path.as_posix()
     updated["train_ods"] = train_ods
     updated["eval_ods"] = eval_ods
     if ("origin" not in updated or "destination" not in updated) and train_ods:

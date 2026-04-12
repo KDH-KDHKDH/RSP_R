@@ -64,8 +64,11 @@ def _resolve_dataset_csv(config: dict) -> str:
 
 
 def _resolve_dataset_mode(*, csv_path: str) -> str:
-    if Path(csv_path).resolve() == (REPO_ROOT / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
+    resolved = Path(csv_path).resolve()
+    if resolved == (REPO_ROOT / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
         return "root_siouxfalls_canonical_edges"
+    if resolved.parent == (REPO_ROOT / "data" / "datasets" / "chengdu").resolve():
+        return "root_chengdu_canonical_edges"
     return "root_shared_dataset_edges"
 
 
@@ -115,7 +118,7 @@ def _build_benchmark_rows(result: dict, *, benchmark: dict | None) -> list[dict[
             "track": str(benchmark["name"]),
             "benchmark_name": str(benchmark["name"]),
             "benchmark_family": benchmark.get("family"),
-            "environment_name": "wangdao",
+            "environment_name": "uv-py312",
             "track_group": "benchmark",
             "paper_role": "project_report",
             "maturity_level": "project_side",

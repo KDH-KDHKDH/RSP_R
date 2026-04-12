@@ -31,20 +31,31 @@ Repository-level comparison rows keep these stable fields:
 
 ## Default Benchmark
 
-- Shared benchmark config: [`configs/siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/siouxfalls_shared_v1.yaml)
-- Shared benchmark metadata: [`configs/benchmarks/siouxfalls_shared_v1.yaml`](/F:/project/RSPPaperReplication/comparison/configs/benchmarks/siouxfalls_shared_v1.yaml)
+- Shared benchmark config: [`configs/siouxfalls_shared_v1.yaml`](configs/siouxfalls_shared_v1.yaml)
+- Shared benchmark metadata: [`configs/benchmarks/siouxfalls_shared_v1.yaml`](configs/benchmarks/siouxfalls_shared_v1.yaml)
 - `siouxfalls_shared_v1` is the tuned five-OD shared comparison surface for the current repository baseline.
 - Current main sample projects for this path: `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, `GE_DDRL_R`
 - The formal comparison surface reads seven explicit shared batch benchmark reports, one from each main sample project over the tuned five-OD `shared_eval` OD set where applicable.
-- The current generated snapshot is stored in [`outputs/comparison_total_table.json`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_total_table.json) and [`outputs/comparison_review.md`](/F:/project/RSPPaperReplication/comparison/outputs/comparison_review.md).
+- The current generated snapshot is stored in [`outputs/comparison_total_table.json`](outputs/comparison_total_table.json) and the per-track JSON or CSV files under [`outputs/`](outputs/README.md).
 - Each scientific layer is also exported directly as its own machine-readable total table so downstream paper/table tooling does not need to re-split `comparison_total_table.json`.
 - The checked-in generated snapshot is now the maintained audited baseline for the seven-project shared sample surface.
 
 Default read-only entrypoint:
 
 ```bash
-conda run -n wangdao python comparison/scripts/run_all_tracks.py
+uv run python comparison/scripts/run_all_tracks.py
 ```
+
+Additional explicit Chengdu single-slot track:
+
+- Track config: [`configs/chengdu_weekday_peak_single_slot_v1.yaml`](configs/chengdu_weekday_peak_single_slot_v1.yaml)
+- Benchmark metadata: [`configs/benchmarks/chengdu_weekday_peak_single_slot_v1.yaml`](configs/benchmarks/chengdu_weekday_peak_single_slot_v1.yaml)
+- This track aggregates one maintained `weekday_peak` single-slot project report from all seven projects and keeps CTD/FMA/GP3 approximation boundaries explicit.
+- Tuned track: [`configs/chengdu_weekday_peak_single_slot_tuned_v1.yaml`](configs/chengdu_weekday_peak_single_slot_tuned_v1.yaml)
+- Tuned benchmark metadata: [`configs/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1.yaml`](configs/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1.yaml)
+- Final winner track: [`configs/chengdu_weekday_peak_single_slot_final_v1.yaml`](configs/chengdu_weekday_peak_single_slot_final_v1.yaml)
+- Final winner benchmark metadata: [`configs/benchmarks/chengdu_weekday_peak_single_slot_final_v1.yaml`](configs/benchmarks/chengdu_weekday_peak_single_slot_final_v1.yaml)
+- The final winner track keeps `DDP_R` / `GP3_R` / `CTD_R` on official rows and lifts `SEGAC_R` / `FMA_R` / `GP4_R` / `GE_DDRL_R` from their tuned winner rows so the repository has one paper-facing public single-slot summary table in the same machine-readable shape as the other tracks.
 
 ## Report Selection Rules
 
@@ -58,12 +69,12 @@ conda run -n wangdao python comparison/scripts/run_all_tracks.py
 
 ## Scientific Layering
 
-- `comparison_total_table.json` and `comparison_total_review.md` now expose a layered structure instead of a mixed seven-project total ranking.
+- `comparison_total_table.json` now exposes a layered structure instead of a mixed seven-project total ranking.
 - Strict leaderboard `strict_mean_std_rsp`: `CTD_R`, `GP3_R`
 - Shared on-time view `shared_on_time_view`: `SEGAC_R`, `GP4_R`, `GE_DDRL_R`
 - Observation group `observation_only`: `FMA_R`, `DDP_R`
 - Capability portrait `siouxfalls_shared_v1_all_projects`: all seven projects, compared only on capability fields such as `task_family`, `prior_knowledge`, `output_type`, `supports_dynamic_policy`, `supports_unseen_destination`, `paper_supports_unseen_destination`, `reproduction_supports_unseen_destination`, `capability_mismatch_note`, `primary_metric_name`, `evaluation_contract`, and `time_contract`
-- Use [`docs/siouxfalls_shared_scientific_audit.md`](/F:/project/RSPPaperReplication/comparison/docs/siouxfalls_shared_scientific_audit.md) for the compact evidence matrix behind that grouping.
+- Use [`docs/siouxfalls_shared_scientific_audit.md`](docs/siouxfalls_shared_scientific_audit.md) for the compact evidence matrix behind that grouping.
 
 Current shared batch snapshot:
 
@@ -94,10 +105,8 @@ Generated outputs are written under [`outputs/`](./outputs/README.md):
 - track-level manifest JSON
 - optional track summary JSON and CSV
 - `comparison_index.json`
-- `comparison_review.md`
 - `comparison_total_table.json`
 - `comparison_total_table.csv`
-- `comparison_total_review.md`
 - `comparison_total_table_strict_mean_std_rsp.json`
 - `comparison_total_table_strict_mean_std_rsp.csv`
 - `comparison_total_table_shared_on_time_view.json`
@@ -110,6 +119,6 @@ Generated outputs are written under [`outputs/`](./outputs/README.md):
 ## Validation
 
 ```bash
-conda run -n wangdao python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
-conda run -n wangdao python comparison/scripts/run_all_tracks.py
+uv run python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
+uv run python comparison/scripts/run_all_tracks.py
 ```

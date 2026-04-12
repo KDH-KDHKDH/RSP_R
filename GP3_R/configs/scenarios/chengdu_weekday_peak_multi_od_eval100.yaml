@@ -1,0 +1,20 @@
+name: chengdu_weekday_peak_multi_od_eval100
+dataset:
+  kind: root_chengdu_canonical_edges
+  edges_path: ../../../data/datasets/chengdu/weekday_peak/edges.csv
+  incidence_mat_path: ../../../GP3/chengdu_mapA.mat
+  dataset_name: Weekday_Peak
+  covariance_strategy: diagonal_from_edge_cost_var
+od:
+  origin: 1
+  destination: 81
+od_path: ../../../data/datasets/chengdu/weekday_peak/odlists.yaml
+od_mode: multi
+eval_ods_ref: shared_eval_100
+source_repo: GP3
+source_entrypoints:
+  matlab: main_chengdu_time.m
+  python: func.py::Map.generate_real_map(map_id=7)
+source_alignment_mode: dual_source_approx
+source_map_id: 7
+source_dataset_name: Weekday_Peak

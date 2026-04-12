@@ -1,0 +1,6 @@
+name: chengdu_weekday_peak_single_slot_official
+network_path: ../../../data/datasets/chengdu/weekday_peak/edges.csv
+od_path: ../../../data/datasets/chengdu/weekday_peak/odlists.yaml
+dataset_mode: root_chengdu_canonical_edges
+od_mode: single
+eval_ods_ref: shared_smoke

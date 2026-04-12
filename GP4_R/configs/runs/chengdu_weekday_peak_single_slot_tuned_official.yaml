@@ -1,0 +1,16 @@
+run_name: chengdu_weekday_peak_single_slot_tuned_official
+mode: single
+scenario: chengdu_weekday_peak_single_slot_official.yaml
+preset: gp4_shared_default.yaml
+seed: 0
+sampling_count: 4
+backbone_sample_count: 2
+evaluation_samples: 8
+max_rollout_steps: 128
+benchmark:
+  name: chengdu_weekday_peak_single_slot_tuned_v1
+  family: chengdu_single_slot
+  metric_name: empirical_sota_at_T
+output:
+  result_path: GP4_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/result.json
+  log_dir: GP4_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/logs

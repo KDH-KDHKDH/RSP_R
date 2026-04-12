@@ -61,7 +61,7 @@ def _safe_float(value: str, *, field: str) -> float:
     return parsed
 
 
-def _parse_sioux_from_canonical_csv(path: Path) -> NetworkData:
+def _parse_root_canonical_csv(path: Path) -> NetworkData:
     with path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         required_columns = {"edge_id", "from", "to", "cost_mean", "cost_std", "cost_var"}
@@ -129,7 +129,11 @@ def load_network_data(
     if dataset_mode == "root_siouxfalls_canonical_edges":
         if suffix != ".csv":
             raise ValueError(f"unsupported network file format for {dataset_mode}: {suffix}")
-        return _parse_sioux_from_canonical_csv(resolved)
+        return _parse_root_canonical_csv(resolved)
+    if dataset_mode == "root_chengdu_canonical_edges":
+        if suffix != ".csv":
+            raise ValueError(f"unsupported network file format for {dataset_mode}: {suffix}")
+        return _parse_root_canonical_csv(resolved)
     raise ValueError(f"unsupported dataset_mode: {dataset_mode}")
 
 

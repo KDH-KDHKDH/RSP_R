@@ -38,7 +38,7 @@ def test_run_matrix_writes_summary(monkeypatch) -> None:
                         "track": "siouxfalls_shared_v1",
                         "benchmark_name": "siouxfalls_shared_v1",
                         "benchmark_family": "siouxfalls_shared",
-                        "environment_name": "wangdao",
+                        "environment_name": "uv-py312",
                         "track_group": "benchmark",
                         "paper_role": "project_report",
                         "maturity_level": "project_side",

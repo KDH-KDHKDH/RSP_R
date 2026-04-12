@@ -1,13 +1,13 @@
 # Legacy Docs Index
 
-This directory stores repository-level historical documents and stage inventory materials.
+Use this directory only for repository-level legacy notes that still deserve an explicit boundary.
 
-## Included
+## Current State
 
-- [`MARKDOWN_INVENTORY_20260405.md`](/F:/project/RSPPaperReplication/docs/legacy/MARKDOWN_INVENTORY_20260405.md)
+- No repository-level legacy Markdown is currently kept here besides this index.
+- The old repository inventory file was removed after the active doc spine was rebuilt.
 
 ## Rules
 
-- Always treat this directory as historical audit material.
-- Always read documents here only when you need to trace the cleanup history.
-- Never treat documents here as the current authoritative entrypoint.
+- Add a file here only when it is the only remaining audit record for a still-relevant decision.
+- Never let this directory become part of the default reading path again.

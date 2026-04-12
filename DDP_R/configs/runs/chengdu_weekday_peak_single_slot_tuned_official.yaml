@@ -1,0 +1,15 @@
+scenario: ../scenarios/chengdu_weekday_peak_single_slot_official.yaml
+preset: ../presets/ddp_tuned.yaml
+run_name: chengdu_weekday_peak_single_slot_tuned_official
+output_path: ../../artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/result.json
+zeta: 1.0
+max_times: 50
+seed: 0
+od_pair_index: 0
+benchmark:
+  name: chengdu_weekday_peak_single_slot_tuned_v1
+  family: chengdu_single_slot
+  metric_name: empirical_mean_std_objective
+output:
+  log_dir: ../../artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/logs
+  ckpt_dir: ../../artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/checkpoints

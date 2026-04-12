@@ -79,7 +79,7 @@ projects:
       - tntp_trips_view
     dataset_support:
       siouxfalls: supported_by_adapter
-      chengdu: blocked_by_missing_full_demand_matrix
+      chengdu: supported_by_sparse_public_demand_surrogate_reference_adapter
       anaheim: supported_by_source_assets
   SEGAC_R:
     required_files:
@@ -99,7 +99,7 @@ projects:
       - segac_network_csv
     dataset_support:
       siouxfalls: supported_by_adapter
-      chengdu: planned
+      chengdu: supported_by_adapter
       anaheim: supported_by_source_assets
   FMA_R:
     required_files:
@@ -121,7 +121,7 @@ projects:
       - variance_npy_optional
     dataset_support:
       siouxfalls: supported_by_adapter
-      chengdu: planned
+      chengdu: supported_by_public_surrogate_baseline_adapter
       anaheim: supported_by_source_assets
   GP4_R:
     required_files:
@@ -142,7 +142,7 @@ projects:
       - variance_csv_optional
     dataset_support:
       siouxfalls: supported_by_adapter
-      chengdu: planned
+      chengdu: supported_by_adapter
       anaheim: planned
   GE_DDRL_R:
     required_files:
@@ -164,5 +164,5 @@ projects:
       var_cost: cost_var
     dataset_support:
       siouxfalls: supported_by_adapter
-      chengdu: planned
+      chengdu: supported_by_adapter
       anaheim: planned

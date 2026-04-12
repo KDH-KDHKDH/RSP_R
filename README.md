@@ -6,15 +6,16 @@ Upstream repositories such as `DDP/`, `CTD/`, `GP3/`, `SEGAC/`, `FMA/`, `GP4/`, 
 
 ## Read First
 
-1. [docs/IMPLEMENTATION_BASELINE.md](/F:/project/RSPPaperReplication/docs/IMPLEMENTATION_BASELINE.md)
-2. [PLAN.md](/F:/project/RSPPaperReplication/PLAN.md)
-3. [docs/R_PROJECTS_INDEX.md](/F:/project/RSPPaperReplication/docs/R_PROJECTS_INDEX.md)
-4. [docs/R_DATASET_INDEX.md](/F:/project/RSPPaperReplication/docs/R_DATASET_INDEX.md)
-5. [data/README.md](/F:/project/RSPPaperReplication/data/README.md)
-6. [docs/REPOSITORY_FINAL_STATE_PLAN.md](/F:/project/RSPPaperReplication/docs/REPOSITORY_FINAL_STATE_PLAN.md)
-7. [comparison/README.md](/F:/project/RSPPaperReplication/comparison/README.md)
+1. [docs/IMPLEMENTATION_BASELINE.md](docs/IMPLEMENTATION_BASELINE.md)
+2. [PLAN.md](PLAN.md)
+3. [docs/R_PROJECTS_INDEX.md](docs/R_PROJECTS_INDEX.md)
+4. [docs/R_DATASET_INDEX.md](docs/R_DATASET_INDEX.md)
+5. [data/README.md](data/README.md)
+6. [docs/REPOSITORY_FINAL_STATE_PLAN.md](docs/REPOSITORY_FINAL_STATE_PLAN.md)
+7. [comparison/README.md](comparison/README.md)
+8. [docs/UV_ENVIRONMENT.md](docs/UV_ENVIRONMENT.md)
 
-For repository doc cleanup rules, use [docs/DOC_CLEANUP_PLAN.md](/F:/project/RSPPaperReplication/docs/DOC_CLEANUP_PLAN.md), [docs/DOC_REVIEW_STANDARD.md](/F:/project/RSPPaperReplication/docs/DOC_REVIEW_STANDARD.md), and [docs/DOC_DELETE_CANDIDATES.md](/F:/project/RSPPaperReplication/docs/DOC_DELETE_CANDIDATES.md). For retained legacy repository notes, use [docs/legacy/README.md](/F:/project/RSPPaperReplication/docs/legacy/README.md).
+For repository doc cleanup rules, use [docs/DOC_CLEANUP_PLAN.md](docs/DOC_CLEANUP_PLAN.md), [docs/DOC_REVIEW_STANDARD.md](docs/DOC_REVIEW_STANDARD.md), and [docs/DOC_DELETE_CANDIDATES.md](docs/DOC_DELETE_CANDIDATES.md). For retained legacy repository notes, use [docs/legacy/README.md](docs/legacy/README.md).
 
 ## Repository Spine
 
@@ -39,11 +40,11 @@ Unified runtime rules:
 | --- | --- | --- | --- | --- |
 | `DDP/` + `DDP_R/` | DDP MATLAB baseline plus Python replication | `Partially Implemented`; canonical-root Chengdu and shared-Sioux formal paths are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
 | `GP3/` + `GP3_R/` | GP3 upstream audit plus Python replication | `Partially Implemented`; public Sioux, shared-Sioux, and approximate canonical-root Chengdu paths are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
-| `CTD/` + `CTD_R/` | CTD MATLAB baseline plus cleaned sample replication | `Partially Implemented`; maintained formal paths are the shared-Sioux single, shared batch benchmark, and matrix wrappers | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
-| `SEGAC/` + `SEGAC_R/` | SE-GAC upstream repository plus cleaned sample replication | `Partially Implemented`; formal `single / batch / matrix` shared-Sioux paths are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
-| `FMA/` + `FMA_R/` | FMA upstream repository plus templated replication | `Partially Implemented`; shared-Sioux smoke, shared batch benchmark, and matrix wrappers are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
-| `GP4/` + `GP4_R/` | GP4 upstream repository plus cleaned Gaussian GP4 replication | `Partially Implemented`; shared-Sioux single, shared batch benchmark, and minimal matrix wrappers are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
-| `GE_DDRL/` + `GE_DDRL_R/` | GE-DDRL upstream repository plus cleaned training-core replication | `Partially Implemented`; shared-Sioux single, shared batch benchmark, and matrix wrappers are runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
+| `CTD/` + `CTD_R/` | CTD MATLAB baseline plus cleaned sample replication | `Partially Implemented`; shared-Sioux paths are runnable and a Chengdu weekday-peak single-slot public path is now runnable through sparse demand plus a LET surrogate reference | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
+| `SEGAC/` + `SEGAC_R/` | SE-GAC upstream repository plus cleaned sample replication | `Partially Implemented`; shared-Sioux paths are runnable and a Chengdu weekday-peak single-slot public path is now runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
+| `FMA/` + `FMA_R/` | FMA upstream repository plus templated replication | `Partially Implemented`; shared-Sioux paths are runnable and a Chengdu weekday-peak single-slot public path is now runnable through a public LET surrogate baseline | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
+| `GP4/` + `GP4_R/` | GP4 upstream repository plus cleaned Gaussian GP4 replication | `Partially Implemented`; shared-Sioux paths are runnable and a Chengdu weekday-peak single-slot public path is now runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
+| `GE_DDRL/` + `GE_DDRL_R/` | GE-DDRL upstream repository plus cleaned training-core replication | `Partially Implemented`; shared-Sioux paths are runnable and a Chengdu weekday-peak single-slot public path is now runnable | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | `shared-main-sample` |
 
 ## Shared Dataset Direction
 
@@ -54,38 +55,40 @@ Unified runtime rules:
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` already prefer canonical `siouxfalls` for their public verified paths.
 - `shared_eval` is now the maintained five-OD shared training and evaluation OD set for the default repository-level batch comparison surface.
 - `siouxfalls_shared_v1` is now the tuned five-OD shared comparison surface that replaces the older default snapshot.
-- `data/datasets/chengdu/` is now canonical-ready as a four-scenario family with `edges_topology.csv` plus one maintained scenario edge table per public Chengdu scenario.
-- `DDP_R` now uses the repository-root shared `SiouxFalls` data on its maintained public path and also reads canonical-root Chengdu scenario edge tables directly.
-- `GP3_R` now uses the repository-root shared `SiouxFalls` data on its maintained public path and now reads canonical-root Chengdu scenario edge tables directly while keeping an approximate public Chengdu contract.
+- `data/datasets/chengdu/` is now canonical-ready as a four-scenario family with retained root compatibility tables and preferred scenario-flat runtime directories such as `weekday_peak/`.
+- `data/datasets/chengdu/weekday_peak/demand.csv` is the maintained sparse public demand contract for the current single-slot Chengdu path, with the root copy retained as a compatibility alias.
+- All seven maintained `*_R` projects now have a public `Chengdu weekday_peak single_slot` path on the canonical root family.
 
 ## Environment
 
-Run everything in the verified environment:
+Run everything from the repository-root `uv` environment:
 
 ```bash
-conda run -n wangdao python -V
+uv sync --python 3.12 --group dev
+uv run python -V
 ```
 
-Prefer `conda run -n wangdao ...` in automation and validation.
+Prefer `uv run ...` in automation and validation.
+The maintained environment label in benchmark metadata is now `uv-py312`.
 
 ## Validation
 
 Run repository structure checks after doc or layout changes:
 
 ```bash
-conda run -n wangdao python -m pytest -q test_replication_layout.py
+uv run python -m pytest -q test_replication_layout.py
 ```
 
 Run comparison tests when comparison contracts change:
 
 ```bash
-conda run -n wangdao python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
+uv run python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
 ```
 
 Run the default comparison batch:
 
 ```bash
-conda run -n wangdao python comparison/scripts/run_all_tracks.py
+uv run python comparison/scripts/run_all_tracks.py
 ```
 
 Current comparison behavior:
@@ -127,6 +130,6 @@ Interpret those rows with care:
 - Use `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the seven cleaned shared-benchmark sample projects.
 - Finish runtime migration onto canonical `data/datasets/siouxfalls/` where project-local fallbacks are still lingering.
 - Apply the shared `od_mode + train_ods_ref + eval_ods_ref` contract to more projects when their data shape allows it.
-- Expand canonical `chengdu` consumption beyond `DDP_R` and `GP3_R` after the new root family stabilizes.
-- Keep the current Chengdu adapter order explicit: `SEGAC_R -> FMA_R -> GP4_R -> GE_DDRL_R`, while `CTD_R` stays blocked on a later maintained demand contract.
+- Keep `SiouxFalls` as the default shared benchmark while the new `Chengdu weekday_peak single_slot` public surface is audited and documented.
+- Extend the current Chengdu public surface from per-project single-slot reports into a paper-facing repository-level comparison package without hiding approximation boundaries.
 - Continue reducing project-specific comparison glue by pushing clear result contracts into each `*_R` workspace.
