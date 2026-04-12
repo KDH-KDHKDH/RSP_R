@@ -1,0 +1,29 @@
+track: chengdu_weekday_peak_tuned5_v1
+benchmark_name: chengdu_weekday_peak_tuned5_v1
+benchmark_family: chengdu_multi_od
+track_group: benchmark
+paper_role: read_only_aggregate
+maturity_level: project_side_reports
+description: Read-only aggregation over the maintained Chengdu weekday-peak five-OD shared surface driven by `shared_eval_tuned5`. This is the repository-level Chengdu tuning surface; single-slot remains a sanity-only path.
+runs:
+  - report_paths:
+      - DDP_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/benchmark_report.json
+  - report_paths:
+      - GP3_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/benchmark_report.json
+  - report_paths:
+      - CTD_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/benchmark_report.json
+  - report_paths:
+      - SEGAC_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/benchmark_report.json
+  - report_paths:
+      - FMA_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/benchmark_report.json
+  - report_paths:
+      - GP4_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/benchmark_report.json
+  - report_paths:
+      - GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/benchmark_report.json
+aggregation:
+  output_root: comparison/outputs
+  json_name: chengdu_weekday_peak_tuned5_v1.json
+  csv_name: chengdu_weekday_peak_tuned5_v1.csv
+  manifest_json_name: chengdu_weekday_peak_tuned5_v1_manifest.json
+  summary_json_name: chengdu_weekday_peak_tuned5_v1_summary.json
+  summary_csv_name: chengdu_weekday_peak_tuned5_v1_summary.csv

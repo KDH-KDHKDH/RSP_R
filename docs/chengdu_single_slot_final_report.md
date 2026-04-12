@@ -1,5 +1,16 @@
 # Chengdu 单时段最终收口报告
 
+> 2026-04-12 更新：这份报告保留为历史 single-slot 收口记录。当前 Chengdu 主调参面已经切换到 few-OD `shared_eval_tuned5`，单 OD 只保留为 sanity。
+
+## 0. Current status
+
+This document is retained as the historical single-OD sanity report.
+It should not be used as the primary Chengdu tuning or scientific comparison surface anymore.
+The maintained rule is now:
+
+- `single_slot` only checks dataflow and basic algorithm effect
+- Chengdu tuning should move to a small shared multi-OD surface such as `weekday_peak + shared_eval_tuned5`
+
 ## 1. 最终结论
 
 本轮已经完成三层交付：

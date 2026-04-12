@@ -1,0 +1,7 @@
+run_name: chengdu_weekday_peak_tuned5_official
+mode: batch
+scenario: chengdu_weekday_peak_tuned5.yaml
+preset: ge_ddrl_chengdu_tuned5_default.yaml
+output:
+  result_path: GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/result.json
+  log_dir: GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/logs

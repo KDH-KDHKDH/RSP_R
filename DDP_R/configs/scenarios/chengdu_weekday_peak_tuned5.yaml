@@ -1,0 +1,7 @@
+name: chengdu_weekday_peak_tuned5
+network_path: ../../../data/datasets/chengdu/weekday_peak/edges.csv
+od_path: ../../../data/datasets/chengdu/weekday_peak/odlists.yaml
+dataset_mode: root_chengdu_canonical_edges
+od_mode: multi
+train_ods_ref: shared_eval_tuned5
+eval_ods_ref: shared_eval_tuned5

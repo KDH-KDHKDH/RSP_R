@@ -1,0 +1,16 @@
+benchmark_name: chengdu_weekday_peak_tuned5_v1
+map_name: Chengdu
+version: 1
+selection_rule: Maintained Chengdu weekday-peak five-OD shared surface for tuning and repository-level comparison; single-slot remains sanity-only.
+shared_assets:
+  canonical_root: data/datasets/chengdu
+  canonical_scenario_root: data/datasets/chengdu/weekday_peak
+  canonical_edges_file: data/datasets/chengdu/weekday_peak/edges.csv
+  canonical_odlists_file: data/datasets/chengdu/weekday_peak/odlists.yaml
+  canonical_demand_file: data/datasets/chengdu/weekday_peak/demand.csv
+shared_definitions:
+  canonical_shared_odlists: data/datasets/chengdu/weekday_peak/odlists.yaml
+  maintained_smoke_ods_ref: shared_smoke
+  maintained_eval_ods_ref: shared_eval_tuned5
+  maintained_eval_ods_count: 5
+  maintained_eval_surface_note: five-OD weekday_peak shared tuning surface

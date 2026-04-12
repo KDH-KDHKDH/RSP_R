@@ -1,5 +1,16 @@
 # Chengdu 单时段 7 项目状态表
 
+> 2026-04-12 更新：这个 `single_slot` 面现在只作为 sanity surface 使用，不再作为 Chengdu 调参或最终 winner 选择的主面。新的主调参面见 `docs/chengdu_tuned5_status.md`。
+
+## Current status
+
+This page is retained as the historical single-OD sanity board.
+It should not be used as the primary Chengdu tuning or scientific comparison surface.
+The maintained rule is now:
+
+- `single_slot` only checks dataflow and basic algorithm effect
+- Chengdu tuning should move to a small shared multi-OD surface such as `weekday_peak + shared_eval_tuned5`
+
 统一时段：`weekday_peak`
 
 统一单 OD：`1 -> 81`
