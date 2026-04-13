@@ -13,5 +13,5 @@ from ctd_r.app.experiment import run_batch
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("usage: python CTD_R/scripts/run_batch.py <config.json>")
+        raise SystemExit("usage: python CTD_R/scripts/run_batch.py <config.yaml>")
     run_batch(sys.argv[1])

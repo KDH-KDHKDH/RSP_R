@@ -1,0 +1,13 @@
+scenario_name: anaheim_smoke
+kind: sioux_tntp
+benchmark:
+  name: anaheim_shared_v1
+  family: anaheim_shared
+  metric_name: empirical_mean_std_objective
+network_path: ../../../data/datasets/anaheim/edges.csv
+trips_path: ../../../data/datasets/anaheim/demand.csv
+od_path: ../../../data/datasets/anaheim/odlists.yaml
+od_mode: single
+train_ods_ref: shared_smoke
+eval_ods_ref: shared_smoke
+max_steps: 128

@@ -4,4 +4,4 @@ budget_alpha: 1.05
 evaluation_samples: 2048
 gap_tolerance: 0.005
 max_iterations: 100
-solver_backend: osqp
+solver_backend: cuosqp

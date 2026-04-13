@@ -103,14 +103,15 @@ def test_loaders_parse_expected_defaults() -> None:
     assert shared_single.destination == 24
     assert shared_single.dataset_kind == "root_siouxfalls_canonical_edges"
     assert shared_single.od_mode == "single"
-    assert shared_single.train_ods_ref == "shared_eval"
-    assert shared_single.eval_ods_ref == "shared_eval"
+    assert shared_single.train_ods_ref == "shared_all_to_one_20"
+    assert shared_single.eval_ods_ref == "shared_all_to_one_20"
     assert shared_single.benchmark is not None
     assert shared_single.benchmark.metric_name == "empirical_mean_std_objective"
 
     shared_batch = load_batch_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_batch.yaml")
-    assert len(shared_batch.od_pairs) == 2
-    assert shared_batch.od_pairs[1] == (2, 13)
+    assert len(shared_batch.od_pairs) == 20
+    assert shared_batch.od_pairs[0] == (14, 22)
+    assert shared_batch.od_pairs[-1] == (13, 22)
     assert shared_batch.od_mode == "multi"
     assert shared_batch.benchmark is not None
 
@@ -150,7 +151,7 @@ def test_runner_mode_validation_fails_loudly() -> None:
         run_batch(PROJECT_ROOT / "configs/runs/simple_smoke.yaml")
     with pytest.raises(ValueError):
         run_matrix(PROJECT_ROOT / "configs/runs/simple_smoke.yaml")
-    assert single_config.solver_backend == "osqp"
+    assert single_config.solver_backend == "cuosqp"
     assert batch_like.output_path.name == "batch.json"
 
 

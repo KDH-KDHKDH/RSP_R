@@ -46,8 +46,9 @@ uv run python DDP_R/scripts/run_matrix.py DDP_R/configs/runs/siouxfalls_shared_m
 ```
 
 The formal shared comparison entry is `sioux_shared_benchmark_batch`, which runs the shared `shared_eval` OD set on the maintained DDP batch path, writes one project-side benchmark report, and keeps the DDP `Mean-Std CTP` contract.
-Its formal primary metric is `empirical_mean_std_objective`, computed per OD from empirical rollout `mean + zeta * std` and then averaged equally across the shared OD set.
+Its formal primary metric is `empirical_mean_std_objective`, computed per OD from successful rollout `mean + zeta * std` and then averaged equally across the shared OD set.
 `competitive_ratio` remains public as the single DDP-specific companion metric.
+Failure trajectories are now decoupled from the formal cost metric: `failure_rate` plus penalized-failure audit statistics stay in audit fields, while the public `empirical_mean/std/objective` fields only aggregate successful trajectories.
 The pooled all-rollout diagnostic is retained only in `native_metrics`; it is an audit field, not a formal primary metric.
 
 Retained Chengdu comparison runs:

@@ -1,6 +1,7 @@
 preset_name: segac_chengdu_single_tuning_candidate_b
 mode: off-policy
-device: cpu
+device: cuda
+online_eval_device: cpu
 loss_type: bce
 budget:
   alpha: 1.05

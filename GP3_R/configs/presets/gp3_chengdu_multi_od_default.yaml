@@ -1,0 +1,7 @@
+algorithm: GP3
+zeta: 1.0
+budget_alpha: 1.05
+evaluation_samples: 2048
+gap_tolerance: 0.02
+max_iterations: 60
+solver_backend: cuosqp

@@ -34,6 +34,10 @@ uv sync --python 3.12 --group dev
 uv run python -V
 ```
 
+Maintained presets now default to `solver_backend = cuosqp` so `GP3_R` can use the OSQP CUDA backend for QP solve acceleration.
+This is not a training path.
+If the CUDA backend is unavailable, `GP3_R` falls back to builtin OSQP and records the requested/resolved backend and device fields in both `result.json` and `benchmark_report.json`.
+
 ## Formal Entrypoints
 
 ```bash
@@ -59,6 +63,7 @@ uv run python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_compare_zet
 The maintained shared sample path is the `siouxfalls_shared_*` family. It now reads repository-root canonical `SiouxFalls` edges and shared OD definitions, writes project-side benchmark reports under `artifacts/official/benchmarks/siouxfalls_shared_v1/`, and keeps `empirical_mean_std_objective` as the public primary metric.
 `GP3_R` stays a planning-style `a_priori_path` method, so its shared public row must be read differently from `CTD_R`: both are `Mean-Std`, but `GP3_R` is a planner while `CTD_R` is sample-based policy learning.
 The shared batch row keeps `max_relative_gap` as the single public companion metric; pooled all-rollout diagnostics should stay in `native_metrics` as audit fields rather than public primary fields.
+Maintained `SiouxFalls / Anaheim / Chengdu` runs now also expose `solver_backend`, `solver_backend_resolved`, `requested_device`, and `resolved_device` so comparison can distinguish a CUDA solve from a builtin OSQP fallback.
 
 ## Data And Outputs
 

@@ -33,12 +33,15 @@ Shared formal `SiouxFalls` contract:
 - `graph source = ../../../data/datasets/siouxfalls/edges.csv`
 - `od source = ../../../data/datasets/siouxfalls/odlists.yaml`
 - `od_mode = single | multi`
-- `train_ods_ref = shared_eval`
-- `eval_ods_ref = shared_eval`
+- `train_ods_ref = shared_all_to_one_20`
+- `eval_ods_ref = shared_all_to_one_20`
 - shared benchmark outputs now write to `artifacts/official/benchmarks/siouxfalls_shared_v1/<run_name>/`
 - shared benchmark reports keep `metric_name = empirical_mean_std_objective`
 - shared benchmark reports keep `mean_std_objective_source` visible on the public row
 - shared benchmark reports keep `max_relative_gap` on the public row and retain pooled diagnostics only in `native_metrics`
+
+Maintained presets now keep `solver_backend = cuosqp` by default.
+If the OSQP CUDA backend is unavailable, runtime falls back to builtin OSQP and records both requested and resolved backend/device fields.
 
 ## Comparison Runs
 

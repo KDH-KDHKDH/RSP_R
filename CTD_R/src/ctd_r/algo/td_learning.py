@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+import torch
+
 from ..app.runlog import EarlyStopConfig, EarlyStopController, default_early_stop_config
 from ..eval.graph import DirectedGraph, PathMetrics, greedy_policy_path, shortest_path_by_edge_cost
 
@@ -38,6 +40,24 @@ def _q_table(q_mean: dict[int, float], q_variance: dict[int, float], zeta: float
     return {edge_id: q_mean[edge_id] + zeta * _safe_sqrt(q_variance[edge_id]) for edge_id in q_mean}
 
 
+def _edge_value_map_from_tensor(values: torch.Tensor, edge_ids: list[int]) -> dict[int, float]:
+    return {edge_id: float(values[edge_id].item()) for edge_id in edge_ids}
+
+
+def _tensor_from_edge_value_map(raw_mapping: dict[int, float], edge_ids: list[int], device: torch.device) -> torch.Tensor:
+    values = torch.zeros(max(edge_ids) + 1, dtype=torch.float64, device=device)
+    for edge_id in edge_ids:
+        values[edge_id] = float(raw_mapping[edge_id])
+    return values
+
+
+def _q_table_from_tensors(q_mean: torch.Tensor, q_variance: torch.Tensor, edge_ids: list[int], zeta: float) -> dict[int, float]:
+    return {
+        edge_id: float((q_mean[edge_id] + zeta * torch.sqrt(torch.clamp(q_variance[edge_id], min=0.0))).item())
+        for edge_id in edge_ids
+    }
+
+
 def _failure_value_components(graph: DirectedGraph) -> tuple[float, float]:
     failure_mean = 1.0 + sum(edge.mean_cost for edge in graph.edges)
     failure_std = 1.0 + sum(edge.std_cost for edge in graph.edges)
@@ -52,8 +72,8 @@ def _failure_objective(graph: DirectedGraph, zeta: float) -> float:
 def _select_action(
     graph: DirectedGraph,
     state: int,
-    q_mean: dict[int, float],
-    q_variance: dict[int, float],
+    q_mean: torch.Tensor,
+    q_variance: torch.Tensor,
     epsilon: float,
     zeta: float,
     rng: random.Random,
@@ -67,8 +87,9 @@ def _select_action(
     edge_ids = [edge.edge_id for edge in edges]
     if rng.random() < epsilon:
         return edge_ids[rng.randrange(len(edge_ids))]
-    q_values = _q_table(q_mean=q_mean, q_variance=q_variance, zeta=zeta)
-    return min(edge_ids, key=q_values.__getitem__)
+    edge_index = torch.as_tensor(edge_ids, dtype=torch.long, device=q_mean.device)
+    q_values = q_mean.index_select(0, edge_index) + zeta * torch.sqrt(torch.clamp(q_variance.index_select(0, edge_index), min=0.0))
+    return edge_ids[int(torch.argmin(q_values).item())]
 
 
 def path_to_dict(path_metrics: PathMetrics | None) -> dict[str, object] | None:
@@ -114,8 +135,8 @@ def diagnostic_fallback_path(
 def _run_episode(
     graph: DirectedGraph,
     algorithm: str,
-    q_mean: dict[int, float],
-    q_variance: dict[int, float],
+    q_mean: torch.Tensor,
+    q_variance: torch.Tensor,
     epsilon: float,
     zeta: float,
     alpha: float,
@@ -124,14 +145,17 @@ def _run_episode(
     lambda_variance: float,
     max_steps: int,
     rng: random.Random,
+    device: torch.device,
 ) -> EpisodeOutcome:
-    traces_mean = {edge.edge_id: 0.0 for edge in graph.edges}
-    traces_variance = {edge.edge_id: 0.0 for edge in graph.edges}
+    traces_mean = torch.zeros_like(q_mean, device=device)
+    traces_variance = torch.zeros_like(q_variance, device=device)
     episode_steps: list[EpisodeStep] = []
     traversed_edge_ids: list[int] = []
     node_path = [graph.origin]
     total_reward = 0.0
     failure_mean, failure_variance = _failure_value_components(graph)
+    failure_mean_t = torch.tensor(float(failure_mean), dtype=torch.float64, device=device)
+    failure_variance_t = torch.tensor(float(failure_variance), dtype=torch.float64, device=device)
     terminal_penalty = 0.0
     reached_destination = False
     state = graph.origin
@@ -162,32 +186,33 @@ def _run_episode(
 
         if algorithm == "ctd":
             if hit_dead_end:
-                next_mean = failure_mean
-                next_variance = failure_variance
+                next_mean = failure_mean_t
+                next_variance = failure_variance_t
             else:
-                next_mean = q_mean[next_edge_id] if next_edge_id is not None else 0.0
-                next_variance = q_variance[next_edge_id] if next_edge_id is not None else 0.0
-            delta = reward + next_mean - q_mean[current_edge_id]
+                next_mean = q_mean[next_edge_id] if next_edge_id is not None else torch.zeros((), dtype=torch.float64, device=device)
+                next_variance = q_variance[next_edge_id] if next_edge_id is not None else torch.zeros((), dtype=torch.float64, device=device)
+            reward_t = torch.tensor(float(reward), dtype=torch.float64, device=device)
+            delta = reward_t + next_mean - q_mean[current_edge_id]
             q_mean[current_edge_id] = q_mean[current_edge_id] + alpha * delta
             delta_variance = delta * delta + next_variance - q_variance[current_edge_id]
-            q_variance[current_edge_id] = max(0.0, q_variance[current_edge_id] + beta * delta_variance)
+            q_variance[current_edge_id] = torch.clamp(q_variance[current_edge_id] + beta * delta_variance, min=0.0)
         elif algorithm == "ctd_lambda":
             if hit_dead_end:
-                next_mean = failure_mean
-                next_variance = failure_variance
+                next_mean = failure_mean_t
+                next_variance = failure_variance_t
             else:
-                next_mean = q_mean[next_edge_id] if next_edge_id is not None else 0.0
-                next_variance = q_variance[next_edge_id] if next_edge_id is not None else 0.0
-            delta = reward + next_mean - q_mean[current_edge_id]
+                next_mean = q_mean[next_edge_id] if next_edge_id is not None else torch.zeros((), dtype=torch.float64, device=device)
+                next_variance = q_variance[next_edge_id] if next_edge_id is not None else torch.zeros((), dtype=torch.float64, device=device)
+            reward_t = torch.tensor(float(reward), dtype=torch.float64, device=device)
+            delta = reward_t + next_mean - q_mean[current_edge_id]
             delta_variance = delta * delta + next_variance - q_variance[current_edge_id]
-            for edge_id in traces_mean:
-                traces_mean[edge_id] *= lambda_mean
-                traces_variance[edge_id] *= lambda_variance
+            traces_mean.mul_(lambda_mean)
+            traces_variance.mul_(lambda_variance)
             traces_mean[current_edge_id] += 1.0
             traces_variance[current_edge_id] += 1.0
-            for edge_id in traces_mean:
-                q_mean[edge_id] = q_mean[edge_id] + alpha * delta * traces_mean[edge_id]
-                q_variance[edge_id] = max(0.0, q_variance[edge_id] + beta * delta_variance * traces_variance[edge_id])
+            q_mean.add_(alpha * delta * traces_mean)
+            q_variance.add_(beta * delta_variance * traces_variance)
+            q_variance.clamp_(min=0.0)
 
         if hit_dead_end:
             terminal_penalty = failure_mean
@@ -204,12 +229,13 @@ def _run_episode(
             returns.append(running_return)
         returns.reverse()
         for step, episode_return in zip(episode_steps, returns):
+            episode_return_t = torch.tensor(float(episode_return), dtype=torch.float64, device=device)
             old_mean = q_mean[step.edge_id]
-            q_mean[step.edge_id] = q_mean[step.edge_id] + alpha * (episode_return - old_mean)
-            centered_return = episode_return - q_mean[step.edge_id]
-            q_variance[step.edge_id] = max(
-                0.0,
+            q_mean[step.edge_id] = q_mean[step.edge_id] + alpha * (episode_return_t - old_mean)
+            centered_return = episode_return_t - q_mean[step.edge_id]
+            q_variance[step.edge_id] = torch.clamp(
                 q_variance[step.edge_id] + beta * (centered_return * centered_return - q_variance[step.edge_id]),
+                min=0.0,
             )
     return EpisodeOutcome(
         reached_destination=reached_destination,
@@ -350,7 +376,9 @@ def run_algorithm_suite(
     early_stop: EarlyStopConfig | None = None,
     progress_callback: Callable[[dict[str, object]], None] | None = None,
     resume_snapshots: dict[tuple[str, int], dict[str, Any]] | None = None,
+    device: str = "cpu",
 ) -> dict[str, object]:
+    training_device = torch.device(device)
     early_stop_config = early_stop or default_early_stop_config()
     summary: dict[str, object] = {
         "run_name": run_name,
@@ -411,12 +439,12 @@ def run_algorithm_suite(
         run_resume_loaded_flags: list[bool] = []
         run_resume_episodes: list[int] = []
         path_match_count = 0
+        edge_ids = [edge.edge_id for edge in graph.edges]
 
         for run_index in range(average_runs):
             early_stop_controller = EarlyStopController(config=early_stop_config)
-            edge_ids = [edge.edge_id for edge in graph.edges]
-            q_mean = {edge_id: 0.0 for edge_id in edge_ids}
-            q_variance = {edge_id: 0.0 for edge_id in edge_ids}
+            q_mean = torch.zeros(max(edge_ids) + 1, dtype=torch.float64, device=training_device)
+            q_variance = torch.zeros(max(edge_ids) + 1, dtype=torch.float64, device=training_device)
             rng = random.Random(seed + 1000 * SUPPORTED_ALGORITHMS.index(algorithm) + run_index)
             performance_history: list[float] = []
             policy_gap_history: list[float] = []
@@ -433,8 +461,16 @@ def run_algorithm_suite(
                         f"resume checkpoint episode {resume_episode} exceeds target episodes {episodes} "
                         f"for algorithm={algorithm} run={run_index + 1}"
                     )
-                q_mean = _restore_edge_value_map(resume_snapshot["q_mean"], edge_ids)
-                q_variance = _restore_edge_value_map(resume_snapshot["q_variance"], edge_ids)
+                q_mean = _tensor_from_edge_value_map(
+                    _restore_edge_value_map(resume_snapshot["q_mean"], edge_ids),
+                    edge_ids,
+                    training_device,
+                )
+                q_variance = _tensor_from_edge_value_map(
+                    _restore_edge_value_map(resume_snapshot["q_variance"], edge_ids),
+                    edge_ids,
+                    training_device,
+                )
                 performance_history = _restore_float_history(
                     resume_snapshot.get("performance_history", []),
                     "performance_history",
@@ -472,10 +508,11 @@ def run_algorithm_suite(
                     lambda_variance=lambda_variance,
                     max_steps=max_steps,
                     rng=rng,
+                    device=training_device,
                 )
                 current_path, current_path_mode = extract_policy_path(
                     graph=graph,
-                    q_table=_q_table(q_mean=q_mean, q_variance=q_variance, zeta=zeta),
+                    q_table=_q_table_from_tensors(q_mean=q_mean, q_variance=q_variance, edge_ids=edge_ids, zeta=zeta),
                     zeta=zeta,
                     max_steps=max_steps,
                 )
@@ -517,8 +554,8 @@ def run_algorithm_suite(
                             "traversed_edge_ids": list(episode_outcome.traversed_edge_ids),
                             "node_path": list(episode_outcome.node_path),
                         },
-                        "q_mean": q_mean,
-                        "q_variance": q_variance,
+                        "q_mean": _edge_value_map_from_tensor(q_mean, edge_ids),
+                        "q_variance": _edge_value_map_from_tensor(q_variance, edge_ids),
                         "performance_history": list(performance_history),
                         "policy_gap_history": list(policy_gap_history),
                         "cumulative_policy_gap": cumulative_policy_gap,
@@ -540,7 +577,7 @@ def run_algorithm_suite(
 
             final_path, final_path_mode = extract_policy_path(
                 graph=graph,
-                q_table=_q_table(q_mean=q_mean, q_variance=q_variance, zeta=zeta),
+                q_table=_q_table_from_tensors(q_mean=q_mean, q_variance=q_variance, edge_ids=edge_ids, zeta=zeta),
                 zeta=zeta,
                 max_steps=max_steps,
             )
@@ -550,8 +587,8 @@ def run_algorithm_suite(
                 path_match_count += 1
             performance_runs.append(performance_history)
             policy_gap_runs.append(policy_gap_history)
-            final_q_mean_runs.append(dict(q_mean))
-            final_q_variance_runs.append(dict(q_variance))
+            final_q_mean_runs.append(_edge_value_map_from_tensor(q_mean, edge_ids))
+            final_q_variance_runs.append(_edge_value_map_from_tensor(q_variance, edge_ids))
             run_stop_episodes.append(stop_episode)
             run_stopped_early_flags.append(stopped_early)
             run_best_metric_values.append(early_stop_controller.best_metric)

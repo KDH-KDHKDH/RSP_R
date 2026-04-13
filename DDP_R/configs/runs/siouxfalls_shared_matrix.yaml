@@ -9,7 +9,7 @@ zetas:
   - 1.0
 max_times: 4
 seed: 20260407
-od_limit: 5
+od_limit: 20
 seed_stride: 1
 scenarios:
   - path: ../scenarios/siouxfalls_shared_v1.yaml

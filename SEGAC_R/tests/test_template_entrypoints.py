@@ -27,11 +27,11 @@ def test_load_run_config_merges_single_layers() -> None:
     assert config["eval_ods_ref"] == "shared_eval"
     assert config["dataset"]["csv_name"] == "sioux_network"
     assert config["dataset"]["csv_path"] == "data/datasets/siouxfalls/edges.csv"
-    assert config["dataset"]["origin"] == 1
-    assert config["dataset"]["destination"] == 24
+    assert config["dataset"]["origin"] == 8
+    assert config["dataset"]["destination"] == 16
     assert config["dataset"]["max_steps"] == 24
-    assert config["ods"]["train"] == [[1, 24]]
-    assert config["ods"]["eval"] == [[1, 24]]
+    assert config["ods"]["train"] == [[8, 16]]
+    assert config["ods"]["eval"] == [[8, 16]]
     assert config["benchmark"]["name"] == "siouxfalls_shared_v1"
     assert config["output"]["result_path"].endswith("SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_single_smoke/result.json")
 
@@ -43,11 +43,11 @@ def test_load_run_config_merges_batch_layers_with_same_shared_od() -> None:
     assert config["od_mode"] == "multi"
     assert config["train_ods_ref"] == "shared_eval"
     assert config["eval_ods_ref"] == "shared_eval"
-    assert config["dataset"]["origin"] == 1
-    assert config["dataset"]["destination"] == 24
+    assert config["dataset"]["origin"] == 8
+    assert config["dataset"]["destination"] == 16
     assert config["dataset"]["max_steps"] == 24
-    assert config["ods"]["train"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
-    assert config["ods"]["eval"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
+    assert config["ods"]["train"] == [[8, 16], [2, 13], [10, 22], [1, 24], [6, 20]]
+    assert config["ods"]["eval"] == [[8, 16], [2, 13], [10, 22], [1, 24], [6, 20]]
     assert config["budget"]["alpha"] == 1.05
 
 
@@ -55,11 +55,16 @@ def test_load_run_config_reads_shared_benchmark_batch_run() -> None:
     config = load_run_config("SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml")
     assert config["run_name"] == "sioux_shared_benchmark_batch"
     assert config["execution_mode"] == "batch"
-    assert config["device"] == "cpu"
-    assert config["train_ods_ref"] == "shared_eval"
-    assert config["eval_ods_ref"] == "shared_eval"
-    assert config["ods"]["train"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
-    assert config["ods"]["eval"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
+    assert config["device"] == "cuda"
+    assert config["online_eval_device"] == "cpu"
+    assert config["train_ods_ref"] == "shared_generalization_train_10"
+    assert config["eval_ods_ref"] == "shared_generalization_eval_10"
+    assert config["supplementary_unseen_eval_ods_ref"] is None
+    assert len(config["ods"]["train"]) == 10
+    assert len(config["ods"]["eval"]) == 10
+    assert all(pair[1] == 22 for pair in config["ods"]["train"])
+    assert all(pair[1] == 22 for pair in config["ods"]["eval"])
+    assert config["ods"]["supplementary_unseen_eval"] == []
 
 
 def test_load_run_config_reads_chengdu_single_slot_contract() -> None:
@@ -75,6 +80,47 @@ def test_load_run_config_reads_chengdu_single_slot_contract() -> None:
     assert config["dataset"]["destination"] == 81
     assert config["ods"]["train"] == [[1, 81]]
     assert config["ods"]["eval"] == [[1, 81]]
+
+
+def test_load_run_config_reads_chengdu_tuned5_gpu_request_contract() -> None:
+    config = load_run_config("SEGAC_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml")
+    assert config["run_name"] == "chengdu_weekday_peak_tuned5_official"
+    assert config["execution_mode"] == "batch"
+    assert config["train_ods_ref"] == "shared_eval_tuned5"
+    assert config["eval_ods_ref"] == "shared_eval_tuned5"
+    assert config["device"] == "cuda"
+    assert config["online_eval_device"] == "cpu"
+
+
+def test_load_run_config_reads_anaheim_single_smoke_contract() -> None:
+    config = load_run_config("SEGAC_R/configs/runs/anaheim_single_smoke.yaml")
+    assert config["run_name"] == "anaheim_single_smoke"
+    assert config["execution_mode"] == "single"
+    assert config["od_mode"] == "single"
+    assert config["train_ods_ref"] == "shared_smoke"
+    assert config["eval_ods_ref"] == "shared_smoke"
+    assert config["od_path"].endswith("data/datasets/anaheim/odlists.yaml")
+    assert config["dataset"]["csv_path"] == "data/datasets/anaheim/edges.csv"
+    assert config["dataset"]["origin"] == 4
+    assert config["dataset"]["destination"] == 2
+    assert config["ods"]["train"] == [[4, 2]]
+    assert config["ods"]["eval"] == [[4, 2]]
+
+
+def test_load_run_config_reads_anaheim_50x50_batch_contract() -> None:
+    config = load_run_config("SEGAC_R/configs/runs/anaheim_shared_50x50_batch.yaml")
+    assert config["run_name"] == "anaheim_all_to_one_batch"
+    assert config["execution_mode"] == "batch"
+    assert config["od_mode"] == "multi"
+    assert config["scenario_name"] == "anaheim_all_to_one_v1"
+    assert config["train_ods_ref"] == "shared_all_to_one_train_18"
+    assert config["eval_ods_ref"] == "shared_all_to_one_eval_19"
+    assert config["device"] == "cuda"
+    assert config["online_eval_device"] == "cpu"
+    assert config["od_path"].endswith("data/datasets/anaheim/odlists.yaml")
+    assert config["dataset"]["csv_path"] == "data/datasets/anaheim/edges.csv"
+    assert len(config["ods"]["train"]) == 18
+    assert len(config["ods"]["eval"]) == 19
 
 
 def test_load_matrix_config_reads_run_list() -> None:
@@ -99,6 +145,11 @@ def test_run_single_writes_structured_result() -> None:
     assert Path(result["preset_path"]).is_file()
     assert result["requested_device"] == "cpu"
     assert result["resolved_device"] == "cpu"
+    assert result["training_device_requested"] == "cpu"
+    assert result["training_device_resolved"] == "cpu"
+    assert result["online_eval_device_requested"] == "cpu"
+    assert result["online_eval_device_resolved"] == "cpu"
+    assert result["device_note"] == "after_load_eval_uses_online_eval_device"
     assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
     assert result["evaluation_contract"] == "loaded_policy_mean_score_eval"
     assert result["time_contract"] == "offline_warm_start_plus_train_online_eval"
@@ -114,10 +165,14 @@ def test_run_single_writes_structured_result() -> None:
     assert result["timing"]["setup_time_s"] is None
     assert result["timing"]["train_time_s"] >= 0.0
     assert result["timing"]["decision_time_s"] >= 0.0
+    assert result["timing"]["cpu_after_load_eval_time_s"] >= 0.0
     assert Path(result["benchmark_report_path"]).is_file()
     benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
     assert benchmark_report["benchmark_rows"][0]["config_path"] == result["config_path"]
+    assert benchmark_report["benchmark_rows"][0]["training_device_requested"] == "cpu"
+    assert benchmark_report["benchmark_rows"][0]["online_eval_device_resolved"] == "cpu"
+    assert benchmark_report["benchmark_rows"][0]["cpu_after_load_eval_time_s"] >= 0.0
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text
     assert "setup" in log_text
@@ -143,15 +198,24 @@ def test_run_batch_writes_structured_result() -> None:
     assert len(result["records"]) == 5
     assert result["requested_device"] == "cpu"
     assert result["resolved_device"] == "cpu"
+    assert result["training_device_requested"] == "cpu"
+    assert result["training_device_resolved"] == "cpu"
+    assert result["online_eval_device_requested"] == "cpu"
+    assert result["online_eval_device_resolved"] == "cpu"
+    assert result["device_note"] == "after_load_eval_uses_online_eval_device"
     assert result["timing"]["setup_time_s"] is None
     assert result["timing"]["train_time_s"] >= 0.0
     assert result["timing"]["decision_time_s"] >= 0.0
+    assert result["timing"]["cpu_after_load_eval_time_s"] >= 0.0
     assert Path(result["benchmark_report_path"]).is_file()
     benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
     assert benchmark_report["benchmark_rows"][0]["record_count"] == 5
     assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 5
     assert benchmark_report["benchmark_rows"][0]["config_path"] == result["config_path"]
+    assert benchmark_report["benchmark_rows"][0]["training_device_requested"] == "cpu"
+    assert benchmark_report["benchmark_rows"][0]["online_eval_device_resolved"] == "cpu"
+    assert benchmark_report["benchmark_rows"][0]["cpu_after_load_eval_time_s"] >= 0.0
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text
     assert "epoch" in log_text

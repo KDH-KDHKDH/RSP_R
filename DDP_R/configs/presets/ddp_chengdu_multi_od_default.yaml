@@ -1,0 +1,13 @@
+preset_name: ddp_chengdu_multi_od_default
+output:
+  log_dir: logs
+  ckpt_dir: checkpoints
+  log_name_pattern: "{csv}_{mode}_{ts}.log"
+  ckpt_name_pattern: "{csv}_{mode}.pt"
+ddp:
+  delta_z: 0.01
+  delta_pi: 1.0e-4
+  max_policy_iterations: 200
+  max_value_iterations: 1000
+  no_action_penalty_q: 100.0
+  no_action_penalty_j: 100.0

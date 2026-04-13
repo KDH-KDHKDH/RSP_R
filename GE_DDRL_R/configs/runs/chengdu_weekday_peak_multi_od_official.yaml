@@ -1,0 +1,7 @@
+run_name: chengdu_weekday_peak_multi_od_official
+mode: batch
+scenario: chengdu_weekday_peak_multi_od_official.yaml
+preset: ge_ddrl_chengdu_multi_od_default.yaml
+output:
+  result_path: GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/result.json
+  log_dir: GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/logs

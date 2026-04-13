@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -67,6 +66,8 @@ class SingleRunConfig:
     reference_mode: str | None = None
     comparison_eval: ComparisonEvalConfig = field(default_factory=ComparisonEvalConfig)
     benchmark: BenchmarkConfig = field(default_factory=BenchmarkConfig)
+    device: str = "auto"
+    online_eval_device: str = "cpu"
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,8 @@ class BatchRunConfig:
     reference_mode: str | None = None
     comparison_eval: ComparisonEvalConfig = field(default_factory=ComparisonEvalConfig)
     benchmark: BenchmarkConfig = field(default_factory=BenchmarkConfig)
+    device: str = "auto"
+    online_eval_device: str = "cpu"
 
 
 @dataclass(frozen=True)
@@ -120,7 +123,7 @@ class MatrixRunConfig:
 
 def load_single_run_config(config_path: str | Path) -> SingleRunConfig:
     config_file = Path(config_path).resolve()
-    merged = compose_run_config(raw_config=_load_json_mapping(config_file, "run config"), config_dir=config_file.parent)
+    merged = compose_run_config(raw_config=_load_mapping(config_file, "run config"), config_dir=config_file.parent)
     merged = _resolve_sioux_od_contract(merged)
     _validate_common_run_dict(merged)
     if str(merged.get("mode")) != "single":
@@ -171,12 +174,14 @@ def load_single_run_config(config_path: str | Path) -> SingleRunConfig:
         reference_mode=_optional_str(merged.get("reference_mode")),
         comparison_eval=comparison_eval,
         benchmark=load_benchmark_config(_require_optional_mapping(merged, "benchmark")),
+        device=str(merged.get("device", "auto")),
+        online_eval_device=str(merged.get("online_eval_device", "cpu")),
     )
 
 
 def load_batch_run_config(config_path: str | Path) -> BatchRunConfig:
     config_file = Path(config_path).resolve()
-    merged = compose_run_config(raw_config=_load_json_mapping(config_file, "run config"), config_dir=config_file.parent)
+    merged = compose_run_config(raw_config=_load_mapping(config_file, "run config"), config_dir=config_file.parent)
     merged = _resolve_sioux_od_contract(merged)
     _validate_common_run_dict(merged)
     if str(merged.get("mode")) != "batch":
@@ -252,12 +257,14 @@ def load_batch_run_config(config_path: str | Path) -> BatchRunConfig:
         reference_mode=_optional_str(merged.get("reference_mode")),
         comparison_eval=comparison_eval,
         benchmark=load_benchmark_config(_require_optional_mapping(merged, "benchmark")),
+        device=str(merged.get("device", "auto")),
+        online_eval_device=str(merged.get("online_eval_device", "cpu")),
     )
 
 
 def load_matrix_run_config(config_path: str | Path) -> MatrixRunConfig:
     config_file = Path(config_path).resolve()
-    raw_config = _load_json_mapping(config_file, "matrix config")
+    raw_config = _load_mapping(config_file, "matrix config")
     if str(raw_config.get("mode")) != "matrix":
         raise ValueError("matrix run config must set mode=matrix")
     run_refs = raw_config.get("run_refs")
@@ -413,10 +420,18 @@ def _load_runtime_blocks(
     )
 
 
-def _load_json_mapping(path: Path, label: str) -> dict[str, Any]:
+def _load_mapping(path: Path, label: str) -> dict[str, Any]:
     if not path.is_file():
         raise FileNotFoundError(f"{label} file does not exist: {path}")
-    raw_mapping = json.loads(path.read_text(encoding="utf-8"))
+    suffix = path.suffix.lower()
+    if suffix == ".json":
+        import json
+
+        raw_mapping = json.loads(path.read_text(encoding="utf-8"))
+    elif suffix in {".yaml", ".yml"}:
+        raw_mapping = yaml.safe_load(path.read_text(encoding="utf-8"))
+    else:
+        raise ValueError(f"unsupported config extension for {label}: {path}")
     if not isinstance(raw_mapping, dict):
         raise TypeError(f"{label} must be a mapping: {path}")
     return raw_mapping
@@ -427,12 +442,12 @@ def _load_optional_reference_mapping(*, config_dir: Path, raw_reference: Any, la
         return {}
     if isinstance(raw_reference, (str, Path)):
         reference_path = _resolve_path(config_dir, raw_reference)
-        loaded_mapping = _load_json_mapping(reference_path, label)
+        loaded_mapping = _load_mapping(reference_path, label)
         return _normalize_reference_paths(loaded_mapping, reference_path.parent)
     if isinstance(raw_reference, dict):
         if "path" in raw_reference:
             reference_path = _resolve_path(config_dir, raw_reference["path"])
-            loaded_mapping = _load_json_mapping(reference_path, label)
+            loaded_mapping = _load_mapping(reference_path, label)
             loaded_mapping = _normalize_reference_paths(loaded_mapping, reference_path.parent)
             inline_override = {key: value for key, value in raw_reference.items() if key != "path"}
             _deep_update(loaded_mapping, inline_override)

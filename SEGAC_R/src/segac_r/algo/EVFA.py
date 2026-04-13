@@ -90,8 +90,11 @@ class ExtendedVFA(nn.Module):
     def _bootstrap_target(self, batch, travel_time_sum: float) -> torch.Tensor:
         with torch.no_grad():
             target = self._forward_seq(list(batch.next_state), target=True)
-            if int(batch.done[-1]) == 1 and float(travel_time_sum) <= self.time_budget:
-                target[-1] = 1.0
+            reached_destination = int(batch.done[-1]) == 1
+            within_budget = float(travel_time_sum) <= self.time_budget
+            is_terminal = reached_destination or int(batch.done[-1]) != 0 or not within_budget
+            if is_terminal:
+                target[-1] = 1.0 if reached_destination and within_budget else 0.0
         return target
 
     def _pack_learning_items(self, episodes: List[EpisodeRecord]):
@@ -129,6 +132,12 @@ class ExtendedVFA(nn.Module):
 class OffExtendedVFA(ExtendedVFA):
     """Off-policy baseline learner with importance-weighted targets."""
 
+    @staticmethod
+    def _sample_weight(sample_weights, index: int, device: torch.device) -> torch.Tensor | None:
+        if sample_weights is None:
+            return None
+        return torch.as_tensor(float(sample_weights[index]), dtype=torch.float32, device=device)
+
     def _off_policy_target(
         self,
         pred: torch.Tensor,
@@ -138,13 +147,17 @@ class OffExtendedVFA(ExtendedVFA):
         seq_len: int,
     ) -> torch.Tensor:
         old_log_prob = torch.cat(batch.prob).view(seq_len, -1).to(self.device)
-        step_ratios = rau_from_logp(cur_log_prob, old_log_prob, clip_log=3.0).view(seq_len, -1)
-        return step_ratios * next_val + (1.0 - step_ratios) * pred if self.with_varcon else step_ratios * next_val
+        step_ratios = rau_from_logp(cur_log_prob, old_log_prob, clip_log=2.0).view(seq_len, -1)
+        correction = step_ratios.clamp(max=1.0)
+        if self.with_varcon:
+            return correction * next_val + (1.0 - correction) * pred
+        return correction * next_val
 
     def learn(
         self,
         episodes: List[EpisodeRecord],
         cur_log_probs: Optional[List[torch.Tensor]] = None,
+        sample_weights=None,
     ) -> tuple[EVFAStats, np.ndarray]:
         if not episodes:
             return EVFAStats(loss=0.0, bp_mean=0.0), np.zeros((0,), dtype=np.float32)
@@ -152,12 +165,14 @@ class OffExtendedVFA(ExtendedVFA):
             raise ValueError("OffExtendedVFA.learn requires `cur_log_probs`.")
         if len(cur_log_probs) != len(episodes):
             raise ValueError("`cur_log_probs` length must match `episodes`.")
+        if sample_weights is not None and len(sample_weights) != len(episodes):
+            raise ValueError("`sample_weights` length must match `episodes`.")
 
         losses: List[torch.Tensor] = []
         first_state_values: List[torch.Tensor] = []
         priorities: List[float] = []
 
-        for episode_record, cur_log_prob in zip(episodes, cur_log_probs):
+        for index, (episode_record, cur_log_prob) in enumerate(zip(episodes, cur_log_probs)):
             batch, travel_time_sum, seq_len = self._episode_batch(episode_record)
             if batch is None:
                 continue
@@ -167,10 +182,12 @@ class OffExtendedVFA(ExtendedVFA):
             cur_log_prob = cur_log_prob.to(self.device).view(seq_len, -1)
             target = self._off_policy_target(pred, next_val, batch, cur_log_prob, seq_len)
 
-            loss = self._loss(pred, target.detach())
+            raw_loss = self._loss(pred, target.detach())
+            replay_weight = self._sample_weight(sample_weights, index, self.device)
+            loss = raw_loss if replay_weight is None else raw_loss * replay_weight.detach()
             losses.append(loss)
             first_state_values.append(pred[0:1].detach())
-            priorities.append(float(loss.detach().view(()).item()) + 1e-6)
+            priorities.append(float(raw_loss.detach().view(()).item()) + 1e-6)
 
         if not losses:
             return EVFAStats(loss=0.0, bp_mean=0.0), np.zeros((0,), dtype=np.float32)

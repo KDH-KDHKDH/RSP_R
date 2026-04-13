@@ -1,6 +1,7 @@
 preset_name: segac_single_compare_medium
 mode: off-policy
-device: auto
+device: cuda
+online_eval_device: cpu
 loss_type: bce
 budget:
   alpha: 1.05

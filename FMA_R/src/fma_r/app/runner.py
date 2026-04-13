@@ -39,6 +39,8 @@ def _standardize_timing(timing: Mapping[str, object]) -> dict[str, float | None]
         "setup_time_s": _optional_float(timing.get("setup_time_s")),
         "reference_time_s": reference_time_s,
         "reproduction_time_s": reproduction_time_s,
+        "policy_evaluation_time_s": _optional_float(timing.get("policy_evaluation_time_s")),
+        "candidate_search_time_s": _optional_float(timing.get("candidate_search_time_s")),
         "train_time_s": _optional_float(timing.get("train_time_s")),
         "decision_time_s": decision_time_s,
         "offline_time_s": offline_time_s,
@@ -305,15 +307,12 @@ def run_batch(
                 effective_seed=effective_seed,
             )
             pair_rng = rng_factory(pair_index, origin, destination, effective_seed) if rng_factory is not None else None
-            pair_config = merge_run_config_with_overrides(
-                resolved_config,
-                {
-                    "mode": "single",
-                    "origin": origin,
-                    "destination": destination,
-                    "seed": effective_seed,
-                },
-            )
+            pair_config = dict(resolved_config)
+            pair_config["mode"] = "single"
+            pair_config["origin"] = origin
+            pair_config["destination"] = destination
+            pair_config["seed"] = effective_seed
+            pair_config["output"] = dict(resolved_config["output"])
             single_result = _run_single_case(
                 pair_config,
                 baseline_module=baseline_module,
@@ -341,6 +340,8 @@ def run_batch(
                 "baseline_metric_value": single_result["baseline"]["prob_true"],
                 "reference_time_s": single_result["timing"]["reference_time_s"],
                 "reproduction_time_s": single_result["timing"]["reproduction_time_s"],
+                "policy_evaluation_time_s": single_result["timing"].get("policy_evaluation_time_s"),
+                "candidate_search_time_s": single_result["timing"].get("candidate_search_time_s"),
                 "setup_time_s": single_result["timing"]["setup_time_s"],
                 "offline_time_s": single_result["timing"]["offline_time_s"],
                 "online_time_s": single_result["timing"]["online_time_s"],
@@ -410,6 +411,8 @@ def run_batch(
                 "setup_time_s": None,
                 "reference_time_s": summary["total_reference_time_s"],
                 "reproduction_time_s": summary["total_reproduction_time_s"],
+                "policy_evaluation_time_s": summary["total_policy_evaluation_time_s"],
+                "candidate_search_time_s": summary["total_candidate_search_time_s"],
                 "train_time_s": None,
                 "decision_time_s": summary["total_reproduction_time_s"],
                 "offline_time_s": summary["total_time_s"],
@@ -668,6 +671,8 @@ def _run_single_case(
             g_delay_bound=float(reproduction["metrics"]["delay_bound"]),
             on_time_lower=float(reproduction["metrics"]["on_time_lower"]),
             node_path=reproduction["node_path"],
+            policy_evaluation_time_s=float((reproduction.get("profile") or {}).get("policy_evaluation_time_s", 0.0)),
+            candidate_search_time_s=float((reproduction.get("profile") or {}).get("candidate_search_time_s", 0.0)),
         )
 
     diff = {
@@ -712,6 +717,8 @@ def _run_single_case(
             "setup_time_s": None,
             "reference_time_s": baseline_time_s,
             "reproduction_time_s": reproduction_time_s,
+            "policy_evaluation_time_s": _optional_float((reproduction.get("profile") or {}).get("policy_evaluation_time_s")),
+            "candidate_search_time_s": _optional_float((reproduction.get("profile") or {}).get("candidate_search_time_s")),
             "train_time_s": None,
             "decision_time_s": reproduction_time_s,
             "offline_time_s": baseline_time_s + reproduction_time_s,
@@ -729,6 +736,7 @@ def _run_single_case(
         "reproduction": {
             "time_s": float(reproduction["time_s"]),
             "node_path": [int(node) for node in reproduction["node_path"]],
+            "profile": dict(reproduction.get("profile") or {}),
             "metrics": {
                 "prob_true": float(reproduction["metrics"]["on_time_true"]),
                 "g_delay_bound": float(reproduction["metrics"]["delay_bound"]),
@@ -816,6 +824,8 @@ def _write_csv(output_path: Path, records: list[dict[str, object]]) -> None:
         "setup_time_s",
         "reference_time_s",
         "reproduction_time_s",
+        "policy_evaluation_time_s",
+        "candidate_search_time_s",
         "offline_time_s",
         "online_time_s",
         "train_time_s",
@@ -845,6 +855,8 @@ def _build_batch_summary(records: list[dict[str, object]]) -> dict[str, object]:
     metric_values = [float(record["metric_value"]) for record in records]
     reference_times = [float(record["reference_time_s"]) for record in records]
     reproduction_times = [float(record["reproduction_time_s"]) for record in records]
+    policy_evaluation_times = [float(record.get("policy_evaluation_time_s") or 0.0) for record in records]
+    candidate_search_times = [float(record.get("candidate_search_time_s") or 0.0) for record in records]
     total_times = [float(record["total_time_s"]) for record in records]
     prob_true_diffs = [float(record["prob_true_diff"]) for record in records]
     g_delay_bound_diffs = [float(record["g_delay_bound_diff"]) for record in records]
@@ -866,6 +878,10 @@ def _build_batch_summary(records: list[dict[str, object]]) -> dict[str, object]:
         "mean_reference_time_s": _mean(reference_times),
         "total_reproduction_time_s": sum(reproduction_times),
         "mean_reproduction_time_s": _mean(reproduction_times),
+        "total_policy_evaluation_time_s": sum(policy_evaluation_times),
+        "mean_policy_evaluation_time_s": _mean(policy_evaluation_times),
+        "total_candidate_search_time_s": sum(candidate_search_times),
+        "mean_candidate_search_time_s": _mean(candidate_search_times),
         "mean_total_time_s": _mean(total_times),
         "total_time_s": sum(total_times),
     }

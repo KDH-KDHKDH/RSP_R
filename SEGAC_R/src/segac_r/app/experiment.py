@@ -56,8 +56,10 @@ def _resolve_dataset_mode(*, csv_path: str) -> str:
     resolved = Path(csv_path).resolve()
     if resolved == (REPO_ROOT / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
         return "root_siouxfalls_canonical_edges"
-    if resolved.parent == (REPO_ROOT / "data" / "datasets" / "chengdu").resolve():
+    if (REPO_ROOT / "data" / "datasets" / "chengdu").resolve() in resolved.parents:
         return "root_chengdu_canonical_edges"
+    if resolved == (REPO_ROOT / "data" / "datasets" / "anaheim" / "edges.csv").resolve():
+        return "root_anaheim_canonical_edges"
     return "root_shared_dataset_edges"
 
 
@@ -78,6 +80,34 @@ def _eval_one_od(
     trainer.modify_time_budget(time_budget)
     scores = trainer.eval(num_eval=num_eval, epi_size=epi_size, tag=f"eval:{origin}->{destination}")
     return mean_score(scores), env
+
+
+def _eval_od_records(
+    *,
+    trainer: GeneralizedAC,
+    env: Env,
+    od_pairs: list[list[int]],
+    max_steps: int,
+    alpha: float,
+    num_eval: int,
+    epi_size: int,
+    logger=None,
+) -> tuple[list[dict[str, object]], Env]:
+    records: list[dict[str, object]] = []
+    for eval_origin, eval_destination in od_pairs:
+        score, env = _eval_one_od(
+            trainer,
+            env,
+            int(eval_origin),
+            int(eval_destination),
+            max_steps,
+            alpha,
+            num_eval,
+            epi_size,
+            logger=logger,
+        )
+        records.append({"od": format_od((eval_origin, eval_destination)), "mean_score": score})
+    return records, env
 
 
 def _need_warm_start(epoch: int, enabled: bool, warm_epochs: int) -> bool:
@@ -108,7 +138,10 @@ def run_batch(config_path: str | dict) -> dict:
     seed = int(config.get("seed", 0))
     policy_mode = str(config.get("mode", "on-policy"))
     loss_type = str(config.get("loss_type", "mse"))
-    device = resolve_device(config.get("device", "auto"))
+    requested_device = str(config.get("device", "auto"))
+    device = resolve_device(requested_device)
+    online_eval_device_requested = str(config.get("online_eval_device", "cpu"))
+    online_eval_device = resolve_device(online_eval_device_requested)
     set_seed(seed, deterministic=False)
 
     dataset_cfg = config["dataset"]
@@ -148,11 +181,13 @@ def run_batch(config_path: str | dict) -> dict:
             seed=seed,
             mode=policy_mode,
             device=device,
+            online_eval_device=online_eval_device,
             loss_type=loss_type,
             log_path=logger.log_path,
         )
 
         train_ods, eval_ods = parse_ods_config(config)
+        supplementary_unseen_eval_ods = list((config.get("ods") or {}).get("supplementary_unseen_eval") or [])
         if not train_ods:
             raise ValueError("No training ODs found in config. Please set ods.train.")
 
@@ -348,24 +383,33 @@ def run_batch(config_path: str | dict) -> dict:
 
         load_path = best_ckpt_path if monitor.best_step > 0 and os.path.exists(best_ckpt_path) else last_ckpt_path
         load_source = "best" if load_path == best_ckpt_path else "last"
-        trainer.load(load_path, load_opt=False)
-
         decision_started = perf_counter()
         records = []
+        supplementary_unseen_records: list[dict[str, object]] = []
+        eval_trainer = GeneralizedAC(
+            env=env,
+            time_budget=trainer.time_budget,
+            buffer_size=int(trainer_cfg.get("buffer_size", 80)),
+            lr=float(trainer_cfg.get("lr", 1e-2)),
+            mode=policy_mode,
+            with_critic=bool(trainer_cfg.get("with_critic", True)),
+            device=online_eval_device,
+            loss_type=loss_type,
+            clear_buffer_end=False,
+            logger=logger,
+        )
+        eval_trainer.load(load_path, load_opt=False)
         if eval_ods:
-            for eval_origin, eval_destination in eval_ods:
-                score, env = _eval_one_od(
-                    trainer,
-                    env,
-                    int(eval_origin),
-                    int(eval_destination),
-                    max_steps,
-                    alpha_train,
-                    num_eval,
-                    epi_size,
-                    logger=logger,
-                )
-                records.append({"od": format_od((eval_origin, eval_destination)), "mean_score": score})
+            records, env = _eval_od_records(
+                trainer=eval_trainer,
+                env=env,
+                od_pairs=eval_ods,
+                max_steps=max_steps,
+                alpha=alpha_train,
+                num_eval=num_eval,
+                epi_size=epi_size,
+                logger=logger,
+            )
 
             final_mean = mean_score([record["mean_score"] for record in records])
             logger.log(
@@ -378,6 +422,26 @@ def run_batch(config_path: str | dict) -> dict:
                 best_metric=monitor.status()["best_metric"],
                 best_step=monitor.status()["best_step"],
                 mean=final_mean,
+            )
+        supplementary_unseen_eval_time_s = 0.0
+        if supplementary_unseen_eval_ods:
+            supplementary_started = perf_counter()
+            supplementary_unseen_records, env = _eval_od_records(
+                trainer=eval_trainer,
+                env=env,
+                od_pairs=supplementary_unseen_eval_ods,
+                max_steps=max_steps,
+                alpha=alpha_train,
+                num_eval=num_eval,
+                epi_size=epi_size,
+                logger=logger,
+            )
+            supplementary_unseen_eval_time_s = perf_counter() - supplementary_started
+            logger.log(
+                "supplementary_unseen_eval",
+                od_count=len(supplementary_unseen_records),
+                ods="[" + ", ".join(f"{record['od']}:{record['mean_score']:.3f}" for record in supplementary_unseen_records) + "]",
+                mean=mean_score([record["mean_score"] for record in supplementary_unseen_records]),
             )
         decision_time_s = perf_counter() - decision_started
 
@@ -392,8 +456,12 @@ def run_batch(config_path: str | dict) -> dict:
             "od_mode": config.get("od_mode"),
             "train_ods_ref": config.get("train_ods_ref"),
             "eval_ods_ref": config.get("eval_ods_ref"),
-            "requested_device": str(config.get("device", "auto")),
+            "requested_device": requested_device,
             "resolved_device": device,
+            "training_device_requested": requested_device,
+            "training_device_resolved": device,
+            "online_eval_device_requested": online_eval_device_requested,
+            "online_eval_device_resolved": online_eval_device,
             "config_path": config["config_path"],
             "scenario_path": config["scenario_path"],
             "preset_path": config["preset_path"],
@@ -401,8 +469,27 @@ def run_batch(config_path: str | dict) -> dict:
             "dataset_mode": dataset_mode,
             "evaluation_contract": "loaded_policy_mean_score_eval",
             "time_contract": "offline_train_online_eval",
+            "device_note": "after_load_eval_uses_online_eval_device",
             "train_od_count": len(train_ods),
             "eval_od_count": len(eval_ods),
+            "supplementary_unseen_eval_ods_ref": config.get("supplementary_unseen_eval_ods_ref"),
+            "supplementary_unseen_od_count": len(supplementary_unseen_records),
+            "supplementary_unseen_metric_name": (
+                "empirical_sota_at_T_unseen_ods" if supplementary_unseen_records else None
+            ),
+            "supplementary_unseen_metric_value": (
+                mean_score([record["mean_score"] for record in supplementary_unseen_records])
+                if supplementary_unseen_records
+                else None
+            ),
+            "supplementary_unseen_metric_std": (
+                float(np.std([record["mean_score"] for record in supplementary_unseen_records]))
+                if supplementary_unseen_records
+                else None
+            ),
+            "supplementary_unseen_evaluation_contract": (
+                "loaded_policy_mean_score_eval_on_unseen_ods" if supplementary_unseen_records else None
+            ),
             "budget_alpha": alpha_train,
             "mean_score": mean_score([record["mean_score"] for record in records]),
             "std_score": float(np.std([record["mean_score"] for record in records])) if records else 0.0,
@@ -410,6 +497,7 @@ def run_batch(config_path: str | dict) -> dict:
             "stopped_early": bool(monitor.best_step > 0 and monitor.stale_steps >= monitor.patience > 0),
             "best_metric": float(monitor.status()["best_metric"]),
             "best_step": int(monitor.status()["best_step"]),
+            "checkpoint_source": load_source,
             "checkpoint_path": load_path,
             "last_checkpoint_path": last_ckpt_path,
             "best_checkpoint_path": best_ckpt_path,
@@ -417,9 +505,12 @@ def run_batch(config_path: str | dict) -> dict:
             "timing": {
                 "train_time_s": train_time_s,
                 "decision_time_s": decision_time_s,
+                "supplementary_unseen_eval_time_s": supplementary_unseen_eval_time_s if supplementary_unseen_records else None,
+                "cpu_after_load_eval_time_s": decision_time_s if online_eval_device == "cpu" else None,
                 "total_time_s": train_time_s + decision_time_s,
             },
             "records": records,
+            "supplementary_unseen_records": supplementary_unseen_records,
         }
         result["timing"] = _standardize_timing(dict(result.get("timing") or {}))
         result_file = Path(result_path)

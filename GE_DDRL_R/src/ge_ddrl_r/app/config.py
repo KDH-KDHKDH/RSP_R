@@ -72,35 +72,66 @@ def _resolve_layer_path(layer: str, ref: str) -> Path:
     return (CONFIG_ROOT / layer / ref).resolve()
 
 
-def _resolve_od_pairs(config: dict[str, Any]) -> list[list[int]]:
+def _normalize_explicit_od_pairs(explicit_pairs: Any) -> list[list[int]]:
+    if not isinstance(explicit_pairs, list) or not explicit_pairs:
+        return []
+    return [[int(pair[0]), int(pair[1])] for pair in explicit_pairs]
+
+
+def _resolve_pair_lists(config: dict[str, Any]) -> tuple[list[list[int]], list[list[int]]]:
     od_mode = str(config.get("od_mode", "single"))
     od_path = _resolve_repo_path(str(config.get("od_path") or SHARED_ODLIST_PATH.as_posix()))
     shared_odlists = _read_shared_odlists(od_path)
-    ref_name = str(config.get("eval_ods_ref") or config.get("train_ods_ref") or "").strip()
-    if ref_name:
-        if ref_name not in shared_odlists:
-            raise ValueError(f"unknown shared od ref: {ref_name}")
-        pairs = shared_odlists[ref_name]
+    explicit_pairs = _normalize_explicit_od_pairs(config.get("od_pairs"))
+    train_ref_name = str(config.get("train_ods_ref") or "").strip()
+    eval_ref_name = str(config.get("eval_ods_ref") or "").strip()
+
+    if train_ref_name:
+        if train_ref_name not in shared_odlists:
+            raise ValueError(f"unknown shared train od ref: {train_ref_name}")
+        train_pairs = shared_odlists[train_ref_name]
+    elif explicit_pairs:
+        train_pairs = explicit_pairs
+    elif config.get("origin") is not None and config.get("destination") is not None:
+        train_pairs = [[int(config["origin"]), int(config["destination"])]]
     else:
-        explicit_pairs = config.get("od_pairs")
-        if isinstance(explicit_pairs, list):
-            pairs = [[int(pair[0]), int(pair[1])] for pair in explicit_pairs]
-        elif config.get("origin") is not None and config.get("destination") is not None:
-            pairs = [[int(config["origin"]), int(config["destination"])]]
-        else:
-            raise ValueError(
-                "GE_DDRL_R run config requires eval_ods_ref, explicit od_pairs, or origin/destination"
-            )
+        raise ValueError(
+            "GE_DDRL_R run config requires train_ods_ref, explicit od_pairs, or origin/destination"
+        )
+
+    if eval_ref_name:
+        if eval_ref_name not in shared_odlists:
+            raise ValueError(f"unknown shared eval od ref: {eval_ref_name}")
+        eval_pairs = shared_odlists[eval_ref_name]
+    elif explicit_pairs:
+        eval_pairs = explicit_pairs
+    elif config.get("origin") is not None and config.get("destination") is not None:
+        eval_pairs = [[int(config["origin"]), int(config["destination"])]]
+    else:
+        raise ValueError(
+            "GE_DDRL_R run config requires eval_ods_ref, explicit od_pairs, or origin/destination"
+        )
 
     if od_mode == "single":
-        if not pairs:
+        if not train_pairs or not eval_pairs:
             raise ValueError("single od_mode requires at least one od pair")
-        return [pairs[0]]
+        return [train_pairs[0]], [eval_pairs[0]]
     if od_mode == "multi":
-        if not pairs:
+        if not train_pairs or not eval_pairs:
             raise ValueError("multi od_mode requires at least one od pair")
-        return pairs
+        return train_pairs, eval_pairs
     raise ValueError(f"unsupported od_mode: {od_mode}")
+
+
+def _resolve_optional_od_pairs(config: dict[str, Any], ref_key: str) -> list[list[int]]:
+    ref_name = str(config.get(ref_key) or "").strip()
+    if not ref_name:
+        return []
+    od_path = _resolve_repo_path(str(config.get("od_path") or SHARED_ODLIST_PATH.as_posix()))
+    shared_odlists = _read_shared_odlists(od_path)
+    if ref_name not in shared_odlists:
+        raise ValueError(f"unknown shared od ref for {ref_key}: {ref_name}")
+    return shared_odlists[ref_name]
 
 
 def _normalize_benchmark(config: dict[str, Any]) -> dict[str, Any] | None:
@@ -149,6 +180,8 @@ def _normalize_run_fields(config: dict[str, Any], *, config_path: Path) -> dict[
         raise ValueError(f"unsupported embedding_backend for maintained path: {raw_embedding_backend}")
     config["policy_backend"] = "training_core"
     config["embedding_backend"] = "upstream_path2vec"
+    config["device"] = str(config.get("device", "auto"))
+    config["online_eval_device"] = str(config.get("online_eval_device", "cpu"))
     config["embedding_dim"] = int(config.get("embedding_dim", 16))
     config["train_episodes"] = int(config.get("train_episodes", 10))
     config["batch_size"] = int(config.get("batch_size", 8))
@@ -197,11 +230,14 @@ def _normalize_run_fields(config: dict[str, Any], *, config_path: Path) -> dict[
     config["benchmark"] = _normalize_benchmark(config)
     config["output"] = _normalize_output(config, config_path=config_path)
     config["od_path"] = _resolve_repo_path(str(config.get("od_path") or SHARED_ODLIST_PATH.as_posix())).as_posix()
-    od_pairs = _resolve_od_pairs(config)
-    config["od_pairs"] = od_pairs
+    train_od_pairs, eval_od_pairs = _resolve_pair_lists(config)
+    config["train_od_pairs"] = train_od_pairs
+    config["eval_od_pairs"] = eval_od_pairs
+    config["od_pairs"] = eval_od_pairs
+    config["supplementary_unseen_eval_od_pairs"] = _resolve_optional_od_pairs(config, "supplementary_unseen_eval_ods_ref")
     if mode == "single":
-        config["origin"] = int(config.get("origin", od_pairs[0][0]))
-        config["destination"] = int(config.get("destination", od_pairs[0][1]))
+        config["origin"] = int(config.get("origin", train_od_pairs[0][0]))
+        config["destination"] = int(config.get("destination", eval_od_pairs[0][1]))
     else:
         config["origin"] = None
         config["destination"] = None

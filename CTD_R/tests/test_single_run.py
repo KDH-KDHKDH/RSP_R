@@ -6,6 +6,8 @@ import sys
 import uuid
 from pathlib import Path
 
+import pytest
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = PROJECT_ROOT / "src"
@@ -13,7 +15,7 @@ SRC_ROOT = PROJECT_ROOT / "src"
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-from ctd_r.app.config import load_single_run_config
+from ctd_r.app.config import load_batch_run_config, load_single_run_config
 from ctd_r.app.runner import run_single
 from ctd_r.eval.io import load_tntp_network, load_tntp_trips
 
@@ -25,18 +27,21 @@ def _make_local_tmp_dir() -> Path:
 
 
 def test_load_single_run_config_reads_shared_sioux_default_contract() -> None:
-    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_smoke.json")
+    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_smoke.yaml")
     assert config.kind == "sioux_tntp"
     assert config.od_mode == "single"
     assert config.train_ods_ref == "shared_eval"
     assert config.eval_ods_ref == "shared_eval"
-    assert config.train_ods == ((1, 24),)
-    assert config.eval_ods == ((1, 24),)
-    assert config.origin == 1
-    assert config.destination == 24
+    assert len(config.train_ods) == 1
+    assert len(config.eval_ods) == 1
+    assert config.train_ods == config.eval_ods
+    assert config.origin == config.train_ods[0][0]
+    assert config.destination == config.train_ods[0][1]
     assert config.max_steps == 24
     assert config.nu is None
     assert config.seed == 0
+    assert config.device == "cuda"
+    assert config.online_eval_device == "cpu"
     assert config.comparison_eval.enabled is True
     assert config.comparison_eval.budget_alpha == 1.05
     assert config.benchmark.name == "siouxfalls_shared_v1"
@@ -61,7 +66,7 @@ def test_canonical_sioux_csv_loaders_match_public_contract() -> None:
 
 
 def test_load_single_run_config_reads_chengdu_public_contract() -> None:
-    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "chengdu_weekday_peak_single_slot_official.json")
+    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "chengdu_weekday_peak_single_slot_official.yaml")
     assert config.kind == "sioux_tntp"
     assert config.od_mode == "single"
     assert config.train_ods_ref == "shared_smoke"
@@ -71,6 +76,8 @@ def test_load_single_run_config_reads_chengdu_public_contract() -> None:
     assert config.origin == 1
     assert config.destination == 81
     assert config.reference_mode == "let_path_surrogate"
+    assert config.device == "cuda"
+    assert config.online_eval_device == "cpu"
     assert config.network_path.as_posix().endswith("data/datasets/chengdu/weekday_peak/edges.csv")
     assert config.trips_path.as_posix().endswith("data/datasets/chengdu/weekday_peak/demand.csv")
 
@@ -88,6 +95,55 @@ def test_canonical_chengdu_csv_loaders_match_public_contract() -> None:
     assert trips.demand[1][81] == 1.0
 
 
+def test_load_single_run_config_reads_anaheim_public_contract() -> None:
+    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "anaheim_smoke.yaml")
+    assert config.kind == "sioux_tntp"
+    assert config.od_mode == "single"
+    assert config.train_ods_ref == "shared_smoke"
+    assert config.eval_ods_ref == "shared_smoke"
+    assert config.train_ods == ((4, 2),)
+    assert config.eval_ods == ((4, 2),)
+    assert config.origin == 4
+    assert config.destination == 2
+    assert config.network_path.as_posix().endswith("data/datasets/anaheim/edges.csv")
+    assert config.trips_path.as_posix().endswith("data/datasets/anaheim/demand.csv")
+    assert config.benchmark.name == "anaheim_shared_v1"
+    assert config.device == "cuda"
+    assert config.online_eval_device == "cpu"
+
+
+def test_canonical_anaheim_csv_loaders_match_public_contract() -> None:
+    network = load_tntp_network(PROJECT_ROOT.parent / "data" / "datasets" / "anaheim" / "edges.csv")
+    trips = load_tntp_trips(PROJECT_ROOT.parent / "data" / "datasets" / "anaheim" / "demand.csv")
+
+    assert network.node_count == 416
+    assert network.link_count == 914
+    assert network.zone_count == 416
+    assert network.edges[0].init_node == 1
+    assert network.edges[0].term_node == 117
+    assert network.edges[0].free_flow_time == 1.152919868912
+    assert network.edges[0].std_cost is not None
+    assert network.edges[0].std_cost > 0.0
+    assert trips.zone_count == 38
+    assert trips.total_od_flow == pytest.approx(104694.4)
+    assert trips.demand[4][2] == 2106.7
+
+
+def test_load_batch_run_config_reads_anaheim_50x50_contract() -> None:
+    config = load_batch_run_config(PROJECT_ROOT / "configs" / "runs" / "anaheim_shared_50x50_batch.yaml")
+    assert config.kind == "sioux_tntp"
+    assert config.od_mode == "multi"
+    assert config.train_ods_ref == "shared_eval_50"
+    assert config.eval_ods_ref == "shared_eval_50"
+    assert len(config.train_ods) == 50
+    assert len(config.eval_ods) == 50
+    assert config.network_path.as_posix().endswith("data/datasets/anaheim/edges.csv")
+    assert config.trips_path.as_posix().endswith("data/datasets/anaheim/demand.csv")
+    assert config.benchmark.name == "anaheim_shared_50x50_v1"
+    assert config.device == "cuda"
+    assert config.online_eval_device == "cpu"
+
+
 def test_run_single_executes_short_sioux_override() -> None:
     tmp_dir = _make_local_tmp_dir()
     config_path = tmp_dir / "sioux_single.json"
@@ -96,8 +152,8 @@ def test_run_single_executes_short_sioux_override() -> None:
             {
                 "mode": "single",
                 "run_name": "sioux_single_test",
-                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.json").resolve()),
-                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.json").resolve()),
+                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
                 "episodes": 100,
                 "average_runs": 1,
                 "interval": 25,
@@ -121,8 +177,8 @@ def test_run_single_executes_short_sioux_override() -> None:
     summary = run_single(config_path)
     assert summary["mode"] == "single"
     assert summary["scenario"] == "sioux_falls_smoke"
-    assert summary["origin"] == 1
-    assert summary["destination"] == 24
+    assert summary["origin"] == 8
+    assert summary["destination"] == 16
     assert summary["od_mode"] == "single"
     assert summary["train_ods_ref"] == "shared_eval"
     assert summary["eval_ods_ref"] == "shared_eval"
@@ -135,6 +191,12 @@ def test_run_single_executes_short_sioux_override() -> None:
         == "single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha"
     )
     assert summary["time_contract"] == "reference_prep_plus_offline_train_plus_online_eval"
+    assert summary["requested_device"] == "cuda"
+    assert summary["resolved_device"] in {"cpu", "cuda"}
+    assert summary["training_device_requested"] == "cuda"
+    assert summary["training_device_resolved"] in {"cpu", "cuda"}
+    assert summary["online_eval_device_requested"] == "cpu"
+    assert summary["online_eval_device_resolved"] == "cpu"
     assert summary["data_audit"]["edge_variance_source"] == "canonical_cost_std"
     assert summary["benchmark_name"] == "siouxfalls_shared_v1"
     assert summary["benchmark_metric_name"] == "empirical_mean_std_objective"
@@ -153,6 +215,8 @@ def test_run_single_executes_short_sioux_override() -> None:
     assert benchmark_report["metric_name"] == "empirical_mean_std_objective"
     assert benchmark_report["benchmark_rows"][0]["task_family"] == "Mean-Std"
     assert benchmark_report["benchmark_rows"][0]["primary_metric_name"] == "empirical_mean_std_objective"
+    assert benchmark_report["benchmark_rows"][0]["training_device_requested"] == "cuda"
+    assert benchmark_report["benchmark_rows"][0]["online_eval_device_resolved"] == "cpu"
     assert benchmark_report["benchmark_rows"][0]["paper_supports_unseen_destination"] is False
     assert benchmark_report["benchmark_rows"][0]["reproduction_supports_unseen_destination"] is False
     assert benchmark_report["benchmark_rows"][0]["zeta"] == summary["zeta"]

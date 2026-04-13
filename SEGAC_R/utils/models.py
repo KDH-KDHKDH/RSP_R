@@ -20,7 +20,7 @@ def build_state_ids_with_time(env: Env, time_budget: float) -> tuple[int, int, f
 
     current_node_id = int(env.position) - 1
     destination_node_id = int(env.destination) - 1
-    time_remaining = float(time_budget) - float(env.cost_time)
+    time_remaining = max(float(time_budget) - float(env.cost_time), 0.0)
     return current_node_id, destination_node_id, time_remaining
 
 

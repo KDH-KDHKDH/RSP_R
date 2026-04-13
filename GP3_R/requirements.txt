@@ -2,5 +2,5 @@ numpy
 pyyaml
 scipy
 qpsolvers
-osqp
+osqp[cu12]
 pytest

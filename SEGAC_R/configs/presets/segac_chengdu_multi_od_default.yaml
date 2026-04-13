@@ -1,0 +1,36 @@
+preset_name: segac_chengdu_multi_od_default
+mode: off-policy
+device: cuda
+online_eval_device: cpu
+loss_type: bce
+budget:
+  alpha: 1.05
+  eval_alphas: [1.05]
+eval_after_train:
+  num_eval: 1
+  epi_size: 4
+trainer:
+  buffer_size: 256
+  lr: 0.0003
+  with_critic: true
+warm_start:
+  enable: true
+  epochs: 1
+  num_train: 6
+  batch_size: 32
+  epsilon: 0.02
+train:
+  epochs: 8
+  collect_batch_size: 32
+  update_batch_size: 48
+  with_eval: true
+  int_eval: 2
+eval:
+  eval_test_per_epoch: 1
+  num_eval: 1
+  epi_size: 4
+early_stop:
+  enable: false
+  patience: 2
+  min_delta: 0.0
+  warmup_steps: 0

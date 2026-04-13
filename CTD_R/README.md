@@ -1,6 +1,6 @@
 # CTD_R
 
-`CTD_R` is the maintained CTD sample project. The formal path now keeps only the shared `SiouxFalls` workflow and removes project-local demo datasets and archived legacy entrypoints.
+`CTD_R` is the maintained CTD sample project. The formal path now keeps shared root-dataset workflows on `SiouxFalls`, `Chengdu`, and `Anaheim`, with YAML-first layered configs and a torch-backed training core.
 
 ## Core Idea
 
@@ -18,19 +18,19 @@
 
 ## Data Flow
 
-1. [`scripts/run_single.py`](scripts/run_single.py), [`scripts/run_batch.py`](scripts/run_batch.py), and [`scripts/run_matrix.py`](scripts/run_matrix.py) load layered JSON from `configs/runs/`.
+1. [`scripts/run_single.py`](scripts/run_single.py), [`scripts/run_batch.py`](scripts/run_batch.py), and [`scripts/run_matrix.py`](scripts/run_matrix.py) load layered YAML from `configs/runs/`, while legacy JSON remains readable as a transitional compatibility path.
 2. [`src/ctd_r/app/config.py`](src/ctd_r/app/config.py) resolves the shared OD contract and runtime paths.
-3. [`src/ctd_r/app/runner.py`](src/ctd_r/app/runner.py) loads the shared root dataset, reads canonical edge variance, runs the CTD algorithms, and standardizes timing and metrics.
+3. [`src/ctd_r/app/runner.py`](src/ctd_r/app/runner.py) loads the shared root dataset, reads canonical edge variance, resolves training versus evaluation devices, runs the CTD algorithms, and standardizes timing and metrics.
 4. [`src/ctd_r/app/experiment.py`](src/ctd_r/app/experiment.py) aggregates batch and matrix runs.
 
 ## Formal Entrypoints
 
 ```bash
-uv run python CTD_R/scripts/run_single.py CTD_R/configs/runs/sioux_smoke.json
-uv run python CTD_R/scripts/run_single.py CTD_R/configs/runs/chengdu_weekday_peak_single_slot_official.json
-uv run python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_shared_benchmark_batch.json
+uv run python CTD_R/scripts/run_single.py CTD_R/configs/runs/sioux_smoke.yaml
+uv run python CTD_R/scripts/run_single.py CTD_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_shared_benchmark_batch.yaml
 uv run python CTD_R/scripts/run_batch.py CTD_R/configs/runs/sioux_zeta_scan_smoke.json
-uv run python CTD_R/scripts/run_matrix.py CTD_R/configs/runs/sioux_shared_benchmark_matrix.json
+uv run python CTD_R/scripts/run_matrix.py CTD_R/configs/runs/sioux_shared_benchmark_matrix.yaml
 ```
 
 The formal shared comparison entry is `sioux_shared_benchmark_batch`, which aggregates the shared `shared_eval` OD set into one project-side batch benchmark report.
@@ -44,6 +44,7 @@ The formal public primary metric on this path is `empirical_mean_std_objective =
 - Each formal run writes `result.json`, `benchmark_report.json`, and `logs/`.
 - Tuning outputs go to `artifacts/tuning/`.
 - Public benchmark rows keep `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
+- Maintained training presets now request `cuda` and keep online evaluation on `cpu`; if `cuda` is unavailable, result metadata must still record the honest CPU fallback.
 - Public benchmark rows now split CTD evaluation semantics into `primary_evaluation_contract` and `supplementary_success_eval_contract`, while `evaluation_contract` keeps the primary metric contract for comparison compatibility.
 - Shared batch aggregate rows now also expose `aggregate_recomputed_mean_std_objective` as an audit-only field; it must not replace the formal equal-weight mean over child OD objectives.
 - Native CTD convergence metrics stay in `native_metrics`.

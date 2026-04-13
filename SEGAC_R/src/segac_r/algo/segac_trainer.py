@@ -267,17 +267,28 @@ class GeneralizedAC:
 
     def eval(self, num_eval: int, epi_size: int, tag: str = "eval", emit: bool = True):
         scores: List[float] = []
-        for _ in range(int(num_eval)):
-            episode_scores = []
-            for _ in range(int(epi_size)):
-                self.env.reset()
-                state = build_state_ids_with_time(self.env, self.time_budget)
-                while True:
-                    _action, state, _mask, _log_prob, done, _cost = self.step(state)
-                    if done or self.env.cost_time > self.time_budget:
-                        episode_scores.append(1.0 if self._episode_success() else 0.0)
-                        break
-            scores.append(float(np.mean(episode_scores)) if episode_scores else 0.0)
+        policy_training = self.policy.training
+        critic_training = self.critic.training if self.critic is not None else None
+        self.policy.eval()
+        if self.critic is not None:
+            self.critic.eval()
+        try:
+            with torch.no_grad():
+                for _ in range(int(num_eval)):
+                    episode_scores = []
+                    for _ in range(int(epi_size)):
+                        self.env.reset()
+                        state = build_state_ids_with_time(self.env, self.time_budget)
+                        while True:
+                            _action, state, _mask, _log_prob, done, _cost = self.step(state)
+                            if done or self.env.cost_time > self.time_budget:
+                                episode_scores.append(1.0 if self._episode_success() else 0.0)
+                                break
+                    scores.append(float(np.mean(episode_scores)) if episode_scores else 0.0)
+        finally:
+            self.policy.train(policy_training)
+            if self.critic is not None and critic_training is not None:
+                self.critic.train(critic_training)
 
         if emit:
             self._log(
@@ -340,16 +351,16 @@ class GeneralizedAC:
         raise ValueError(f"Unknown mode={self.mode}.")
 
     def _update_off_policy(self, batch_size: int) -> tuple[float, float]:
-        samples, indices, _weights = self.buffer.sample(int(batch_size))
+        samples, indices, weights = self.buffer.sample(int(batch_size))
         cur_log_probs = self.policy.get_cur_log_probs(samples)
 
         critic_loss = 0.0
         if self.critic is not None:
-            stats, priorities = self.critic.learn(samples, cur_log_probs=cur_log_probs)
+            stats, priorities = self.critic.learn(samples, cur_log_probs=cur_log_probs, sample_weights=weights)
             critic_loss = float(stats.loss)
             self.buffer.update_priorities(indices, priorities)
 
-        policy_loss = self.policy.learn(samples, critic=self.critic, cur_log_probs=cur_log_probs)
+        policy_loss = self.policy.learn(samples, critic=self.critic, cur_log_probs=cur_log_probs, sample_weights=weights)
         return float(policy_loss), critic_loss
 
     def _update_on_policy(self, batch_size: int) -> tuple[float, float]:

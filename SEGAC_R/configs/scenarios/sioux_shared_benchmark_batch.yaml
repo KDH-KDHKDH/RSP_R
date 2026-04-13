@@ -8,5 +8,5 @@ dataset:
   csv_path: data/datasets/siouxfalls/edges.csv
   max_steps: 24
 od_mode: multi
-train_ods_ref: shared_eval
-eval_ods_ref: shared_eval
+train_ods_ref: shared_generalization_train_10
+eval_ods_ref: shared_generalization_eval_10

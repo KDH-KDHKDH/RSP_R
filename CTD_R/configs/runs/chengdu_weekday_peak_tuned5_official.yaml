@@ -1,0 +1,36 @@
+mode: batch
+run_name: chengdu_weekday_peak_tuned5_official
+scenario: ../scenarios/chengdu_weekday_peak_tuned5_official.yaml
+preset: ../presets/sioux_default.yaml
+episodes: 10
+average_runs: 1
+interval: 5
+algorithms:
+  - ctd_lambda
+seed: 0
+comparison_eval:
+  enabled: true
+  evaluation_episodes: 8
+  budget_alpha: 1.05
+  budget_source: let_path_mean_cost
+  seed_offset: 321
+output_path: ../../artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/result.json
+output:
+  log_dir: ../../artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/logs
+  ckpt_dir: ../../artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/checkpoints
+  log_name_pattern: "{csv}_{mode}_{ts}.log"
+  ckpt_name_pattern: "{csv}_{mode}_{ts}_{algorithm}_run{run}_{tag}.ckpt.json"
+checkpoint:
+  enabled: false
+  every_episodes: 500
+  save_latest: true
+  save_best: false
+early_stop:
+  enabled: false
+  metric: policy_gap
+  patience_intervals: 8
+  min_delta: 0.001
+  warmup_episodes: 500
+resume:
+  enabled: false
+  checkpoint_dir: ../../artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/checkpoints

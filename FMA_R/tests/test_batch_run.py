@@ -32,8 +32,8 @@ class FakeBaselineMap:
 
 class FakeBaselineSolver:
     def __init__(self, map_obj, budget, K):
-        assert budget == 10.5
-        assert K == 20
+        assert budget == 13.5
+        assert K == 180
         self._destination = map_obj.updated_od[1]
 
     def policy_iteration(self):
@@ -49,9 +49,9 @@ class FakeBaselineModule:
 def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budget, kappa, K, network_csv_path, variance, rng=None):
     assert Path(project_root) == PROJECT_ROOT
     assert map_name == "SiouxFalls"
-    assert budget == 10.5
+    assert budget == 13.5
     assert kappa == 0.3
-    assert K == 20
+    assert K == 180
     assert Path(network_csv_path) == (PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv")
     assert np.array_equal(variance, np.array([1.0, 2.0, 3.0]))
     return {
@@ -63,6 +63,13 @@ def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budg
         },
         "time_s": 0.08,
         "node_path": [origin, destination],
+        "profile": {
+            "policy_evaluation_time_s": 0.05,
+            "candidate_search_time_s": 0.01,
+            "candidate_count": 4,
+            "improved_count": 1,
+            "non_evaluation_time_s": 0.02,
+        },
     }
 
 
@@ -79,13 +86,15 @@ def test_run_batch_writes_result_and_csv(monkeypatch) -> None:
     assert result["schema_version"] == "fma_r.v1"
     assert result["mode"] == "batch"
     assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
-    assert result["record_count"] == 5
+    assert result["record_count"] == 20
     assert result["summary"]["metric_name"] == "sota_lower_bound"
     assert result["summary"]["mean_metric_value"] == pytest.approx(0.60)
     assert result["timing"]["setup_time_s"] is None
     assert result["timing"]["train_time_s"] is None
     assert result["timing"]["decision_time_s"] >= 0.0
     assert result["timing"]["online_time_s"] is None
+    assert result["timing"]["policy_evaluation_time_s"] == pytest.approx(1.0)
+    assert result["timing"]["candidate_search_time_s"] == pytest.approx(0.2)
     assert result["timing"]["offline_time_s"] == pytest.approx(result["timing"]["total_time_s"])
     assert Path(result["benchmark_report_path"]).is_file()
     assert result_path.is_file()
@@ -93,15 +102,17 @@ def test_run_batch_writes_result_and_csv(monkeypatch) -> None:
     assert log_path.is_file()
 
     saved = json.loads(result_path.read_text(encoding="utf-8"))
-    assert saved["records"][0]["origin"] == 1
-    assert saved["records"][0]["destination"] == 24
+    assert saved["records"][0]["origin"] == 14
+    assert saved["records"][0]["destination"] == 22
     assert saved["records"][0]["metric_value"] == pytest.approx(0.60)
-    assert saved["records"][1]["destination"] == 13
-    assert saved["records"][2]["destination"] == 20
-    assert saved["records"][3]["destination"] == 16
+    assert saved["records"][1]["origin"] == 3
+    assert saved["records"][2]["origin"] == 19
+    assert saved["records"][3]["origin"] == 7
     assert saved["records"][4]["destination"] == 22
     assert saved["records"][0]["train_time_s"] is None
     assert saved["records"][0]["online_time_s"] is None
+    assert saved["records"][0]["policy_evaluation_time_s"] == pytest.approx(0.05)
+    assert saved["records"][0]["candidate_search_time_s"] == pytest.approx(0.01)
 
     benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
     assert benchmark_report["project"] == "FMA_R"
@@ -110,7 +121,7 @@ def test_run_batch_writes_result_and_csv(monkeypatch) -> None:
     assert benchmark_report["metric_name"] == "sota_lower_bound"
     assert benchmark_report["benchmark_rows"][0]["metric_name"] == "sota_lower_bound"
     assert benchmark_report["benchmark_rows"][0]["task_family"] == "Bound/Approximation"
-    assert benchmark_report["benchmark_rows"][0]["empirical_sota_at_T"] == pytest.approx((0.84 + 0.73 + 0.80 + 0.76 + 0.82) / 5)
+    assert benchmark_report["benchmark_rows"][0]["empirical_sota_at_T"] == pytest.approx(0.82)
     assert benchmark_report["benchmark_rows"][0]["dataset_mode"] == "root_siouxfalls_canonical_edges"
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
     assert benchmark_report["benchmark_rows"][0]["train_time_s"] is None

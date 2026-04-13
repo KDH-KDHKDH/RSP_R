@@ -5,7 +5,7 @@
   "preset": "../presets/sioux_default.json",
   "episodes": 10,
   "average_runs": 1,
-  "interval": 25,
+  "interval": 5,
   "algorithms": [
     "ctd_lambda"
   ],

@@ -194,9 +194,9 @@ def test_load_run_config_reads_shared_siouxfalls_root_contract() -> None:
     assert config.od_path.name == "odlists.yaml"
     assert config.dataset_mode == "root_siouxfalls_canonical_edges"
     assert config.od_mode == "single"
-    assert config.train_ods_ref == "shared_eval"
-    assert config.eval_ods_ref == "shared_eval"
-    assert config.od_pairs == ((1, 24),)
+    assert config.train_ods_ref == "shared_all_to_one_20"
+    assert config.eval_ods_ref == "shared_all_to_one_20"
+    assert config.od_pairs == ((14, 22),)
     assert config.benchmark is not None
     assert config.benchmark.metric_name == "empirical_mean_std_objective"
 
@@ -226,17 +226,17 @@ def test_load_run_config_reads_root_anaheim_contract() -> None:
     assert config.benchmark.name == "anaheim_shared_v1"
 
 
-def test_load_run_config_reads_root_anaheim_50x50_batch_contract() -> None:
+def test_load_run_config_reads_root_anaheim_all_to_one_batch_contract() -> None:
     config = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_50x50_batch.yaml")
-    assert config.scenario_name == "anaheim_shared_50x50_v1"
+    assert config.scenario_name == "anaheim_all_to_one_v1"
     assert config.dataset_mode == "root_anaheim_canonical_edges"
     assert config.od_mode == "multi"
-    assert config.train_ods_ref == "shared_eval_50"
-    assert config.eval_ods_ref == "shared_eval_50"
+    assert config.train_ods_ref == "shared_all_to_one_eval_19"
+    assert config.eval_ods_ref == "shared_all_to_one_eval_19"
     assert config.od_pairs is not None
-    assert len(config.od_pairs) == 50
+    assert len(config.od_pairs) == 19
     assert config.benchmark is not None
-    assert config.benchmark.name == "anaheim_shared_50x50_v1"
+    assert config.benchmark.name == "anaheim_all_to_one_v1"
 
 
 def test_load_run_config_reads_chengdu_single_slot_official_contract() -> None:
@@ -303,12 +303,18 @@ def test_run_rollout_and_monte_carlo_on_deterministic_policy() -> None:
     rng = np.random.default_rng(7)
     rollout = run_rollout(network, origin=0, destination=2, policy=policy, rng=rng)
     assert rollout.reached_destination is True
-    assert rollout.total_cost == pytest.approx(3.0)
+    assert rollout.travel_cost == pytest.approx(3.0)
+    assert rollout.audit_penalized_cost == pytest.approx(3.0)
     summary = run_monte_carlo(network, origin=0, destination=2, policy=policy, zeta=1.0, budget_alpha=1.05, max_times=3, seed=7)
     assert summary.let_cost == pytest.approx(3.0)
     assert summary.mean_cost == pytest.approx(3.0)
     assert summary.std_cost == pytest.approx(0.0)
     assert summary.competitive_ratio == pytest.approx(1.0)
+    assert summary.successful_cost_count == 3
+    assert summary.failed_cost_count == 0
+    assert summary.failure_rate == pytest.approx(0.0)
+    assert summary.audit_penalized_mean_cost == pytest.approx(3.0)
+    assert summary.audit_penalized_mean_std_objective == pytest.approx(3.0)
 
 
 def test_run_rollout_avoids_revisiting_nodes_when_alternative_exists() -> None:
@@ -328,7 +334,44 @@ def test_run_rollout_avoids_revisiting_nodes_when_alternative_exists() -> None:
 
     assert rollout.reached_destination is True
     assert rollout.path == [0, 1, 2]
-    assert rollout.total_cost == pytest.approx(3.0)
+    assert rollout.travel_cost == pytest.approx(3.0)
+    assert rollout.audit_penalized_cost == pytest.approx(3.0)
+
+
+def test_run_monte_carlo_keeps_failure_penalty_out_of_formal_metrics() -> None:
+    raw_table = RawNetworkTable(
+        rows=[
+            RawNetworkRow(1, 2, 1.0, 1.0, 0.0, 1.0),
+            RawNetworkRow(2, 3, 1.0, 1.0, 0.0, 1.0),
+        ],
+        source_path=Path("toy.csv"),
+    )
+    network = build_network(raw_table)
+    policy = DecisionListPolicy(ordered_actions={0: [1], 1: []})
+
+    summary = run_monte_carlo(
+        network,
+        origin=0,
+        destination=2,
+        policy=policy,
+        zeta=1.0,
+        budget_alpha=1.05,
+        max_times=2,
+        seed=5,
+    )
+
+    assert summary.reached_count == 0
+    assert summary.successful_cost_count == 0
+    assert summary.failed_cost_count == 2
+    assert summary.failure_rate == pytest.approx(1.0)
+    assert summary.mean_cost is None
+    assert summary.std_cost is None
+    assert summary.competitive_ratio is None
+    assert summary.costs == []
+    assert summary.audit_penalized_mean_cost == pytest.approx(10001.0)
+    assert summary.audit_penalized_std_cost == pytest.approx(0.0)
+    assert summary.audit_penalized_mean_std_objective == pytest.approx(10001.0)
+    assert summary.failure_reason_counts["no_action_available"] == 2
 
 
 def test_runner_writes_benchmark_report_for_shared_single() -> None:
@@ -346,11 +389,12 @@ def test_runner_writes_benchmark_report_for_shared_single() -> None:
         assert result["scenario"] == "siouxfalls_shared_v1"
         assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
         assert result["metric_name"] == "empirical_mean_std_objective"
-        assert result["origin"] == 1
-        assert result["destination"] == 24
+        assert result["origin"] == 14
+        assert result["destination"] == 22
         assert result["empirical_mean_std_objective"] == pytest.approx(result["empirical_mean"] + result["zeta"] * result["empirical_std"])
-        assert result["mean_std_objective_source"] == "empirical_policy_rollout_mean_plus_zeta_std"
+        assert result["mean_std_objective_source"] == "successful_rollout_mean_plus_zeta_std"
         assert result["uncertainty_contract"] == "edge_traversability_plus_gaussian_travel_time"
+        assert result["failure_rate"] == pytest.approx(0.0)
         assert Path(result["benchmark_report_path"]).is_file()
         report_payload = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
         assert report_payload["benchmark_name"] == "siouxfalls_shared_v1"
@@ -360,7 +404,8 @@ def test_runner_writes_benchmark_report_for_shared_single() -> None:
         assert benchmark_row["task_family"] == "CTP"
         assert benchmark_row["project_specific_metric_name"] == "competitive_ratio"
         assert benchmark_row["project_specific_metric_value"] == pytest.approx(result["competitive_ratio"])
-        assert benchmark_row["mean_std_objective_source"] == "empirical_policy_rollout_mean_plus_zeta_std"
+        assert benchmark_row["failure_rate"] == pytest.approx(0.0)
+        assert benchmark_row["mean_std_objective_source"] == "successful_rollout_mean_plus_zeta_std"
         assert benchmark_row["paper_supports_unseen_destination"] is False
         assert benchmark_row["reproduction_supports_unseen_destination"] is False
         assert "ddp_mean_policy_iterations" not in benchmark_row
@@ -411,8 +456,10 @@ def test_batch_runner_builds_summary_cache_and_benchmark_report() -> None:
         assert result["metric_name"] == "empirical_mean_std_objective"
         assert result["summary"]["mean_policy_iterations"] is not None
         assert result["summary"]["mean_empirical_mean_std_objective"] == pytest.approx(result["metric_value"])
-        assert result["summary"]["pooled_mean_std_objective_source"] == "pooled_empirical_rollout_mean_plus_zeta_std_audit_only"
-        assert fit_calls == [(2, 0.0)]
+        assert result["summary"]["mean_failure_rate"] == pytest.approx(0.0)
+        assert result["summary"]["pooled_mean_std_objective_source"] == "pooled_successful_rollout_mean_plus_zeta_std"
+        assert result["summary"]["audit_penalized_mean_std_objective_source"] == "pooled_penalized_failure_cost_audit_only"
+        assert fit_calls == [(2, 1.0)]
         assert Path(result["benchmark_report_path"]).is_file()
         report_payload = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
         benchmark_row = report_payload["benchmark_rows"][0]
@@ -420,7 +467,8 @@ def test_batch_runner_builds_summary_cache_and_benchmark_report() -> None:
         assert benchmark_row["task_family"] == "CTP"
         assert benchmark_row["project_specific_metric_name"] == "competitive_ratio"
         assert benchmark_row["project_specific_metric_value"] == pytest.approx(result["summary"]["mean_competitive_ratio"])
-        assert benchmark_row["mean_std_objective_source"] == "equal_weight_mean_of_child_empirical_rollout_mean_plus_zeta_std"
+        assert benchmark_row["failure_rate"] == pytest.approx(0.0)
+        assert benchmark_row["mean_std_objective_source"] == "equal_weight_mean_of_child_successful_rollout_mean_plus_zeta_std"
         assert benchmark_row["paper_supports_unseen_destination"] is False
         assert benchmark_row["reproduction_supports_unseen_destination"] is False
         assert "ddp_mean_policy_iterations" not in benchmark_row
@@ -578,7 +626,7 @@ def test_run_experiment_matrix_writes_summary_files() -> None:
                     "pooled_empirical_mean": 12.5,
                     "pooled_empirical_std": 1.5,
                     "pooled_empirical_mean_std_objective": 14.0,
-                    "pooled_mean_std_objective_source": "pooled_empirical_rollout_mean_plus_zeta_std_audit_only",
+                    "pooled_mean_std_objective_source": "pooled_successful_rollout_mean_plus_zeta_std",
                 }
             }
 

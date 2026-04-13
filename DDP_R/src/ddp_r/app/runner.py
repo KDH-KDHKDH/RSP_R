@@ -26,9 +26,10 @@ SUPPORTS_DYNAMIC_POLICY = True
 UNCERTAINTY_CONTRACT = "edge_traversability_plus_gaussian_travel_time"
 EVALUATION_CONTRACT = "mean_std_ctp_policy_fit_plus_monte_carlo_evaluation"
 TIME_CONTRACT = "setup_plus_offline_policy_fit_plus_online_monte_carlo"
-SINGLE_MEAN_STD_OBJECTIVE_SOURCE = "empirical_policy_rollout_mean_plus_zeta_std"
-BATCH_MEAN_STD_OBJECTIVE_SOURCE = "equal_weight_mean_of_child_empirical_rollout_mean_plus_zeta_std"
-POOLED_MEAN_STD_OBJECTIVE_SOURCE = "pooled_empirical_rollout_mean_plus_zeta_std_audit_only"
+SINGLE_MEAN_STD_OBJECTIVE_SOURCE = "successful_rollout_mean_plus_zeta_std"
+BATCH_MEAN_STD_OBJECTIVE_SOURCE = "equal_weight_mean_of_child_successful_rollout_mean_plus_zeta_std"
+POOLED_MEAN_STD_OBJECTIVE_SOURCE = "pooled_successful_rollout_mean_plus_zeta_std"
+AUDIT_PENALIZED_MEAN_STD_OBJECTIVE_SOURCE = "pooled_penalized_failure_cost_audit_only"
 
 
 def run_single(
@@ -135,9 +136,11 @@ def run_single(
             "timing": timing,
             **simulation_summary_to_dict(summary),
         }
-        output["empirical_mean"] = float(summary.mean_cost)
-        output["empirical_std"] = float(summary.std_cost)
-        output["empirical_mean_std_objective"] = float(output["metric_value"])
+        output["empirical_mean"] = None if summary.mean_cost is None else float(summary.mean_cost)
+        output["empirical_std"] = None if summary.std_cost is None else float(summary.std_cost)
+        output["empirical_mean_std_objective"] = (
+            None if output["metric_value"] is None else float(output["metric_value"])
+        )
         output["empirical_sota_at_T"] = float(summary.on_time_rate)
         output["mean_std_objective_source"] = SINGLE_MEAN_STD_OBJECTIVE_SOURCE
         output["uncertainty_contract"] = UNCERTAINTY_CONTRACT
@@ -152,7 +155,8 @@ def run_single(
             output_path=resolved_config.output_path,
             origin=origin_node,
             destination=destination_node,
-            competitive_ratio=float(output["competitive_ratio"]),
+            competitive_ratio=output["competitive_ratio"],
+            failure_rate=float(output["failure_rate"]),
             reached_count=int(output["reached_count"]),
             total_time_s=float(output["timing"]["total_time_s"]),
             log_path=logger.log_path,
@@ -273,9 +277,11 @@ def run_batch(
                 "evaluation_iterations": None if evaluation is None else evaluation.evaluation_iterations,
                 "ddp_converged": None if evaluation is None else evaluation.converged,
                 "status": "converged" if evaluation is not None and evaluation.converged else "completed",
-                "empirical_mean": float(summary.mean_cost),
-                "empirical_std": float(summary.std_cost),
-                "empirical_mean_std_objective": float(empirical_mean_std_objective),
+                "empirical_mean": None if summary.mean_cost is None else float(summary.mean_cost),
+                "empirical_std": None if summary.std_cost is None else float(summary.std_cost),
+                "empirical_mean_std_objective": (
+                    None if empirical_mean_std_objective is None else float(empirical_mean_std_objective)
+                ),
                 "empirical_sota_at_T": float(summary.on_time_rate),
                 "mean_std_objective_source": SINGLE_MEAN_STD_OBJECTIVE_SOURCE,
                 "uncertainty_contract": UNCERTAINTY_CONTRACT,
@@ -293,7 +299,8 @@ def run_batch(
                 pair_index=pair_index,
                 origin=pair.origin_node,
                 destination=pair.destination_node,
-                competitive_ratio=float(record["competitive_ratio"]),
+                competitive_ratio=record["competitive_ratio"],
+                failure_rate=float(record["failure_rate"]),
                 reached_count=int(record["reached_count"]),
                 effective_seed=effective_seed,
                 total_time_s=float(record["timing"]["total_time_s"]),
@@ -323,7 +330,7 @@ def run_batch(
             "record_count": len(records),
             "od_pair_count": len(records),
             "metric_name": PRIMARY_METRIC_NAME,
-            "metric_value": float(summary_block["mean_empirical_mean_std_objective"]),
+            "metric_value": None if summary_block["mean_empirical_mean_std_objective"] is None else float(summary_block["mean_empirical_mean_std_objective"]),
             "ddp": _ddp_settings_to_dict(_resolve_ddp_settings(resolved_config)),
             "log_path": str(logger.log_path),
             "planned_checkpoint_path": str(
@@ -336,9 +343,11 @@ def run_batch(
                 simulation_time_s=total_simulation_time_s,
                 total_time_s=batch_total_time_s,
             ),
-            "empirical_mean": float(summary_block["mean_empirical_mean"]),
-            "empirical_std": float(summary_block["mean_empirical_std"]),
-            "empirical_mean_std_objective": float(summary_block["mean_empirical_mean_std_objective"]),
+            "empirical_mean": None if summary_block["mean_empirical_mean"] is None else float(summary_block["mean_empirical_mean"]),
+            "empirical_std": None if summary_block["mean_empirical_std"] is None else float(summary_block["mean_empirical_std"]),
+            "empirical_mean_std_objective": (
+                None if summary_block["mean_empirical_mean_std_objective"] is None else float(summary_block["mean_empirical_mean_std_objective"])
+            ),
             "empirical_sota_at_T": float(summary_block["mean_empirical_sota_at_T"]),
             "mean_std_objective_source": BATCH_MEAN_STD_OBJECTIVE_SOURCE,
             "uncertainty_contract": UNCERTAINTY_CONTRACT,
@@ -356,7 +365,8 @@ def run_batch(
             scenario=resolved_config.scenario_name or resolved_config.run_name,
             output_path=resolved_config.output_path,
             record_count=int(summary_block["record_count"]),
-            mean_competitive_ratio=float(summary_block["mean_competitive_ratio"]),
+            mean_competitive_ratio=summary_block["mean_competitive_ratio"],
+            mean_failure_rate=summary_block["mean_failure_rate"],
             converged_count=int(summary_block["converged_count"]),
             total_time_s=float(output["timing"]["total_time_s"]),
             log_path=logger.log_path,
@@ -556,6 +566,9 @@ def _build_benchmark_rows(result: Mapping[str, object], *, benchmark: BenchmarkC
             "supports_dynamic_policy": SUPPORTS_DYNAMIC_POLICY,
             "project_specific_metric_name": PROJECT_SPECIFIC_METRIC_NAME,
             "project_specific_metric_value": summary.get("mean_competitive_ratio") if is_batch else result.get("competitive_ratio"),
+            "failure_rate": summary.get("mean_failure_rate") if is_batch else result.get("failure_rate"),
+            "successful_rollout_count": summary.get("successful_rollout_count") if is_batch else result.get("successful_cost_count"),
+            "failed_rollout_count": summary.get("failed_rollout_count") if is_batch else result.get("failed_cost_count"),
             "record_count": result.get("record_count"),
             "od_pair_count": result.get("od_pair_count"),
             "episodes_to_within_1pct": None,
@@ -602,7 +615,8 @@ def _write_records_csv(output_path: Path, records: list[dict[str, object]]) -> N
     output_path.parent.mkdir(parents=True, exist_ok=True)
     if not records:
         raise ValueError("cannot write CSV for empty record list")
-    fieldnames = [key for key in records[0].keys() if key != "costs"]
+    excluded_fields = {"costs", "audit_penalized_costs", "failure_reason_counts"}
+    fieldnames = [key for key in records[0].keys() if key not in excluded_fields]
     with output_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
@@ -613,27 +627,45 @@ def _write_records_csv(output_path: Path, records: list[dict[str, object]]) -> N
 def _build_batch_summary(records: list[dict[str, object]]) -> dict[str, object]:
     if not records:
         raise ValueError("cannot summarize empty record list")
-    competitive_ratios = [float(record["competitive_ratio"]) for record in records]
-    empirical_mean_values = [float(record["empirical_mean"]) for record in records]
-    empirical_std_values = [float(record["empirical_std"]) for record in records]
-    empirical_mean_std_objectives = [float(record["empirical_mean_std_objective"]) for record in records]
+    competitive_ratios = [float(record["competitive_ratio"]) for record in records if record.get("competitive_ratio") is not None]
+    empirical_mean_values = [float(record["empirical_mean"]) for record in records if record.get("empirical_mean") is not None]
+    empirical_std_values = [float(record["empirical_std"]) for record in records if record.get("empirical_std") is not None]
+    empirical_mean_std_objectives = [
+        float(record["empirical_mean_std_objective"])
+        for record in records
+        if record.get("empirical_mean_std_objective") is not None
+    ]
     empirical_sota_values = [float(record["empirical_sota_at_T"]) for record in records]
+    failure_rates = [float(record["failure_rate"]) for record in records]
     let_costs = [float(record["let_cost"]) for record in records]
-    mean_costs = [float(record["mean_cost"]) for record in records]
-    std_costs = [float(record["std_cost"]) for record in records]
+    mean_costs = [float(record["mean_cost"]) for record in records if record.get("mean_cost") is not None]
+    std_costs = [float(record["std_cost"]) for record in records if record.get("std_cost") is not None]
     policy_iterations = [int(record["policy_iterations"]) for record in records if record["policy_iterations"] is not None]
     evaluation_iterations = [int(record["evaluation_iterations"]) for record in records if record["evaluation_iterations"] is not None]
     converged_count = sum(bool(record["ddp_converged"]) for record in records if record["ddp_converged"] is not None)
     reached_counts = [int(record["reached_count"]) for record in records]
-    rollout_counts = [len(record["costs"]) for record in records]
+    successful_rollout_counts = [int(record["successful_cost_count"]) for record in records]
+    failed_rollout_counts = [int(record["failed_cost_count"]) for record in records]
+    rollout_counts = [int(record["rollout_count"]) for record in records]
     policy_fit_times = [float(record["timing"]["policy_fit_time_s"]) for record in records]
     simulation_times = [float(record["timing"]["simulation_time_s"]) for record in records]
     setup_times = [float(record["timing"].get("setup_time_s", 0.0)) for record in records]
     pooled_costs = [float(cost) for record in records for cost in record.get("costs", [])]
-    pooled_empirical_mean, pooled_empirical_std = _compute_mean_std_from_costs(pooled_costs)
-    pooled_empirical_mean_std_objective = _empirical_mean_std_from_values(
-        empirical_mean=pooled_empirical_mean,
-        empirical_std=pooled_empirical_std,
+    pooled_empirical_mean = None
+    pooled_empirical_std = None
+    pooled_empirical_mean_std_objective = None
+    if pooled_costs:
+        pooled_empirical_mean, pooled_empirical_std = _compute_mean_std_from_costs(pooled_costs)
+        pooled_empirical_mean_std_objective = _empirical_mean_std_from_values(
+            empirical_mean=pooled_empirical_mean,
+            empirical_std=pooled_empirical_std,
+            zeta=float(records[0]["zeta"]),
+        )
+    audit_penalized_costs = [float(cost) for record in records for cost in record.get("audit_penalized_costs", [])]
+    audit_penalized_mean, audit_penalized_std = _compute_mean_std_from_costs(audit_penalized_costs)
+    audit_penalized_mean_std_objective = _empirical_mean_std_from_values(
+        empirical_mean=audit_penalized_mean,
+        empirical_std=audit_penalized_std,
         zeta=float(records[0]["zeta"]),
     )
 
@@ -641,19 +673,22 @@ def _build_batch_summary(records: list[dict[str, object]]) -> dict[str, object]:
         "schema_version": SCHEMA_VERSION,
         "algorithm": ALGORITHM_NAME,
         "record_count": len(records),
-        "mean_empirical_mean": _mean(empirical_mean_values),
-        "mean_empirical_std": _mean(empirical_std_values),
-        "mean_empirical_mean_std_objective": _mean(empirical_mean_std_objectives),
-        "std_empirical_mean_std_objective": _std(empirical_mean_std_objectives),
+        "mean_empirical_mean": _mean_present(empirical_mean_values),
+        "mean_empirical_std": _mean_present(empirical_std_values),
+        "mean_empirical_mean_std_objective": _mean_present(empirical_mean_std_objectives),
+        "std_empirical_mean_std_objective": _std_present(empirical_mean_std_objectives),
         "mean_empirical_sota_at_T": _mean(empirical_sota_values),
-        "mean_competitive_ratio": _mean(competitive_ratios),
-        "std_competitive_ratio": _std(competitive_ratios),
+        "mean_failure_rate": _mean(failure_rates),
+        "mean_competitive_ratio": _mean_present(competitive_ratios),
+        "std_competitive_ratio": _std_present(competitive_ratios),
         "mean_let_cost": _mean(let_costs),
-        "mean_mean_cost": _mean(mean_costs),
-        "mean_std_cost": _mean(std_costs),
+        "mean_mean_cost": _mean_present(mean_costs),
+        "mean_std_cost": _mean_present(std_costs),
         "mean_policy_iterations": None if not policy_iterations else _mean(policy_iterations),
         "mean_evaluation_iterations": None if not evaluation_iterations else _mean(evaluation_iterations),
         "converged_count": converged_count,
+        "successful_rollout_count": sum(successful_rollout_counts),
+        "failed_rollout_count": sum(failed_rollout_counts),
         "fully_reached_pairs": sum(int(reached == rollouts) for reached, rollouts in zip(reached_counts, rollout_counts)),
         "total_setup_time_s": sum(setup_times),
         "mean_setup_time_s": _mean(setup_times),
@@ -666,6 +701,10 @@ def _build_batch_summary(records: list[dict[str, object]]) -> dict[str, object]:
         "pooled_empirical_std": pooled_empirical_std,
         "pooled_empirical_mean_std_objective": pooled_empirical_mean_std_objective,
         "pooled_mean_std_objective_source": POOLED_MEAN_STD_OBJECTIVE_SOURCE,
+        "audit_penalized_mean": audit_penalized_mean,
+        "audit_penalized_std": audit_penalized_std,
+        "audit_penalized_mean_std_objective": audit_penalized_mean_std_objective,
+        "audit_penalized_mean_std_objective_source": AUDIT_PENALIZED_MEAN_STD_OBJECTIVE_SOURCE,
     }
 
 
@@ -683,7 +722,9 @@ def _empirical_mean_std_from_values(*, empirical_mean: float, empirical_std: flo
     return float(empirical_mean + zeta * empirical_std)
 
 
-def _empirical_mean_std_objective(*, summary: SimulationSummary, zeta: float) -> float:
+def _empirical_mean_std_objective(*, summary: SimulationSummary, zeta: float) -> float | None:
+    if summary.mean_cost is None or summary.std_cost is None:
+        return None
     return _empirical_mean_std_from_values(
         empirical_mean=float(summary.mean_cost),
         empirical_std=float(summary.std_cost),
@@ -698,3 +739,15 @@ def _compute_mean_std_from_costs(costs: list[float]) -> tuple[float, float]:
     mean_cost = sum(abs(cost) for cost in costs) / len(costs)
     variance = max(squared_mean - mean_cost * mean_cost, 0.0)
     return float(mean_cost), float(math.sqrt(variance))
+
+
+def _mean_present(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return _mean(values)
+
+
+def _std_present(values: list[float]) -> float | None:
+    if len(values) < 2:
+        return 0.0 if values else None
+    return _std(values)

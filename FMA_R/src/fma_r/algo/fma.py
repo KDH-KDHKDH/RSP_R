@@ -7,9 +7,9 @@ from typing import Optional
 
 import numpy as np
 
-from fma_r.algo.policy import initialize_policy_let, retrieve_policy_path, run_policy_iteration_paper_like
-from fma_r.eval.metrics import calculate_policy_metrics
-from fma_r.eval.network import build_network
+from fma_r.algo.policy import run_policy_iteration_paper_like
+from fma_r.eval.metrics import calculate_path_metrics
+from fma_r.eval.network import _require_networkx, build_network
 
 
 MAP_NAMES = {
@@ -21,14 +21,22 @@ MAP_NAMES = {
 }
 
 
+_BASELINE_MODULE_CACHE = None
+
+
 def supports_upstream_baseline(map_name: str) -> bool:
     return map_name in MAP_NAMES
+
+
 def _variance_path(project_root: Path, map_name: str) -> Optional[Path]:
     candidate = project_root / "Networks" / map_name / "variance.npy"
     return candidate if candidate.exists() else None
 
 
 def _load_baseline_fma_module(repo_root: Path):
+    global _BASELINE_MODULE_CACHE
+    if _BASELINE_MODULE_CACHE is not None:
+        return _BASELINE_MODULE_CACHE
     try:
         import networkx  # noqa: F401
     except ModuleNotFoundError:
@@ -44,6 +52,7 @@ def _load_baseline_fma_module(repo_root: Path):
         raise ImportError("failed to load baseline FMA module: {}".format(baseline_fma_path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    _BASELINE_MODULE_CACHE = module
     return module
 
 
@@ -118,6 +127,7 @@ def run_public_surrogate_baseline(
     logger=None,
 ):
     started = time.perf_counter()
+    nx = _require_networkx()
     graph = build_rfma_graph(
         project_root=project_root,
         map_name=map_name,
@@ -126,14 +136,16 @@ def run_public_surrogate_baseline(
         variance=variance,
         rng=rng,
     )
-    policy = initialize_policy_let(graph, destination)
-    node_path, reached = retrieve_policy_path(policy, origin, destination)
-    if not reached or len(node_path) < 2:
+    try:
+        node_path = nx.shortest_path(graph, source=origin, target=destination, weight="m1")
+    except nx.NetworkXNoPath as exc:
+        raise ValueError(f"failed to build public LET surrogate path for {map_name}: {origin}->{destination}") from exc
+    if len(node_path) < 2:
         raise ValueError(f"failed to build public LET surrogate path for {map_name}: {origin}->{destination}")
     budget = float(
         tf * sum(float(graph[node_path[index]][node_path[index + 1]]["m1"]) for index in range(len(node_path) - 1))
     )
-    metrics = calculate_policy_metrics(graph, policy, origin, destination, budget)
+    metrics = calculate_path_metrics(graph, node_path, budget)
     variance_vector = np.asarray([float(edge_data["variance"]) for *_nodes, edge_data in graph.edges(data=True)], dtype=float)
     if logger is not None:
         logger.log(
@@ -176,7 +188,7 @@ def run_rfma_reproduction(
         variance=variance,
         rng=rng,
     )
-    policy, metrics, time_s, node_path = run_policy_iteration_paper_like(
+    policy, metrics, time_s, node_path, profile = run_policy_iteration_paper_like(
         graph,
         origin,
         destination,
@@ -190,6 +202,7 @@ def run_rfma_reproduction(
         "metrics": metrics,
         "time_s": float(time_s),
         "node_path": node_path,
+        "profile": profile,
     }
 
 

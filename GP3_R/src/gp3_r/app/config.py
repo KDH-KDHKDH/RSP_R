@@ -429,8 +429,8 @@ def _validate_runtime_for_mode(*, mode: str, runtime: RuntimeConfig) -> RuntimeC
 
 def _validate_solver_backend(value: Any) -> None:
     solver_backend = str(value)
-    if solver_backend != "osqp":
-        raise ValueError("solver_backend must be 'osqp'")
+    if solver_backend not in {"osqp", "cuosqp"}:
+        raise ValueError("solver_backend must be 'osqp' or 'cuosqp'")
 
 
 def _read_source_spec(raw_mapping: Mapping[str, Any]) -> SourceSpec:

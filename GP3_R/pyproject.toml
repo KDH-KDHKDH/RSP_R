@@ -12,7 +12,7 @@ dependencies = [
     "pyyaml",
     "scipy",
     "qpsolvers",
-    "osqp",
+    "osqp[cu12]",
 ]
 
 [tool.pytest.ini_options]

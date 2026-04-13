@@ -1,0 +1,11 @@
+scenario_name: chengdu_weekday_peak_multi_od_official
+benchmark:
+  name: chengdu_weekday_peak_multi_od_v1
+  family: chengdu_multi_od
+  metric_name: sota_lower_bound
+map_name: Chengdu
+network_csv_path: data/datasets/chengdu/weekday_peak/edges.csv
+od_path: data/datasets/chengdu/weekday_peak/odlists.yaml
+od_mode: multi
+train_ods_ref: shared_eval_100
+eval_ods_ref: shared_eval_100

@@ -50,8 +50,8 @@ def test_resume_roundtrip_works_for_short_sioux_run() -> None:
     base_config = {
         "mode": "single",
         "run_name": "template_resume_case",
-        "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.json").resolve()),
-        "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.json").resolve()),
+        "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
+        "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
         "episodes": 100,
         "average_runs": 1,
         "interval": 25,

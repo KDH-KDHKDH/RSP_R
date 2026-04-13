@@ -13,5 +13,5 @@ from ctd_r.app.runner import run_single
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("usage: python CTD_R/scripts/run_single.py <config.json>")
+        raise SystemExit("usage: python CTD_R/scripts/run_single.py <config.yaml>")
     run_single(sys.argv[1])

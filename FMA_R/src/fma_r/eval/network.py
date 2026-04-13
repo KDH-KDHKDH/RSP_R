@@ -95,6 +95,29 @@ def aggregate_moments(link_moments: Moments4, next_node_moments: Moments4) -> Mo
     )
 
 
+def evaluate_path_moments(graph, path) -> Moments4:
+    total_moments: Moments4 = (0.0, 0.0, 0.0, 0.0)
+    if len(path) < 2:
+        return total_moments
+
+    for index in range(len(path) - 2, -1, -1):
+        node = path[index]
+        next_node = path[index + 1]
+        if not graph.has_edge(node, next_node):
+            raise ValueError(f"path edge missing from graph: {node}->{next_node}")
+        edge = graph[node][next_node]
+        total_moments = aggregate_moments(
+            (
+                float(edge["m1"]),
+                float(edge["m2"]),
+                float(edge["m3"]),
+                float(edge["m4"]),
+            ),
+            total_moments,
+        )
+    return total_moments
+
+
 def _policy_nodes_reaching_destination(graph, policy: Dict[int, Optional[int]], destination: int):
     state: Dict[int, int] = {}
     reaches: Dict[int, bool] = {}

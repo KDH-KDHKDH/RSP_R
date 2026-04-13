@@ -10,13 +10,19 @@ import torch.optim as optim
 from torch.distributions import Categorical
 
 from utils.buffer import EpisodeRecord
-from utils.is_utils import rau_from_logp, traj_ratio_from_rau, wis_sum_weights
+from utils.is_utils import rau_from_logp
 from utils.models import Policy
 from utils.torch_utils import _state_tuple_to_tensors
 
 
 def _mask_to_tensor(mask: Any, device: torch.device) -> torch.Tensor:
     return torch.as_tensor(mask, dtype=torch.float32, device=device).view(1, -1)
+
+
+def _sample_weight(sample_weights, index: int, device: torch.device) -> torch.Tensor | None:
+    if sample_weights is None:
+        return None
+    return torch.as_tensor(float(sample_weights[index]), dtype=torch.float32, device=device)
 
 
 class GeneralizedPG(nn.Module):
@@ -138,6 +144,16 @@ class GeneralizedPG(nn.Module):
 class OffGeneralizedPG(GeneralizedPG):
     """Off-policy learner with trajectory-level normalized importance sampling."""
 
+    @staticmethod
+    def _episode_importance_weights(
+        cur_log_prob: torch.Tensor,
+        old_log_prob: torch.Tensor,
+    ) -> torch.Tensor:
+        step_ratios = rau_from_logp(cur_log_prob, old_log_prob, clip_log=2.0).view(-1, 1)
+        cumulative = torch.cumprod(step_ratios, dim=0)
+        normalized = cumulative / cumulative.mean().clamp_min(1e-12)
+        return normalized.clamp(max=5.0)
+
     def get_cur_log_probs(self, episodes: List[EpisodeRecord]) -> List[torch.Tensor]:
         """Recompute current-policy log-prob sequences for every sampled episode."""
 
@@ -163,33 +179,29 @@ class OffGeneralizedPG(GeneralizedPG):
             raise ValueError("OffGeneralizedPG.learn requires `cur_log_probs`.")
         if len(cur_log_probs) != len(episodes):
             raise ValueError("`cur_log_probs` length must match `episodes`.")
+        sample_weights = kwargs.get("sample_weights")
+        if sample_weights is not None and len(sample_weights) != len(episodes):
+            raise ValueError("`sample_weights` length must match `episodes`.")
 
-        trajectory_ratios: List[torch.Tensor] = []
-        packed = []
+        losses = []
 
-        for episode_record, cur_log_prob in zip(episodes, cur_log_probs):
+        for index, (episode_record, cur_log_prob) in enumerate(zip(episodes, cur_log_probs)):
             batch, travel_time_sum, seq_len = self._episode_batch(episode_record)
             if batch is None:
                 continue
 
             old_log_prob = torch.cat(batch.prob).view(seq_len, -1).to(self.device)
             cur_log_prob = cur_log_prob.to(self.device).view(seq_len, -1)
-            step_ratios = rau_from_logp(cur_log_prob, old_log_prob, clip_log=3.0)
-            trajectory_ratio = traj_ratio_from_rau(step_ratios.view(1, -1)).view(())
-
-            trajectory_ratios.append(trajectory_ratio.detach())
-            packed.append((batch, travel_time_sum, cur_log_prob))
-
-        if not packed:
-            return 0.0
-
-        wis_weights = wis_sum_weights(torch.stack(trajectory_ratios).to(self.device)).view(-1)
-        losses = []
-
-        for index, (batch, travel_time_sum, cur_log_prob) in enumerate(packed):
+            correction = self._episode_importance_weights(cur_log_prob, old_log_prob)
             advantage = self._advantage(batch, travel_time_sum, critic)
-            weighted_loss = (-cur_log_prob * advantage.detach()).sum() * wis_weights[index].detach()
+            weighted_loss = (-cur_log_prob * advantage.detach() * correction.detach()).sum()
+            replay_weight = _sample_weight(sample_weights, index, self.device)
+            if replay_weight is not None:
+                weighted_loss = weighted_loss * replay_weight.detach()
             losses.append(weighted_loss.view(1, -1))
+
+        if not losses:
+            return 0.0
 
         self.optimizer.zero_grad()
         loss = torch.cat(losses).mean()

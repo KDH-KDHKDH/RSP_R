@@ -87,17 +87,26 @@ def test_root_anaheim_dataset_builds_diagonal_covariance_from_edge_var() -> None
     assert snapshot.cov[0, 0] > 0.0
 
 
-def test_anaheim_50x50_batch_config_loads_eval50_contract() -> None:
+def test_anaheim_all_to_one_batch_config_loads_eval19_contract() -> None:
     run_config = load_batch_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_50x50_batch.yaml")
 
-    assert run_config.run_name == "anaheim_shared_50x50_batch"
-    assert run_config.scenario_name == "anaheim_shared_50x50_v1"
+    assert run_config.run_name == "anaheim_all_to_one_batch"
+    assert run_config.scenario_name == "anaheim_all_to_one_v1"
     assert run_config.dataset_kind == "root_anaheim_canonical_edges"
-    assert run_config.train_ods_ref == "shared_eval_50"
-    assert run_config.eval_ods_ref == "shared_eval_50"
-    assert len(run_config.od_pairs) == 50
+    assert run_config.train_ods_ref == "shared_all_to_one_eval_19"
+    assert run_config.eval_ods_ref == "shared_all_to_one_eval_19"
+    assert len(run_config.od_pairs) == 19
     assert run_config.benchmark is not None
-    assert run_config.benchmark.name == "anaheim_shared_50x50_v1"
+    assert run_config.benchmark.name == "anaheim_all_to_one_v1"
+
+
+def test_resolve_osqp_algebra_accepts_builtin() -> None:
+    assert gp3_module._resolve_osqp_algebra("osqp") == "builtin"
+
+
+def test_resolve_osqp_algebra_requires_cuda_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gp3_module.osqp, "algebra_available", lambda algebra: False if algebra == "cuda" else True)
+    assert gp3_module._resolve_osqp_algebra("cuosqp") == "builtin"
 
 
 def test_chengdu_approximate_run_succeeds() -> None:
@@ -165,7 +174,7 @@ def test_chengdu_run_path_entrypoint_succeeds() -> None:
 
 
 def test_exact_fallback_can_be_disabled_for_source_style_networks(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gp3_module, "solve_qp", lambda *args, **kwargs: None)
+    monkeypatch.setattr(gp3_module, "_solve_box_qp", lambda *args, **kwargs: None)
     incidence_matrix = np.asarray([[1.0], [-1.0]], dtype=float)
     mu = np.asarray([1.0], dtype=float)
     cov = np.asarray([[1.0]], dtype=float)

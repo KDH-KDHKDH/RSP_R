@@ -1,6 +1,6 @@
-name: anaheim_shared_50x50_v1
+name: anaheim_all_to_one_v1
 network_path: ../../../data/datasets/anaheim/edges.csv
 od_path: ../../../data/datasets/anaheim/odlists.yaml
 dataset_mode: root_anaheim_canonical_edges
-train_ods_ref: shared_eval_50
-eval_ods_ref: shared_eval_50
+train_ods_ref: shared_all_to_one_eval_19
+eval_ods_ref: shared_all_to_one_eval_19

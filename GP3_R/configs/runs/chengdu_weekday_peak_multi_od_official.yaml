@@ -1,7 +1,7 @@
 mode: batch
 run_name: chengdu_weekday_peak_multi_od_official
-scenario: ../scenarios/chengdu_weekday_peak_multi_od_eval100.yaml
-preset: ../presets/gp3_default.yaml
+scenario: ../scenarios/chengdu_weekday_peak_multi_od_official.yaml
+preset: ../presets/gp3_chengdu_multi_od_default.yaml
 od_mode: multi
 output_path: ../../artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/result.json
 benchmark:

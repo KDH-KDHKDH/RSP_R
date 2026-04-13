@@ -4,6 +4,8 @@ import math
 from pathlib import Path
 from time import perf_counter
 
+import torch
+
 from ctd_r.algo.td_learning import SUPPORTED_ALGORITHMS, run_algorithm_suite, write_json_summary
 from ctd_r.app.config import BatchRunConfig, ComparisonEvalConfig, SingleRunConfig, load_single_run_config
 from ctd_r.app.runlog import annotate_runtime_summary, close_runtime_session, create_runtime_session, load_latest_resume_snapshots
@@ -12,6 +14,15 @@ from ctd_r.eval.io import generate_sigma_values, load_canonical_sigma_values, lo
 
 SINGLE_PRIMARY_EVALUATION_CONTRACT = "single_od_empirical_mean_plus_zeta_std_from_post_train_policy_rollouts"
 SINGLE_SUPPLEMENTARY_SUCCESS_EVAL_CONTRACT = "single_od_post_train_success_rate_at_let_path_mean_cost_times_budget_alpha"
+
+
+def _resolve_device(device_cfg: object) -> str:
+    device = str(device_cfg or "auto").strip().lower()
+    if device == "auto":
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    if device.startswith("cuda") and not torch.cuda.is_available():
+        return "cpu"
+    return device
 
 
 def _lognormal_params(mean_value: float, std_value: float) -> dict[str, float]:
@@ -55,6 +66,8 @@ def _resolve_sioux_dataset_mode(config: SingleRunConfig) -> str:
     if network_suffix == ".csv" and trips_suffix == ".csv":
         if config.network_path.parent.name == "chengdu":
             return "root_chengdu_canonical_tables"
+        if config.network_path.parent.name == "anaheim":
+            return "root_anaheim_canonical_tables"
         return "root_siouxfalls_canonical_tables"
     return "ctd_tntp_public"
 
@@ -159,13 +172,18 @@ def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig
                 "destination": summary.get("destination"),
                 "zeta": None if zeta is None else float(zeta),
                 "seed": summary.get("seed"),
-                "requested_device": "cpu",
-                "resolved_device": "cpu",
+                "requested_device": summary.get("requested_device"),
+                "resolved_device": summary.get("resolved_device"),
+                "training_device_requested": summary.get("training_device_requested", summary.get("requested_device")),
+                "training_device_resolved": summary.get("training_device_resolved", summary.get("resolved_device")),
+                "online_eval_device_requested": summary.get("online_eval_device_requested"),
+                "online_eval_device_resolved": summary.get("online_eval_device_resolved"),
                 "setup_time_s": timing.get("setup_time_s"),
                 "offline_time_s": timing.get("offline_time_s"),
                 "online_time_s": timing.get("online_time_s"),
                 "train_time_s": timing.get("train_time_s"),
                 "decision_time_s": timing.get("decision_time_s"),
+                "cpu_after_load_eval_time_s": timing.get("cpu_after_load_eval_time_s"),
                 "total_time_s": timing.get("total_time_s"),
                 "status": "completed",
                 "metric_name": config.benchmark.metric_name,
@@ -199,6 +217,7 @@ def _build_benchmark_rows(summary: dict[str, object], *, config: SingleRunConfig
                 "primary_evaluation_contract": summary.get("primary_evaluation_contract"),
                 "supplementary_success_eval_contract": summary.get("supplementary_success_eval_contract"),
                 "time_contract": summary.get("time_contract"),
+                "device_note": summary.get("device_note"),
             }
         )
     return rows
@@ -322,6 +341,10 @@ def _run_sioux(
     progress_callback=None,
     resume_snapshots=None,
 ) -> dict[str, object]:
+    requested_device = str(config.device or "auto")
+    resolved_device = _resolve_device(requested_device)
+    online_eval_device_requested = str(config.online_eval_device or "cpu")
+    online_eval_device_resolved = _resolve_device(online_eval_device_requested)
     reference_prep_started = perf_counter()
     dataset_mode = _resolve_sioux_dataset_mode(config)
     network = load_tntp_network(Path(config.network_path))
@@ -400,11 +423,16 @@ def _run_sioux(
             "reference_mode": "exact_simple_path_enumeration",
             "reference_mode_runtime": reference_mode,
             "od_demand": trips.demand[int(config.origin)][int(config.destination)],
+            "requested_device": requested_device,
+            "resolved_device": resolved_device,
+            "online_eval_device_requested": online_eval_device_requested,
+            "online_eval_device_resolved": online_eval_device_resolved,
         },
         reference_label="exact_reference_path",
         early_stop=config.early_stop,
         progress_callback=progress_callback,
         resume_snapshots=resume_snapshots,
+        device=resolved_device,
     )
     training_time_s = perf_counter() - training_started
     evaluation_started = perf_counter()
@@ -424,6 +452,13 @@ def _run_sioux(
     summary["primary_evaluation_contract"] = SINGLE_PRIMARY_EVALUATION_CONTRACT
     summary["supplementary_success_eval_contract"] = SINGLE_SUPPLEMENTARY_SUCCESS_EVAL_CONTRACT
     summary["time_contract"] = "reference_prep_plus_offline_train_plus_online_eval"
+    summary["requested_device"] = requested_device
+    summary["resolved_device"] = resolved_device
+    summary["training_device_requested"] = requested_device
+    summary["training_device_resolved"] = resolved_device
+    summary["online_eval_device_requested"] = online_eval_device_requested
+    summary["online_eval_device_resolved"] = online_eval_device_resolved
+    summary["device_note"] = "torch_q_table_training_plus_cpu_online_eval"
     summary["reference_mode"] = reference_mode
     summary["let_path"] = {
         "edge_ids": list(let_path.edge_ids),
@@ -455,6 +490,7 @@ def _run_sioux(
         "evaluation_time_s": evaluation_time_s,
         "offline_time_s": training_time_s,
         "online_time_s": evaluation_time_s,
+        "cpu_after_load_eval_time_s": evaluation_time_s if online_eval_device_resolved == "cpu" else None,
         "total_time_s": reference_prep_time_s + training_time_s + evaluation_time_s,
     }
     _apply_standard_timing(summary)
@@ -562,4 +598,6 @@ def single_config_from_batch(
         nu=config.nu,
         comparison_eval=config.comparison_eval,
         benchmark=config.benchmark,
+        device=config.device,
+        online_eval_device=config.online_eval_device,
     )

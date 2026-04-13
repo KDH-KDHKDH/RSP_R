@@ -67,8 +67,10 @@ def _resolve_dataset_mode(*, csv_path: str) -> str:
     resolved = Path(csv_path).resolve()
     if resolved == (REPO_ROOT / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
         return "root_siouxfalls_canonical_edges"
-    if resolved.parent == (REPO_ROOT / "data" / "datasets" / "chengdu").resolve():
+    if (REPO_ROOT / "data" / "datasets" / "chengdu").resolve() in resolved.parents:
         return "root_chengdu_canonical_edges"
+    if resolved == (REPO_ROOT / "data" / "datasets" / "anaheim" / "edges.csv").resolve():
+        return "root_anaheim_canonical_edges"
     return "root_shared_dataset_edges"
 
 
@@ -132,11 +134,16 @@ def _build_benchmark_rows(result: dict, *, benchmark: dict | None) -> list[dict[
             "seed": result.get("seed"),
             "requested_device": result.get("requested_device"),
             "resolved_device": result.get("resolved_device"),
+            "training_device_requested": result.get("training_device_requested", result.get("requested_device")),
+            "training_device_resolved": result.get("training_device_resolved", result.get("resolved_device")),
+            "online_eval_device_requested": result.get("online_eval_device_requested"),
+            "online_eval_device_resolved": result.get("online_eval_device_resolved"),
             "setup_time_s": timing.get("setup_time_s"),
             "offline_time_s": timing.get("offline_time_s"),
             "online_time_s": timing.get("online_time_s"),
             "train_time_s": timing.get("train_time_s"),
             "decision_time_s": timing.get("decision_time_s"),
+            "cpu_after_load_eval_time_s": timing.get("cpu_after_load_eval_time_s"),
             "total_time_s": timing.get("total_time_s"),
             "status": "completed",
             "metric_name": str(benchmark.get("metric_name", "metric")),
@@ -169,6 +176,14 @@ def _build_benchmark_rows(result: dict, *, benchmark: dict | None) -> list[dict[
             "dataset_mode": result.get("dataset_mode"),
             "evaluation_contract": result.get("evaluation_contract"),
             "time_contract": result.get("time_contract"),
+            "device_note": result.get("device_note"),
+            "supplementary_unseen_eval_ods_ref": result.get("supplementary_unseen_eval_ods_ref"),
+            "supplementary_unseen_od_count": result.get("supplementary_unseen_od_count"),
+            "supplementary_unseen_metric_name": result.get("supplementary_unseen_metric_name"),
+            "supplementary_unseen_metric_value": result.get("supplementary_unseen_metric_value"),
+            "supplementary_unseen_metric_std": result.get("supplementary_unseen_metric_std"),
+            "supplementary_unseen_evaluation_contract": result.get("supplementary_unseen_evaluation_contract"),
+            "supplementary_unseen_eval_time_s": timing.get("supplementary_unseen_eval_time_s"),
         }
     ]
 
@@ -200,11 +215,13 @@ def _attach_benchmark_report(result: dict, *, benchmark: dict | None, result_pat
                     "records": result.get("records"),
                     "best_metric": result.get("best_metric"),
                     "train_mean_score": result.get("train_mean_score"),
+                    "supplementary_unseen_records": result.get("supplementary_unseen_records"),
                     "paper_supports_unseen_destination": PAPER_SUPPORTS_UNSEEN_DESTINATION,
                     "reproduction_supports_unseen_destination": REPRODUCTION_SUPPORTS_UNSEEN_DESTINATION,
                     "capability_mismatch_note": CAPABILITY_MISMATCH_NOTE,
                     "train_ods_ref": result.get("train_ods_ref"),
                     "eval_ods_ref": result.get("eval_ods_ref"),
+                    "supplementary_unseen_eval_ods_ref": result.get("supplementary_unseen_eval_ods_ref"),
                 },
             },
             ensure_ascii=False,
@@ -253,7 +270,7 @@ def _evaluate_loaded_model(
     alpha_train: float,
     time_budget: float,
     policy_mode: str,
-    device: str,
+    online_eval_device: str,
     loss_type: str,
     eval_cfg: dict,
     eval_alphas,
@@ -275,7 +292,7 @@ def _evaluate_loaded_model(
             lr=float(trainer_cfg.get("lr", 1e-2)),
             mode=policy_mode,
             with_critic=bool(trainer_cfg.get("with_critic", True)),
-            device=device,
+            device=online_eval_device,
             loss_type=loss_type,
             logger=logger,
         )
@@ -312,6 +329,8 @@ def execute_run_config(config: dict) -> dict:
     loss_type = str(config.get("loss_type", "mse"))
     requested_device = str(config.get("device", "auto"))
     device = resolve_device(requested_device)
+    online_eval_device_requested = str(config.get("online_eval_device", "cpu"))
+    online_eval_device = resolve_device(online_eval_device_requested)
     set_seed(seed, deterministic=deterministic)
 
     dataset_cfg = config["dataset"]
@@ -358,6 +377,7 @@ def execute_run_config(config: dict) -> dict:
             deterministic=deterministic,
             mode=policy_mode,
             device=device,
+            online_eval_device=online_eval_device,
             loss_type=loss_type,
             log_path=logger.log_path,
         )
@@ -530,7 +550,7 @@ def execute_run_config(config: dict) -> dict:
             alpha_train=alpha_train,
             time_budget=time_budget,
             policy_mode=policy_mode,
-            device=device,
+            online_eval_device=online_eval_device,
             loss_type=loss_type,
             eval_cfg=eval_cfg,
             eval_alphas=eval_alphas,
@@ -562,6 +582,10 @@ def execute_run_config(config: dict) -> dict:
             "eval_ods_ref": config.get("eval_ods_ref"),
             "requested_device": requested_device,
             "resolved_device": device,
+            "training_device_requested": requested_device,
+            "training_device_resolved": device,
+            "online_eval_device_requested": online_eval_device_requested,
+            "online_eval_device_resolved": online_eval_device,
             "config_path": config["config_path"],
             "scenario_path": config["scenario_path"],
             "preset_path": config["preset_path"],
@@ -569,6 +593,7 @@ def execute_run_config(config: dict) -> dict:
             "dataset_mode": dataset_mode,
             "evaluation_contract": "loaded_policy_mean_score_eval",
             "time_contract": "offline_warm_start_plus_train_online_eval",
+            "device_note": "after_load_eval_uses_online_eval_device",
             "origin": origin,
             "destination": destination,
             "train_od_count": len(train_ods),
@@ -584,6 +609,7 @@ def execute_run_config(config: dict) -> dict:
             "stopped_early": bool(train_out.get("stopped_early", False)),
             "best_metric": float(train_out.get("best_metric", 0.0)),
             "best_step": int(train_out.get("best_step", 0)),
+            "checkpoint_source": load_source,
             "checkpoint_path": load_path,
             "last_checkpoint_path": last_ckpt_path,
             "best_checkpoint_path": best_ckpt_path,
@@ -593,6 +619,7 @@ def execute_run_config(config: dict) -> dict:
                 "train_time_s": train_time_s,
                 "after_train_eval_time_s": after_train_eval_time_s,
                 "after_load_eval_time_s": after_load_eval_time_s,
+                "cpu_after_load_eval_time_s": after_load_eval_time_s if online_eval_device == "cpu" else None,
                 "offline_time_s": warm_start_time_s + train_time_s,
                 "online_time_s": after_train_eval_time_s + after_load_eval_time_s,
                 "total_time_s": warm_start_time_s + train_time_s + after_train_eval_time_s + after_load_eval_time_s,

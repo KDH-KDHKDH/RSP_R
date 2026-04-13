@@ -31,8 +31,8 @@ def test_run_matrix_executes_batch_refs() -> None:
             {
                 "mode": "batch",
                 "run_name": "matrix_batch_case",
-                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.json").resolve()),
-                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.json").resolve()),
+                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
                 "episodes": 40,
                 "average_runs": 1,
                 "interval": 20,
@@ -73,7 +73,7 @@ def test_run_matrix_executes_batch_refs() -> None:
 
 
 def test_load_matrix_run_config_reads_formal_shared_benchmark_matrix() -> None:
-    config = load_matrix_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_shared_benchmark_matrix.json")
+    config = load_matrix_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_shared_benchmark_matrix.yaml")
     assert config.matrix_name == "sioux_shared_benchmark_matrix"
     assert len(config.run_refs) == 1
     assert config.output_path.as_posix().endswith(
@@ -89,8 +89,8 @@ def test_run_matrix_writes_benchmark_report_for_benchmark_rows() -> None:
             {
                 "mode": "batch",
                 "run_name": "matrix_shared_batch_case",
-                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_shared_benchmark_batch.json").resolve()),
-                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.json").resolve()),
+                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_shared_benchmark_batch.yaml").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
                 "episodes": 40,
                 "average_runs": 1,
                 "interval": 20,

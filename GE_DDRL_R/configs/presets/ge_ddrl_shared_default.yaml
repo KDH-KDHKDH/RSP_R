@@ -1,5 +1,7 @@
 algorithm: GE-DDRL
 seed: 7
+device: cuda
+online_eval_device: cpu
 rsp_parameter: 1.05
 episodes: 200
 train_episodes: 8

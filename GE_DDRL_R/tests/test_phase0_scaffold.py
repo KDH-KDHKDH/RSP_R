@@ -90,15 +90,22 @@ def test_loaders_parse_shared_defaults() -> None:
     assert single["benchmark"]["name"] == "siouxfalls_shared_v1"
     assert single["benchmark"]["metric_name"] == "empirical_sota_at_T"
     assert single["dataset_mode"] == "root_siouxfalls_canonical_edges"
-    assert single["od_pairs"] == [[1, 24]]
-    assert single["origin"] == 1
-    assert single["destination"] == 24
+    assert single["od_pairs"] == [[2, 13]]
+    assert single["origin"] == 2
+    assert single["destination"] == 13
+    assert single["device"] == "cuda"
+    assert single["online_eval_device"] == "cpu"
 
     batch = load_run_config(PROJECT_ROOT / "configs/runs/sioux_shared_benchmark_batch.yaml")
     assert batch["mode"] == "batch"
-    assert batch["od_pairs"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
+    assert sorted(batch["train_od_pairs"]) == [[origin, 22] for origin in range(1, 11)]
+    assert sorted(batch["eval_od_pairs"]) == [[origin, 22] for origin in range(11, 21)]
+    assert sorted(batch["od_pairs"]) == [[origin, 22] for origin in range(11, 21)]
+    assert batch["supplementary_unseen_eval_od_pairs"] == []
     assert batch["origin"] is None
     assert batch["destination"] is None
+    assert batch["device"] == "cuda"
+    assert batch["online_eval_device"] == "cpu"
 
     matrix = load_matrix_config(PROJECT_ROOT / "configs/runs/sioux_shared_benchmark_matrix.yaml")
     assert matrix["mode"] == "matrix"
@@ -119,6 +126,47 @@ def test_root_canonical_network_loader_reads_canonical_variance() -> None:
     assert network.network_path.endswith("data/datasets/siouxfalls/edges.csv")
     assert network.node_count == 24
     assert network.edge_count == 76
+    assert network.edges[0].edge_id == int(first_row["edge_id"])
+    assert network.edges[0].mean_cost == float(first_row["cost_mean"])
+    assert network.edges[0].std_cost == float(first_row["cost_std"])
+
+
+def test_loaders_parse_anaheim_smoke_defaults() -> None:
+    single = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_smoke.yaml")
+    assert single["mode"] == "single"
+    assert single["run_name"] == "anaheim_shared_smoke"
+    assert single["benchmark"]["name"] == "anaheim_shared_v1"
+    assert single["dataset_mode"] == "root_anaheim_canonical_edges"
+    assert single["od_pairs"] == [[4, 2]]
+    assert single["origin"] == 4
+    assert single["destination"] == 2
+
+
+def test_loaders_parse_anaheim_all_to_one_batch_defaults() -> None:
+    batch = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_50x50_batch.yaml")
+    assert batch["mode"] == "batch"
+    assert batch["run_name"] == "anaheim_all_to_one_batch"
+    assert batch["benchmark"]["name"] == "anaheim_all_to_one_v1"
+    assert batch["dataset_mode"] == "root_anaheim_canonical_edges"
+    assert batch["train_ods_ref"] == "shared_all_to_one_train_18"
+    assert batch["eval_ods_ref"] == "shared_all_to_one_eval_19"
+    assert len(batch["train_od_pairs"]) == 18
+    assert len(batch["eval_od_pairs"]) == 19
+
+
+def test_root_anaheim_network_loader_reads_canonical_variance() -> None:
+    network = load_network_data(
+        network_path="data/datasets/anaheim/edges.csv",
+        dataset_mode="root_anaheim_canonical_edges",
+        rsp_parameter=1.05,
+    )
+    with (PROJECT_ROOT.parent / "data/datasets/anaheim/edges.csv").open(
+        encoding="utf-8", newline=""
+    ) as handle:
+        first_row = next(csv.DictReader(handle))
+    assert network.network_path.endswith("data/datasets/anaheim/edges.csv")
+    assert network.node_count == 416
+    assert network.edge_count == 914
     assert network.edges[0].edge_id == int(first_row["edge_id"])
     assert network.edges[0].mean_cost == float(first_row["cost_mean"])
     assert network.edges[0].std_cost == float(first_row["cost_std"])
@@ -221,18 +269,23 @@ def test_batch_run_aggregates_single_od_reports() -> None:
 
         assert result["mode"] == "batch"
         assert result["metric_name"] == "empirical_sota_at_T"
-        assert result["record_count"] == 5
-        assert result["od_pair_count"] == 5
+        assert result["train_od_count"] == 10
+        assert result["eval_od_count"] == 10
+        assert result["record_count"] == 10
+        assert result["od_pair_count"] == 10
+        assert result["train_ods_ref"] == "shared_generalization_train_10"
+        assert result["eval_ods_ref"] == "shared_generalization_eval_10"
+        assert result["supplementary_unseen_eval_ods_ref"] is None
+        assert result["supplementary_unseen_od_count"] == 0
+        assert result["supplementary_unseen_metric_name"] is None
         assert result["summary"]["metric_name"] == "empirical_sota_at_T"
         assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
-        assert result["evaluation_contract"] == "shared_eval_aggregate_of_single_training_core_runs"
-        assert result["time_contract"] == "batch_wall_time_with_child_time_sums"
+        assert result["evaluation_contract"] == "shared_destination_single_model_eval_on_disjoint_eval_ods"
+        assert result["time_contract"] == "shared_training_plus_eval_wall_time"
         assert result_path.is_file()
         assert benchmark_report_path.is_file()
-
-        child_paths = [Path(record["result_path"]) for record in result["records"]]
-        assert all(path.is_file() for path in child_paths)
-        assert all("children" in path.as_posix() for path in child_paths)
+        assert all(record["destination"] == 22 for record in result["records"])
+        assert all("success_rate" in record for record in result["records"])
 
         benchmark_report = json.loads(benchmark_report_path.read_text(encoding="utf-8"))
         assert benchmark_report["report_kind"] == "batch"
@@ -240,8 +293,9 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert benchmark_report["benchmark_name"] == "siouxfalls_shared_v1"
         assert benchmark_report["benchmark_rows"][0]["metric_name"] == "empirical_sota_at_T"
         assert benchmark_report["benchmark_rows"][0]["task_family"] == "Universal"
-        assert benchmark_report["benchmark_rows"][0]["record_count"] == 5
-        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 5
+        assert benchmark_report["benchmark_rows"][0]["record_count"] == 10
+        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 10
+        assert benchmark_report["benchmark_rows"][0]["supplementary_unseen_metric_name"] is None
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -340,6 +394,8 @@ def test_chengdu_single_contract_loads_root_canonical_edges() -> None:
     assert config["origin"] == 1
     assert config["destination"] == 81
     assert config["od_path"].endswith("data/datasets/chengdu/weekday_peak/odlists.yaml")
+    assert config["device"] == "cuda"
+    assert config["online_eval_device"] == "cpu"
     assert network.edge_count == 5943
     assert network.node_count == 1902
 

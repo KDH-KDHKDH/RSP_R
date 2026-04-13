@@ -188,6 +188,7 @@ def run_batch(config: Union[PathLike, BatchRunConfig]) -> Dict[str, object]:
                     dataset_kind=resolved_config.dataset_kind,
                     dataset_options=resolved_config.dataset_options,
                     source=resolved_config.source,
+                    solver_backend=resolved_config.solver_backend,
                 )
                 records.append(record)
                 session.logger.log(
@@ -215,6 +216,9 @@ def run_batch(config: Union[PathLike, BatchRunConfig]) -> Dict[str, object]:
                 "gap_tolerance": resolved_config.gap_tolerance,
                 "max_iterations": resolved_config.max_iterations,
                 "solver_backend": resolved_config.solver_backend,
+                "requested_device": records[0].get("requested_device", "cuda" if resolved_config.solver_backend == "cuosqp" else "cpu") if records else ("cuda" if resolved_config.solver_backend == "cuosqp" else "cpu"),
+                "solver_backend_resolved": records[0].get("solver_backend_resolved", resolved_config.solver_backend) if records else resolved_config.solver_backend,
+                "resolved_device": records[0].get("resolved_device", "cuda" if resolved_config.solver_backend == "cuosqp" else "cpu") if records else ("cuda" if resolved_config.solver_backend == "cuosqp" else "cpu"),
                 "dataset_options": dict(resolved_config.dataset_options),
                 **_source_payload(resolved_config.source),
                 **_comparison_contract_payload(
@@ -233,7 +237,7 @@ def run_batch(config: Union[PathLike, BatchRunConfig]) -> Dict[str, object]:
                 "timing": {
                     "offline_time_s": offline_time_s,
                     "online_time_s": online_time_s,
-                    "decision_time_s": offline_time_s,
+                    "decision_time_s": online_time_s,
                     "total_time_s": total_time_s,
                 },
                 "log_path": str(session.logger.log_path),
@@ -522,6 +526,9 @@ def _build_single_result(
         "gap_tolerance": config.gap_tolerance,
         "max_iterations": config.max_iterations,
         "solver_backend": config.solver_backend,
+        "solver_backend_resolved": algorithm_result.get("solver_backend_resolved", config.solver_backend),
+        "requested_device": algorithm_result.get("requested_device", "cuda" if config.solver_backend == "cuosqp" else "cpu"),
+        "resolved_device": algorithm_result.get("resolved_device", "cuda" if config.solver_backend == "cuosqp" else "cpu"),
         "dataset_options": dict(config.dataset_options),
         **_source_payload(config.source),
         **_comparison_contract_payload(
@@ -567,7 +574,7 @@ def _build_single_result(
             "solve_time_s": solve_time_s,
             "offline_time_s": solve_time_s,
             "online_time_s": evaluation_time_s,
-            "decision_time_s": solve_time_s,
+            "decision_time_s": evaluation_time_s,
             "total_time_s": solve_time_s + evaluation_time_s,
         },
         "log_path": str(log_path),
@@ -591,6 +598,7 @@ def _build_record(
     dataset_kind: str,
     dataset_options: Mapping[str, object],
     source: SourceSpec,
+    solver_backend: str,
 ) -> Dict[str, object]:
     path = algorithm_result["path"]
     return {
@@ -600,6 +608,10 @@ def _build_record(
         "zeta": zeta,
         "budget_alpha": budget_alpha,
         "evaluation_samples": evaluation_samples,
+        "solver_backend": solver_backend,
+        "solver_backend_resolved": algorithm_result.get("solver_backend_resolved", solver_backend),
+        "requested_device": algorithm_result.get("requested_device", "cuda" if solver_backend == "cuosqp" else "cpu"),
+        "resolved_device": algorithm_result.get("resolved_device", "cuda" if solver_backend == "cuosqp" else "cpu"),
         **_comparison_contract_payload(dataset_kind=dataset_kind, dataset_options=dataset_options, source=source, mode="batch"),
         "path_edge_indices": format_edge_ids_1based(path),
         "path_node_sequence": format_node_ids_1based(path),
@@ -622,7 +634,7 @@ def _build_record(
             "solve_time_s": solve_time_s,
             "offline_time_s": solve_time_s,
             "online_time_s": evaluation_time_s,
-            "decision_time_s": solve_time_s,
+            "decision_time_s": evaluation_time_s,
             "total_time_s": solve_time_s + evaluation_time_s,
         },
     }
@@ -688,8 +700,12 @@ def _build_benchmark_rows(*, result: Mapping[str, object], benchmark: BenchmarkC
             "destination": None if is_batch else result.get("destination"),
             "zeta": result.get("zeta"),
             "seed": None,
-            "requested_device": "cpu",
-            "resolved_device": "cpu",
+            "requested_device": result.get("requested_device", "cpu"),
+            "resolved_device": result.get("resolved_device", "cpu"),
+            "training_device_requested": result.get("requested_device", "cpu"),
+            "training_device_resolved": result.get("resolved_device", "cpu"),
+            "solver_backend": result.get("solver_backend"),
+            "solver_backend_resolved": result.get("solver_backend_resolved", result.get("solver_backend")),
             "setup_time_s": None,
             "offline_time_s": timing.get("offline_time_s"),
             "online_time_s": timing.get("online_time_s"),
@@ -800,6 +816,8 @@ def _infer_covariance_mode(*, dataset_kind: str, dataset_options: Mapping[str, o
     if dataset_kind == "root_siouxfalls_canonical_edges":
         return "diagonal_from_edge_cost_var"
     if dataset_kind == "root_chengdu_canonical_edges":
+        return "diagonal_from_edge_cost_var"
+    if dataset_kind == "root_anaheim_canonical_edges":
         return "diagonal_from_edge_cost_var"
     if dataset_kind == "gp3_source_dataset":
         return "full_covariance_from_source"

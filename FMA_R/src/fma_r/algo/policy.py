@@ -3,7 +3,7 @@ from typing import Dict, Optional, Tuple
 
 import numpy as np
 
-from fma_r.eval.metrics import calculate_policy_metrics
+from fma_r.eval.metrics import calculate_path_metrics
 from fma_r.eval.network import _require_networkx
 
 
@@ -56,15 +56,27 @@ def run_policy_iteration_paper_like(
     rng=None,
     logger=None,
 ):
-    nx = _require_networkx()
     random = rng if rng is not None else np.random
     start_time = time.perf_counter()
 
     policy = initialize_policy_let(graph, destination)
+    reachable_nodes = set(policy)
     path, ok = retrieve_policy_path(policy, origin, destination)
     explored = {tuple(path)} if ok else set()
+    evaluation_time_s = 0.0
+    search_time_s = 0.0
+    candidate_count = 0
+    improved_count = 0
 
-    best_metrics = calculate_policy_metrics(graph, policy, origin, destination, budget)
+    def evaluate_path(path_to_evaluate):
+        nonlocal evaluation_time_s
+        started = time.perf_counter()
+        metrics = calculate_path_metrics(graph, path_to_evaluate, budget)
+        evaluation_time_s += time.perf_counter() - started
+        return metrics
+
+    best_metrics = evaluate_path(path)
+    best_path = list(path)
     best_delay = best_metrics["delay_bound"]
     _emit(
         logger,
@@ -83,6 +95,8 @@ def run_policy_iteration_paper_like(
             break
 
         new_policy = None
+        candidate_path = current_path
+        search_started = time.perf_counter()
         for _ in range(int(max_attempts)):
             random_node_idx = int(random.choice(len(current_path) - 1))
             node = current_path[random_node_idx]
@@ -94,9 +108,7 @@ def run_policy_iteration_paper_like(
             if next_node == current_path[random_node_idx + 1]:
                 continue
 
-            try:
-                nx.shortest_path_length(graph, source=next_node, target=destination, weight="m1")
-            except nx.NetworkXNoPath:
+            if next_node not in reachable_nodes:
                 continue
 
             candidate = dict(policy)
@@ -111,12 +123,14 @@ def run_policy_iteration_paper_like(
             explored.add(tuple(candidate_path))
             new_policy = candidate
             break
+        search_time_s += time.perf_counter() - search_started
 
         if new_policy is None:
             _emit(logger, "reproduction_stop", iteration=iteration, reason="no_new_policy")
             break
 
-        candidate_metrics = calculate_policy_metrics(graph, new_policy, origin, destination, budget)
+        candidate_count += 1
+        candidate_metrics = evaluate_path(candidate_path)
         candidate_delay = float(candidate_metrics["delay_bound"])
         improved = candidate_delay < best_delay
         _emit(
@@ -130,6 +144,9 @@ def run_policy_iteration_paper_like(
         if candidate_metrics["delay_bound"] < best_delay:
             policy = new_policy
             best_delay = candidate_metrics["delay_bound"]
+            best_metrics = candidate_metrics
+            best_path = list(candidate_path)
+            improved_count += 1
             _emit(
                 logger,
                 "reproduction_improved",
@@ -139,7 +156,14 @@ def run_policy_iteration_paper_like(
 
     elapsed = time.perf_counter() - start_time
     final_path, _ = retrieve_policy_path(policy, origin, destination)
-    final_metrics = calculate_policy_metrics(graph, policy, origin, destination, budget)
+    final_metrics = best_metrics if final_path == best_path else evaluate_path(final_path)
+    profile = {
+        "policy_evaluation_time_s": float(evaluation_time_s),
+        "candidate_search_time_s": float(search_time_s),
+        "candidate_count": int(candidate_count),
+        "improved_count": int(improved_count),
+        "non_evaluation_time_s": float(max(elapsed - evaluation_time_s, 0.0)),
+    }
     _emit(
         logger,
         "reproduction_final",
@@ -148,8 +172,10 @@ def run_policy_iteration_paper_like(
         on_time_true=float(final_metrics["on_time_true"]),
         on_time_lower=float(final_metrics["on_time_lower"]),
         node_path=current_path_to_string(final_path),
+        policy_evaluation_time_s=float(evaluation_time_s),
+        candidate_search_time_s=float(search_time_s),
     )
-    return policy, final_metrics, elapsed, final_path
+    return policy, final_metrics, elapsed, final_path, profile
 
 
 def _emit(logger, event: str, **fields: object) -> None:

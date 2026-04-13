@@ -1,0 +1,20 @@
+episodes: 6000
+average_runs: 3
+interval: 50
+epsilon: 0.5
+zeta: 1.0
+alpha: 0.01
+beta: 0.0003
+lambda_mean: 0.8
+lambda_variance: 1.0
+seed: 0
+algorithms:
+  - ctd_lambda
+device: cuda
+online_eval_device: cpu
+comparison_eval:
+  enabled: true
+  evaluation_episodes: 2048
+  budget_alpha: 1.05
+  budget_source: let_path_mean_cost
+  seed_offset: 100000

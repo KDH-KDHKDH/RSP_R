@@ -35,12 +35,12 @@ class FakeBaselineMap:
 
 class FakeBaselineSolver:
     def __init__(self, map_obj, budget, K):
-        assert map_obj.updated_od == [1, 24]
+        assert map_obj.updated_od == [8, 16]
         assert budget == 13.5
         assert K == 180
 
     def policy_iteration(self):
-        return 0.61, 0.47, 0.12, [0, 1, 2, 23], [1, 2, 3]
+        return 0.61, 0.47, 0.12, [7, 8, 9, 15], [1, 2, 3]
 
 
 class FakeBaselineModule:
@@ -59,8 +59,8 @@ class FixedChoiceRng:
 def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budget, kappa, K, network_csv_path, variance, rng=None):
     assert Path(project_root) == PROJECT_ROOT
     assert map_name == "SiouxFalls"
-    assert origin == 1
-    assert destination == 24
+    assert origin == 8
+    assert destination == 16
     assert budget == 13.5
     assert kappa == 0.3
     assert K == 180
@@ -68,14 +68,21 @@ def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budg
     assert np.array_equal(variance, np.array([1.0, 2.0, 3.0]))
     assert rng is not None
     return {
-        "policy": {1: 3},
+        "policy": {8: 9},
         "metrics": {
             "on_time_true": 0.63,
             "delay_bound": 0.44,
             "on_time_lower": 0.56,
         },
         "time_s": 0.08,
-        "node_path": [1, 2, 3, 24],
+        "node_path": [8, 9, 10, 16],
+        "profile": {
+            "policy_evaluation_time_s": 0.05,
+            "candidate_search_time_s": 0.01,
+            "candidate_count": 4,
+            "improved_count": 1,
+            "non_evaluation_time_s": 0.02,
+        },
     }
 
 
@@ -84,8 +91,8 @@ def test_load_run_config_merges_layers() -> None:
     assert config["run_name"] == "sioux_shared_smoke"
     assert config["scenario_name"] == "sioux_shared_smoke"
     assert config["map_name"] == "SiouxFalls"
-    assert config["origin"] == 1
-    assert config["destination"] == 24
+    assert config["origin"] == 8
+    assert config["destination"] == 16
     assert config["kappa"] == 0.3
     assert config["tf"] == 1.35
     assert config["K"] == 180
@@ -122,14 +129,14 @@ def test_load_run_config_reads_anaheim_single_smoke_contract() -> None:
 
 def test_load_run_config_reads_anaheim_50x50_batch_contract() -> None:
     config = load_run_config("FMA_R/configs/runs/anaheim_shared_50x50_batch.yaml")
-    assert config["run_name"] == "anaheim_shared_50x50_batch"
-    assert config["scenario_name"] == "anaheim_shared_50x50_v1"
+    assert config["run_name"] == "anaheim_all_to_one_batch"
+    assert config["scenario_name"] == "anaheim_all_to_one_v1"
     assert config["map_name"] == "Anaheim"
-    assert config["train_ods_ref"] == "shared_eval_50"
-    assert config["eval_ods_ref"] == "shared_eval_50"
+    assert config["train_ods_ref"] == "shared_all_to_one_eval_19"
+    assert config["eval_ods_ref"] == "shared_all_to_one_eval_19"
     assert config["od_path"].endswith("data/datasets/anaheim/odlists.yaml")
     assert config["network_csv_path"] == "data/datasets/anaheim/edges.csv"
-    assert len(config["od_pairs"]) == 50
+    assert len(config["od_pairs"]) == 19
 
 
 def test_public_surrogate_baseline_runs_on_canonical_csv() -> None:
@@ -194,6 +201,8 @@ def test_run_single_writes_result_and_log(monkeypatch) -> None:
     assert Path(result["benchmark_report_path"]).is_file()
     assert result["timing"]["reference_time_s"] >= 0.0
     assert result["timing"]["reproduction_time_s"] >= 0.0
+    assert result["timing"]["policy_evaluation_time_s"] == pytest.approx(0.05)
+    assert result["timing"]["candidate_search_time_s"] == pytest.approx(0.01)
     assert result_path.is_file()
     assert log_path.is_file()
 
@@ -224,8 +233,9 @@ def test_run_single_writes_result_and_log(monkeypatch) -> None:
     saved = json.loads(result_path.read_text(encoding="utf-8"))
     assert saved["run_name"] == "sioux_shared_smoke"
     assert saved["train_ods_ref"] == "shared_eval"
-    assert saved["baseline"]["node_path"] == [1, 2, 3, 24]
+    assert saved["baseline"]["node_path"] == [8, 9, 10, 16]
     assert saved["reproduction"]["metrics"]["g_delay_bound"] == 0.44
+    assert saved["reproduction"]["profile"]["policy_evaluation_time_s"] == pytest.approx(0.05)
 
     log_text = log_path.read_text(encoding="utf-8")
     assert "run_start" in log_text

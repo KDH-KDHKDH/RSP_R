@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
-from qpsolvers import solve_qp
+import osqp
 from scipy import sparse
 
 from gp3_r.eval.network import NetworkData, PathMetrics, edge_vector_array, enumerate_simple_paths, path_metrics_from_edge_ids, shortest_path, shortest_path_between
@@ -23,6 +23,15 @@ class VariancePathResult:
     used_fallback: bool
 
 
+@dataclass(frozen=True)
+class SolverRuntime:
+    requested_backend: str
+    resolved_backend: str
+    requested_device: str
+    resolved_device: str
+    osqp_algebra: str
+
+
 def run_gp3(
     network: NetworkData,
     zeta: float,
@@ -32,8 +41,9 @@ def run_gp3(
     progress_callback: Optional[Callable[[Dict[str, object]], None]] = None,
     initial_state: Optional[Dict[str, object]] = None,
 ) -> Dict[str, object]:
-    if solver_backend != "osqp":
+    if solver_backend not in {"osqp", "cuosqp"}:
         raise ValueError("unsupported solver_backend: %s" % solver_backend)
+    solver_runtime = _resolve_solver_runtime(solver_backend)
 
     mean_vector = network.mu.reshape(-1, 1)
     covariance = np.asarray(network.cov, dtype=float)
@@ -46,7 +56,7 @@ def run_gp3(
         let_path = shortest_path(network, zeta=zeta)
         if progress_callback is not None:
             progress_callback(_initial_snapshot(event="let_ready", path=let_path, zeta=zeta))
-        variance_result = _solve_simple_path_least_variance(network=network, solver_backend=solver_backend, fallback_path=let_path)
+        variance_result = _solve_simple_path_least_variance(network=network, solver_runtime=solver_runtime, fallback_path=let_path)
         variance_path = variance_result.path
         if progress_callback is not None:
             progress_callback(
@@ -101,7 +111,7 @@ def run_gp3(
             travel_budget=candidate_t,
             fallback_path=best_path,
             zeta=zeta,
-            solver_backend=solver_backend,
+            solver_runtime=solver_runtime,
         )
         if step_result.used_fallback:
             qp_fallback_count += 1
@@ -185,6 +195,9 @@ def run_gp3(
         "gap_history": gap_history,
         "qp_fallback_count": qp_fallback_count,
         "solver_backend": solver_backend,
+        "solver_backend_resolved": solver_runtime.resolved_backend,
+        "requested_device": solver_runtime.requested_device,
+        "resolved_device": solver_runtime.resolved_device,
         "status": status,
         "gap_tolerance": gap_tolerance,
         "max_iterations": max_iterations,
@@ -209,13 +222,13 @@ def _initial_snapshot(*, event: str, path: PathMetrics, zeta: float) -> Dict[str
     }
 
 
-def _solve_simple_path_least_variance(network: NetworkData, solver_backend: str, fallback_path: PathMetrics) -> VariancePathResult:
+def _solve_simple_path_least_variance(network: NetworkData, solver_runtime: SolverRuntime, fallback_path: PathMetrics) -> VariancePathResult:
     relaxed_solution = _solve_box_qp(
         p_matrix=2.0 * network.cov,
         q_vector=np.zeros(network.link_count, dtype=float),
         network=network,
         mean_budget=None,
-        solver_backend=solver_backend,
+        osqp_algebra=solver_runtime.osqp_algebra,
     )
     if relaxed_solution is None:
         if not network.exact_fallback_allowed:
@@ -232,13 +245,21 @@ def _solve_simple_path_least_variance(network: NetworkData, solver_backend: str,
     return VariancePathResult(path=min(candidate_paths, key=lambda item: item.std_cost), used_fallback=False)
 
 
-def _solve_rsp_path(network: NetworkData, q_matrix: np.ndarray, linear_term: np.ndarray, travel_budget: float, fallback_path: PathMetrics, zeta: float, solver_backend: str) -> Gp3StepResult:
+def _solve_rsp_path(
+    network: NetworkData,
+    q_matrix: np.ndarray,
+    linear_term: np.ndarray,
+    travel_budget: float,
+    fallback_path: PathMetrics,
+    zeta: float,
+    solver_runtime: SolverRuntime,
+) -> Gp3StepResult:
     relaxed_solution = _solve_box_qp(
         p_matrix=2.0 * q_matrix,
         q_vector=linear_term,
         network=network,
         mean_budget=travel_budget,
-        solver_backend=solver_backend,
+        osqp_algebra=solver_runtime.osqp_algebra,
     )
     if relaxed_solution is None:
         if not network.exact_fallback_allowed:
@@ -275,29 +296,76 @@ def _solve_rsp_path(network: NetworkData, q_matrix: np.ndarray, linear_term: np.
     return Gp3StepResult(path=best_candidate, used_fallback=False, recovered_path_count=len(candidate_paths))
 
 
-def _solve_box_qp(p_matrix: np.ndarray, q_vector: np.ndarray, network: NetworkData, mean_budget: Optional[float], solver_backend: str) -> Optional[np.ndarray]:
+def _solve_box_qp(
+    p_matrix: np.ndarray,
+    q_vector: np.ndarray,
+    network: NetworkData,
+    mean_budget: Optional[float],
+    osqp_algebra: str,
+) -> Optional[np.ndarray]:
     equality_matrix = sparse.csc_matrix(network.incidence_matrix)
     equality_rhs = _od_balance_vector(network)
-    inequality_matrix = None
-    inequality_rhs = None
+    block_rows = [equality_matrix]
+    lower_bounds = [equality_rhs]
+    upper_bounds = [equality_rhs]
     if mean_budget is not None:
-        inequality_matrix = sparse.csc_matrix(network.mu.reshape(1, -1))
-        inequality_rhs = np.asarray([mean_budget], dtype=float)
-    solution = solve_qp(
-        P=sparse.csc_matrix(_symmetrize(p_matrix)),
+        block_rows.append(sparse.csc_matrix(network.mu.reshape(1, -1)))
+        lower_bounds.append(np.asarray([-np.inf], dtype=float))
+        upper_bounds.append(np.asarray([mean_budget], dtype=float))
+
+    identity = sparse.eye(network.link_count, format="csc")
+    block_rows.append(identity)
+    lower_bounds.append(np.zeros(network.link_count, dtype=float))
+    upper_bounds.append(np.ones(network.link_count, dtype=float))
+
+    solver = osqp.OSQP(algebra=osqp_algebra)
+    solver.setup(
+        P=sparse.triu(sparse.csc_matrix(_symmetrize(p_matrix)), format="csc"),
         q=np.asarray(q_vector, dtype=float).reshape(-1),
-        G=inequality_matrix,
-        h=inequality_rhs,
-        A=equality_matrix,
-        b=equality_rhs,
-        lb=np.zeros(network.link_count, dtype=float),
-        ub=np.ones(network.link_count, dtype=float),
-        solver=solver_backend,
+        A=sparse.vstack(block_rows, format="csc"),
+        l=np.concatenate(lower_bounds),
+        u=np.concatenate(upper_bounds),
         verbose=False,
     )
-    if solution is None:
+    results = solver.solve()
+    if results.x is None:
         return None
-    return np.asarray(solution, dtype=float).reshape(-1)
+    status = str(results.info.status or "").strip().lower()
+    if status not in {"solved", "solved inaccurate"}:
+        return None
+    return np.asarray(results.x, dtype=float).reshape(-1)
+
+
+def _resolve_osqp_algebra(solver_backend: str) -> str:
+    return _resolve_solver_runtime(solver_backend).osqp_algebra
+
+
+def _resolve_solver_runtime(solver_backend: str) -> SolverRuntime:
+    if solver_backend == "osqp":
+        return SolverRuntime(
+            requested_backend="osqp",
+            resolved_backend="osqp",
+            requested_device="cpu",
+            resolved_device="cpu",
+            osqp_algebra="builtin",
+        )
+    if solver_backend == "cuosqp":
+        if not osqp.algebra_available("cuda"):
+            return SolverRuntime(
+                requested_backend="cuosqp",
+                resolved_backend="osqp",
+                requested_device="cuda",
+                resolved_device="cpu",
+                osqp_algebra="builtin",
+            )
+        return SolverRuntime(
+            requested_backend="cuosqp",
+            resolved_backend="cuosqp",
+            requested_device="cuda",
+            resolved_device="cuda",
+            osqp_algebra="cuda",
+        )
+    raise ValueError(f"unsupported solver_backend: {solver_backend}")
 
 
 def _decompose_relaxed_solution(network: NetworkData, relaxed_solution: np.ndarray, threshold: float = 0.01) -> List[PathMetrics]:

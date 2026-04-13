@@ -5,8 +5,8 @@ dataset:
   dataset_name: SiouxFalls
 od_path: ../../../data/datasets/siouxfalls/odlists.yaml
 od_mode: multi
-train_ods_ref: shared_eval
-eval_ods_ref: shared_eval
+train_ods_ref: shared_all_to_one_20
+eval_ods_ref: shared_all_to_one_20
 od:
   origin: 1
   destination: 24

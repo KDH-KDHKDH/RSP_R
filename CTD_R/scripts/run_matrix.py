@@ -13,5 +13,5 @@ from ctd_r.app.experiment import run_matrix
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("usage: python CTD_R/scripts/run_matrix.py <config.json>")
+        raise SystemExit("usage: python CTD_R/scripts/run_matrix.py <config.yaml>")
     run_matrix(sys.argv[1])

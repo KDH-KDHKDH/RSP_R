@@ -32,26 +32,31 @@ def test_load_batch_run_config_reads_layered_sweep() -> None:
     assert config.od_mode == "single"
     assert config.train_ods_ref == "shared_eval"
     assert config.eval_ods_ref == "shared_eval"
-    assert config.train_ods == ((1, 24),)
-    assert config.eval_ods == ((1, 24),)
-    assert config.origin == 1
-    assert config.destination == 24
+    assert len(config.train_ods) == 1
+    assert len(config.eval_ods) == 1
+    assert config.train_ods == config.eval_ods
+    assert config.origin == config.train_ods[0][0]
+    assert config.destination == config.train_ods[0][1]
     assert config.comparison_eval.enabled is True
     assert config.comparison_eval.budget_alpha == 1.05
 
 
 def test_load_batch_run_config_reads_shared_od_benchmark() -> None:
-    config = load_batch_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_shared_benchmark_batch.json")
+    config = load_batch_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_shared_benchmark_batch.yaml")
     assert config.mode == "batch"
     assert config.batch_kind == "shared_od_benchmark"
     assert config.sweep_axis is None
     assert config.sweep_values == ()
     assert config.od_mode == "multi"
-    assert config.train_ods_ref == "shared_eval"
-    assert config.eval_ods_ref == "shared_eval"
-    assert config.train_ods == ((1, 24), (2, 13), (6, 20), (8, 16), (10, 22))
-    assert config.eval_ods == ((1, 24), (2, 13), (6, 20), (8, 16), (10, 22))
+    assert config.train_ods_ref == "shared_all_to_one_20"
+    assert config.eval_ods_ref == "shared_all_to_one_20"
+    assert len(config.train_ods) == 20
+    assert len(config.eval_ods) == 20
+    assert config.train_ods == config.eval_ods
+    assert all(destination == 22 for _, destination in config.train_ods)
     assert config.nu is None
+    assert config.device == "cuda"
+    assert config.online_eval_device == "cpu"
     assert config.comparison_eval.enabled is True
     assert config.benchmark.name == "siouxfalls_shared_v1"
 
@@ -64,8 +69,8 @@ def test_run_batch_executes_short_zeta_scan() -> None:
             {
                 "mode": "batch",
                 "run_name": "sioux_batch_test",
-                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.json").resolve()),
-                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.json").resolve()),
+                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
                 "episodes": 40,
                 "average_runs": 1,
                 "interval": 20,
@@ -98,8 +103,8 @@ def test_run_batch_executes_short_shared_od_benchmark() -> None:
             {
                 "mode": "batch",
                 "run_name": "sioux_shared_batch_test",
-                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_shared_benchmark_batch.json").resolve()),
-                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.json").resolve()),
+                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_shared_benchmark_batch.yaml").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
                 "episodes": 40,
                 "average_runs": 1,
                 "interval": 20,
@@ -123,10 +128,16 @@ def test_run_batch_executes_short_shared_od_benchmark() -> None:
     summary = run_batch(config_path)
     assert summary["mode"] == "batch"
     assert summary["batch_kind"] == "shared_od_benchmark"
-    assert summary["od_pair_count"] == 5
+    assert summary["od_pair_count"] == 20
     assert summary["metric_name"] == "empirical_mean_std_objective"
     assert summary["data_audit"]["edge_variance_source"] == "canonical_cost_std"
-    assert len(summary["records"]) == 5
+    assert len(summary["records"]) == 20
+    assert summary["requested_device"] == "cuda"
+    assert summary["resolved_device"] in {"cpu", "cuda"}
+    assert summary["training_device_requested"] == "cuda"
+    assert summary["training_device_resolved"] in {"cpu", "cuda"}
+    assert summary["online_eval_device_requested"] == "cpu"
+    assert summary["online_eval_device_resolved"] == "cpu"
     assert len(summary["benchmark_rows"]) == 1
     assert summary["benchmark_rows"][0]["task_family"] == "Mean-Std"
     assert summary["benchmark_rows"][0]["primary_metric_name"] == "empirical_mean_std_objective"
@@ -139,6 +150,8 @@ def test_run_batch_executes_short_shared_od_benchmark() -> None:
     )
     benchmark_row = summary["benchmark_rows"][0]
     assert benchmark_row["zeta"] == 1.0
+    assert benchmark_row["training_device_requested"] == "cuda"
+    assert benchmark_row["online_eval_device_resolved"] == "cpu"
     assert benchmark_row["primary_metric_value"] > 1.0
     assert 0.0 <= benchmark_row["empirical_sota_at_T"] <= 1.0
     child_metric_values = [float(record["metric_value"]) for record in summary["records"] if record["metric_value"] is not None]

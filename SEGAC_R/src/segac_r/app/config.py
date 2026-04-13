@@ -151,6 +151,7 @@ def load_matrix_config(config_path: Union[str, Path]) -> dict:
 def _materialize_od_contract(config: dict) -> dict:
     train_ods_ref = config.get("train_ods_ref")
     eval_ods_ref = config.get("eval_ods_ref")
+    supplementary_unseen_eval_ods_ref = config.get("supplementary_unseen_eval_ods_ref")
     od_mode = str(config.get("od_mode", "")).strip().lower()
     if not isinstance(train_ods_ref, str) or not train_ods_ref:
         raise ValueError("formal run config missing required field: train_ods_ref")
@@ -168,9 +169,20 @@ def _materialize_od_contract(config: dict) -> dict:
 
     train_ods = _normalize_od_pairs(train_ods_ref, od_lists[train_ods_ref])
     eval_ods = _normalize_od_pairs(eval_ods_ref, od_lists[eval_ods_ref])
+    supplementary_unseen_eval_ods: list[list[int]] = []
+    if supplementary_unseen_eval_ods_ref is not None:
+        if not isinstance(supplementary_unseen_eval_ods_ref, str) or not supplementary_unseen_eval_ods_ref:
+            raise ValueError("supplementary_unseen_eval_ods_ref must be a non-empty string when provided")
+        if supplementary_unseen_eval_ods_ref not in od_lists:
+            raise KeyError(f"unknown supplementary_unseen_eval_ods_ref '{supplementary_unseen_eval_ods_ref}' in {odlists_path}")
+        supplementary_unseen_eval_ods = _normalize_od_pairs(
+            supplementary_unseen_eval_ods_ref,
+            od_lists[supplementary_unseen_eval_ods_ref],
+        )
     if od_mode == "single":
         train_ods = train_ods[:1]
         eval_ods = eval_ods[:1]
+        supplementary_unseen_eval_ods = supplementary_unseen_eval_ods[:1]
 
     merged = dict(config)
     dataset = dict(merged.get("dataset", {}))
@@ -180,8 +192,13 @@ def _materialize_od_contract(config: dict) -> dict:
     merged["od_mode"] = od_mode
     merged["train_ods_ref"] = train_ods_ref
     merged["eval_ods_ref"] = eval_ods_ref
+    merged["supplementary_unseen_eval_ods_ref"] = supplementary_unseen_eval_ods_ref
     merged["od_path"] = odlists_path.as_posix()
-    merged["ods"] = {"train": train_ods, "eval": eval_ods}
+    merged["ods"] = {
+        "train": train_ods,
+        "eval": eval_ods,
+        "supplementary_unseen_eval": supplementary_unseen_eval_ods,
+    }
     return merged
 
 

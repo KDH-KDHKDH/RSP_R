@@ -114,7 +114,25 @@ class DQNAgent:
                 self.embedding_model.get(env.termination),
             )
         )
-        return torch.from_numpy(x).float()
+        return torch.from_numpy(np.asarray(x, dtype=np.float32).reshape(-1)).float()
+
+    def action_encoder_batch(self, env: RoutingEnv, actions: list[tuple[int, int]]) -> torch.Tensor:
+        if not actions:
+            raise ValueError("actions must be non-empty")
+        rows = [
+            np.asarray(
+                np.hstack(
+                    (
+                        self.embedding_model.get(int(action[0]) + 1),
+                        self.embedding_model.get(int(action[1]) + 1),
+                        self.embedding_model.get(env.termination),
+                    )
+                ),
+                dtype=np.float32,
+            ).reshape(-1)
+            for action in actions
+        ]
+        return torch.from_numpy(np.vstack(rows)).to(self.device)
 
     def step(self, env: RoutingEnv, state: int, action: tuple[int, int], reward: float, next_state: int, done: int) -> tuple[float | None, float | None]:
         action_vec = self.action_encoder(env, action)
@@ -161,20 +179,31 @@ class DQNAgent:
         self.qnetwork_local.eval()
         action_values: list[tuple[float, tuple[int, int], torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]] = []
         with torch.no_grad():
-            for action in actions:
-                if not env.LET_plan[int(action[1])]:
-                    action_value, f_target, f_local, taus, taus_mid = self._invalid_action_bundle()
-                    action_values.append((float(action_value.item()), action, f_target, f_local, taus, taus_mid))
-                    continue
-                action_vec = self.action_encoder(env, action)
-                features = self.qnetwork_local.forward(action_vec.to(self.device))
-                taus, taus_mid, _ = self.fpn(features)
-                f_local = self.qnetwork_local.get_quantiles(action_vec.to(self.device), taus_mid, features)
-                f_sorted, _ = torch.sort(f_local.view(-1, 1), dim=0, descending=True)
-                f_sorted = f_sorted.view(action_vec.shape[0], taus_mid.shape[1], 1)
-                f_target = self.qnetwork_target.get_quantiles(action_vec.to(self.device), taus_mid, features)
-                action_value = ((taus[:, 1:].unsqueeze(-1) - taus[:, :-1].unsqueeze(-1)) * f_sorted).sum(1)
+            valid_actions = [action for action in actions if env.LET_plan[int(action[1])]]
+            invalid_actions = [action for action in actions if not env.LET_plan[int(action[1])]]
+            for action in invalid_actions:
+                action_value, f_target, f_local, taus, taus_mid = self._invalid_action_bundle()
                 action_values.append((float(action_value.item()), action, f_target, f_local, taus, taus_mid))
+
+            if valid_actions:
+                action_vec_batch = self.action_encoder_batch(env, valid_actions)
+                features = self.qnetwork_local.forward(action_vec_batch)
+                taus, taus_mid, _ = self.fpn(features)
+                f_local = self.qnetwork_local.get_quantiles(action_vec_batch, taus_mid, features)
+                f_sorted, _ = torch.sort(f_local, dim=1, descending=True)
+                f_target = self.qnetwork_target.get_quantiles(action_vec_batch, taus_mid, features)
+                action_value = ((taus[:, 1:].unsqueeze(-1) - taus[:, :-1].unsqueeze(-1)) * f_sorted).sum(1)
+                for index, action in enumerate(valid_actions):
+                    action_values.append(
+                        (
+                            float(action_value[index].item()),
+                            action,
+                            f_target[index : index + 1],
+                            f_local[index : index + 1],
+                            taus[index : index + 1],
+                            taus_mid[index : index + 1],
+                        )
+                    )
         self.qnetwork_local.train()
 
         action_values.sort(key=lambda item: item[0], reverse=True)
@@ -245,16 +274,19 @@ class DQNAgent:
         *,
         env: RoutingEnv,
         episodes: int,
-        origin: int | None,
+        origins: tuple[int, ...],
         epsilon_episodes: int,
         min_epsilon: float,
     ) -> list[TrainingHistoryEntry]:
+        if not origins:
+            raise ValueError("origins must be non-empty")
         scores: list[float] = []
         scores_window: deque[float] = deque(maxlen=100)
         history: list[TrainingHistoryEntry] = []
         eps = 1.0
         i_episode = 1
-        state = env.reset(state=origin)
+        origin_index = 0
+        state = env.reset(state=origins[origin_index])
         score = 0.0
 
         while i_episode <= episodes:
@@ -284,7 +316,8 @@ class DQNAgent:
                 if i_episode % 100 == 0:
                     self.embedding_model.soft_update(tau=0.01)
                 i_episode += 1
-                state = env.reset(state=origin)
+                origin_index = (origin_index + 1) % len(origins)
+                state = env.reset(state=origins[origin_index])
                 score = 0.0
         return history
 

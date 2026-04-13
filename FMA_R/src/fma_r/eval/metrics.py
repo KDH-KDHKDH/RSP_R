@@ -3,7 +3,7 @@ from typing import Dict, Optional, Tuple
 
 import numpy as np
 
-from fma_r.eval.network import evaluate_policy_moments
+from fma_r.eval.network import evaluate_path_moments, evaluate_policy_moments
 
 
 Moments4 = Tuple[float, float, float, float]
@@ -111,3 +111,25 @@ def calculate_metrics(
     budget: float,
 ) -> Dict[str, Optional[object]]:
     return calculate_policy_metrics(graph, policy, origin, destination, budget)
+
+
+def calculate_path_metrics(
+    graph,
+    path,
+    budget: float,
+) -> Dict[str, Optional[object]]:
+    if len(path) < 2:
+        return {
+            "delay_bound": 1.0,
+            "on_time_lower": 0.0,
+            "on_time_true": 0.0,
+            "origin_moments": None,
+        }
+    origin_moments = evaluate_path_moments(graph, path)
+    delay_bound = calculate_sota_probability(origin_moments, budget)
+    return {
+        "delay_bound": float(delay_bound),
+        "on_time_lower": float(1.0 - delay_bound),
+        "on_time_true": float(calculate_gaussian_on_time_probability(origin_moments, budget)),
+        "origin_moments": origin_moments,
+    }
