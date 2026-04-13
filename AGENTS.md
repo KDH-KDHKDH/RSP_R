@@ -11,6 +11,7 @@ Never optimize for one-off local shortcuts that bypass documented entrypoints.
 Always treat these as the repository-level doc spine:
 
 - [`README.md`](README.md)
+- [`guide.md`](guide.md)
 - [`PLAN.md`](PLAN.md)
 - [`docs/IMPLEMENTATION_BASELINE.md`](docs/IMPLEMENTATION_BASELINE.md)
 - [`docs/R_PROJECTS_INDEX.md`](docs/R_PROJECTS_INDEX.md)
@@ -41,6 +42,15 @@ Always keep formal outputs in `artifacts/official/` and tuning outputs in `artif
 Never introduce new formal output paths outside those directories.
 Always admit new shared-benchmark projects through maintained comparison track configs and the repository-wide total table in the same update.
 Always keep shared-benchmark cross-project metadata explicit through stable track metadata such as `benchmark_name` and `benchmark_family`.
+
+## Active Device Policy
+
+For the current active Chengdu and maintained training paths:
+
+- `SEGAC_R` and `GE_DDRL_R` should explicitly request `cuda` on active training presets when those presets are intended for formal runs or tuning.
+- Their loaded-model online evaluation should stay on `cpu` unless a task explicitly changes that contract.
+- If `cuda` is unavailable, the code and results must honestly record fallback metadata such as `requested_device = cuda` and `resolved_device = cpu`.
+- Never label `CTD_R`, `DDP_R`, `GP3_R`, `FMA_R`, or `GP4_R` as GPU-supported unless the implementation genuinely gains a real GPU execution path.
 
 ## Testing Baseline
 
@@ -86,11 +96,33 @@ Always record behavior/layout/doc-boundary changes in `CHANGE_LOGS.md`.
 Always write change logs in Chinese.
 Never leave doc cleanup actions undocumented.
 
+## Guide vs Plan
+
+Always treat [`guide.md`](guide.md) as the canonical current-execution document.
+Use `guide.md` for:
+
+- the active task queue
+- current execution order
+- immediate delivery checks
+- run-stage operating rules
+
+Always treat [`PLAN.md`](PLAN.md) as the repository phase and milestone document.
+Use `PLAN.md` for:
+
+- current repository phase
+- completed milestones
+- near-term milestone targets
+- long-range roadmap
+
+Never let `PLAN.md` drift into a per-run scratchpad.
+Never let `guide.md` drift into a long historical archive.
+
 ## Repository Plan
 
-Always maintain root [`PLAN.md`](PLAN.md) as the canonical repository-level status, goal, and plan document.
-Always update `PLAN.md` when the active repository plan, current phase, or near-term implementation approach changes.
-Always synchronize `PLAN.md`, `README.md`, and `CHANGE_LOGS.md` in the same update when repository-level planning rules or workflow boundaries change.
+Always maintain root [`PLAN.md`](PLAN.md) as the canonical repository-level phase and milestone document.
+Always update [`guide.md`](guide.md) first when the active execution checklist, ordering, or delivery target changes.
+Always update `PLAN.md` when the repository phase, milestone state, or long-range plan changes.
+Always synchronize `guide.md`, `PLAN.md`, `README.md`, and `CHANGE_LOGS.md` in the same update when repository-level planning rules or workflow boundaries change.
 
 ## Security and Safety
 
@@ -110,6 +142,16 @@ Never spread the same runtime meaning across multiple config files if one clear 
 Always preserve each subproject's core algorithm idea.
 Never flatten different projects into one fake-common training mechanism just to make the surface look uniform.
 Always unify interfaces, dataset contracts, and result contracts before considering deeper algorithm refactors.
+
+User-specific collaboration habits:
+
+- Before implementation, first audit and restate the user's current request, then fold it into the active repository plan in `guide.md` when it changes execution scope, ordering, or delivery shape.
+- The user wants active work to continue end-to-end rather than stopping at analysis.
+- The user prefers final deliverables over frequent partial handoffs, unless a blocking issue appears.
+- The user wants repository-level tasks, goals, and next-step execution order written into `guide.md`.
+- The user wants personal habits, project rules, and collaboration constraints written into `AGENTS.md`.
+- When those rules change, you must update the related repository docs in the same batch rather than leaving the change local to one file.
+- Unless the user explicitly asks for intermediate artifacts, prefer progressing quietly and only presenting the final deliverable.
 
 ## Shared SiouxFalls Contract
 
@@ -150,7 +192,7 @@ Current next goal:
 
 ## Handoff Rules
 
-Always read `AGENTS.md`, `README.md`, `PLAN.md`, and `docs/R_PROJECTS_INDEX.md` before continuing active cleanup work.
+Always read `AGENTS.md`, `guide.md`, `README.md`, `PLAN.md`, and `docs/R_PROJECTS_INDEX.md` before continuing active cleanup work.
 Always check whether `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` already solve the same problem in a simpler way before editing another project.
 Always treat those five projects as the current style reference for:
 
