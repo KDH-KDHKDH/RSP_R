@@ -18,6 +18,7 @@ if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
 from ddp_r import __version__
+from ddp_r.algo import ddp as ddp_module
 from ddp_r.algo.ddp import evaluate_policy, fit_policy
 from ddp_r.algo.policy import DecisionListPolicy, select_action
 from ddp_r.app.config import RunConfig, load_run_config, validate_config_dict
@@ -176,6 +177,16 @@ def test_load_network_table_reads_root_siouxfalls_edges_csv() -> None:
     assert table.rows[0].traversal_probability == pytest.approx(1.0)
 
 
+def test_load_network_table_reads_root_anaheim_edges_csv() -> None:
+    table = load_network_table(PROJECT_ROOT.parent / "data" / "datasets" / "anaheim" / "edges.csv")
+    assert len(table.rows) == 914
+    assert table.rows[0].start_node == 1
+    assert table.rows[0].end_node == 117
+    assert table.rows[0].mean_cost == pytest.approx(1.152919868912)
+    assert table.rows[0].std_cost > 0.0
+    assert 0.0 < table.rows[0].traversal_probability <= 1.0
+
+
 def test_load_run_config_reads_shared_siouxfalls_root_contract() -> None:
     config = load_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_smoke.yaml")
     assert config.scenario_name == "siouxfalls_shared_v1"
@@ -198,6 +209,34 @@ def test_load_run_config_reads_root_chengdu_contract() -> None:
     assert config.od_path.name == "odlists.yaml"
     assert config.od_path.parent.name == "weekend_offpeak"
     assert config.dataset_mode == "root_chengdu_canonical_edges"
+
+
+def test_load_run_config_reads_root_anaheim_contract() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_smoke.yaml")
+    assert config.scenario_name == "anaheim_shared_v1"
+    assert config.network_path.name == "edges.csv"
+    assert config.network_path.parent.name == "anaheim"
+    assert config.od_path.name == "odlists.yaml"
+    assert config.dataset_mode == "root_anaheim_canonical_edges"
+    assert config.od_mode == "single"
+    assert config.train_ods_ref == "shared_smoke"
+    assert config.eval_ods_ref == "shared_smoke"
+    assert config.od_pairs == ((4, 2),)
+    assert config.benchmark is not None
+    assert config.benchmark.name == "anaheim_shared_v1"
+
+
+def test_load_run_config_reads_root_anaheim_50x50_batch_contract() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_50x50_batch.yaml")
+    assert config.scenario_name == "anaheim_shared_50x50_v1"
+    assert config.dataset_mode == "root_anaheim_canonical_edges"
+    assert config.od_mode == "multi"
+    assert config.train_ods_ref == "shared_eval_50"
+    assert config.eval_ods_ref == "shared_eval_50"
+    assert config.od_pairs is not None
+    assert len(config.od_pairs) == 50
+    assert config.benchmark is not None
+    assert config.benchmark.name == "anaheim_shared_50x50_v1"
 
 
 def test_load_run_config_reads_chengdu_single_slot_official_contract() -> None:
@@ -239,6 +278,18 @@ def test_select_action_rotates_decision_list_by_visit_count() -> None:
     assert select_action(policy, current_state=0, observed_traversal_row=traversal_row, visit_count=1) == 2
 
 
+def test_select_action_skips_forbidden_revisit_states() -> None:
+    policy = DecisionListPolicy(ordered_actions={1: [0, 2]})
+    traversal_row = np.array([1.0, 0.0, 1.0])
+    assert select_action(
+        policy,
+        current_state=1,
+        observed_traversal_row=traversal_row,
+        visit_count=0,
+        forbidden_states={0},
+    ) == 2
+
+
 def test_run_rollout_and_monte_carlo_on_deterministic_policy() -> None:
     raw_table = RawNetworkTable(
         rows=[
@@ -258,6 +309,26 @@ def test_run_rollout_and_monte_carlo_on_deterministic_policy() -> None:
     assert summary.mean_cost == pytest.approx(3.0)
     assert summary.std_cost == pytest.approx(0.0)
     assert summary.competitive_ratio == pytest.approx(1.0)
+
+
+def test_run_rollout_avoids_revisiting_nodes_when_alternative_exists() -> None:
+    raw_table = RawNetworkTable(
+        rows=[
+            RawNetworkRow(1, 2, 1.0, 1.0, 0.0, 1.0),
+            RawNetworkRow(2, 1, 1.0, 1.0, 0.0, 1.0),
+            RawNetworkRow(2, 3, 1.0, 2.0, 0.0, 1.0),
+        ],
+        source_path=Path("toy.csv"),
+    )
+    network = build_network(raw_table)
+    policy = DecisionListPolicy(ordered_actions={0: [1], 1: [0, 2]})
+    rng = np.random.default_rng(11)
+
+    rollout = run_rollout(network, origin=0, destination=2, policy=policy, rng=rng)
+
+    assert rollout.reached_destination is True
+    assert rollout.path == [0, 1, 2]
+    assert rollout.total_cost == pytest.approx(3.0)
 
 
 def test_runner_writes_benchmark_report_for_shared_single() -> None:
@@ -393,6 +464,60 @@ def test_evaluate_policy_returns_state_values() -> None:
     evaluation = evaluate_policy(network=network, policy=policy, destination=2, zeta=1.0, delta_z=1e-8, max_value_iterations=50)
     assert evaluation.state_values_v[0] == pytest.approx(3.0)
     assert evaluation.state_values_v[1] == pytest.approx(2.0)
+
+
+def test_fit_policy_accepts_zero_policy_distance_when_delta_pi_is_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw_table = RawNetworkTable(
+        rows=[
+            RawNetworkRow(1, 2, 1.0, 1.0, 0.1, 1.0),
+            RawNetworkRow(2, 3, 1.0, 1.0, 0.1, 1.0),
+        ],
+        source_path=Path("toy.csv"),
+    )
+    network = build_network(raw_table)
+
+    monkeypatch.setattr(ddp_module, "_update_j_and_z_values", lambda *args, **kwargs: 0.01)
+    monkeypatch.setattr(ddp_module, "_policy_distance", lambda *args, **kwargs: 0.0)
+
+    evaluation = fit_policy(
+        network=network,
+        destination=2,
+        zeta=1.0,
+        delta_z=0.01,
+        delta_pi=0.0,
+        max_policy_iterations=5,
+        max_value_iterations=5,
+    )
+
+    assert evaluation.converged is True
+    assert evaluation.policy_iterations == 1
+
+
+def test_fit_policy_requires_both_value_and_policy_thresholds(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw_table = RawNetworkTable(
+        rows=[
+            RawNetworkRow(1, 2, 1.0, 1.0, 0.1, 1.0),
+            RawNetworkRow(2, 3, 1.0, 1.0, 0.1, 1.0),
+        ],
+        source_path=Path("toy.csv"),
+    )
+    network = build_network(raw_table)
+
+    monkeypatch.setattr(ddp_module, "_update_j_and_z_values", lambda *args, **kwargs: 0.02)
+    monkeypatch.setattr(ddp_module, "_policy_distance", lambda *args, **kwargs: 0.0)
+
+    evaluation = fit_policy(
+        network=network,
+        destination=2,
+        zeta=1.0,
+        delta_z=0.01,
+        delta_pi=0.0,
+        max_policy_iterations=3,
+        max_value_iterations=1,
+    )
+
+    assert evaluation.converged is False
+    assert evaluation.policy_iterations == 3
 
 
 def test_load_matrix_config_resolves_shared_scenario_refs() -> None:

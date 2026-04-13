@@ -72,6 +72,7 @@ def run_rollout(
                 std_matrix=std_matrix,
                 traversal_matrix=traversal_matrix,
                 visit_count=int(visit_counts[current_state]),
+                visited_states=set(path),
             )
         except RuntimeError:
             total_cost += blocked_penalty
@@ -156,6 +157,7 @@ def _select_next_state(
     std_matrix: np.ndarray,
     traversal_matrix: np.ndarray,
     visit_count: int,
+    visited_states: set[int] | None = None,
 ) -> int:
     if isinstance(policy, DecisionListPolicy):
         return select_action(
@@ -163,6 +165,7 @@ def _select_next_state(
             current_state=current_state,
             observed_traversal_row=traversal_matrix[current_state],
             visit_count=visit_count,
+            forbidden_states=visited_states,
         )
 
     return int(

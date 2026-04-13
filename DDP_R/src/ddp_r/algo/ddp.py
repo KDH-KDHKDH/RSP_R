@@ -80,13 +80,16 @@ def fit_policy(
             delta = _update_j_and_z_values(network, value_j, value_v, state_actions, destination, zeta)
             value_j = _update_state_values_j(state_actions, value_v, value_j, destination, network.node_count, no_action_penalty_j)
             evaluation_iterations_used = evaluation_iteration
-            if delta < delta_z:
+            if delta <= delta_z:
                 break
         last_delta = delta
 
         policy = _update_policy_from_z(state_actions)
         current_signature = _policy_signature(policy, network.node_count)
         policy_distance = _policy_distance(previous_policy_signature, current_signature)
+        value_converged = last_delta <= delta_z
+        policy_converged = policy_distance <= delta_pi
+        converged = value_converged and policy_converged
         if logger is not None:
             logger.log(
                 "ddp_policy_iteration",
@@ -95,9 +98,11 @@ def fit_policy(
                 evaluation_iterations=evaluation_iterations_used,
                 delta_z=last_delta,
                 policy_distance=policy_distance,
+                value_converged=value_converged,
+                policy_converged=policy_converged,
+                converged=converged,
             )
-        if policy_distance < delta_pi:
-            converged = True
+        if converged:
             break
         previous_policy_signature = current_signature
     else:
@@ -155,7 +160,7 @@ def evaluate_policy(
         delta = _update_j_and_z_values(network, value_j, value_v, state_actions, destination, zeta)
         value_j = _update_state_values_j(state_actions, value_v, value_j, destination, network.node_count, no_action_penalty_j)
         evaluation_iterations_used = evaluation_iteration
-        if delta < delta_z:
+        if delta <= delta_z:
             converged = True
             break
 
