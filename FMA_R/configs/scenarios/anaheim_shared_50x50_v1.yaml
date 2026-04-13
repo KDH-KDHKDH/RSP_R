@@ -1,0 +1,11 @@
+scenario_name: anaheim_shared_50x50_v1
+benchmark:
+  name: anaheim_shared_50x50_v1
+  family: anaheim_shared
+  metric_name: sota_lower_bound
+map_name: Anaheim
+network_csv_path: data/datasets/anaheim/edges.csv
+od_path: data/datasets/anaheim/odlists.yaml
+od_mode: multi
+train_ods_ref: shared_eval_50
+eval_ods_ref: shared_eval_50

@@ -1,0 +1,20 @@
+name: anaheim_shared_v1
+dataset:
+  kind: root_anaheim_canonical_edges
+  edges_path: ../../../data/datasets/anaheim/edges.csv
+  dataset_name: Anaheim
+  covariance_strategy: diagonal_from_edge_cost_var
+od_path: ../../../data/datasets/anaheim/odlists.yaml
+od_mode: single
+train_ods_ref: shared_smoke
+eval_ods_ref: shared_smoke
+od:
+  origin: 4
+  destination: 2
+source_repo: GP3
+source_entrypoints:
+  matlab: main_anaheim_network.m
+  python: func.py::Map.generate_real_map(map_id=1)
+source_alignment_mode: repository_root_shared_data_adapter
+source_map_id: 1
+source_dataset_name: Anaheim

@@ -98,7 +98,7 @@ def load_graph(config: Mapping[str, object]) -> RoutingGraph:
         ensure_reachable(graph)
         return graph
 
-    if map_name not in {"sioux", "chengdu"}:
+    if map_name not in {"sioux", "chengdu", "anaheim"}:
         raise ValueError(f"unsupported map_name: {map_name}")
 
     net_path_text = str(config.get("network_path", "")).strip()

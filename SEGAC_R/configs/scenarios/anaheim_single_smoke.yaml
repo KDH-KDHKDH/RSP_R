@@ -1,0 +1,13 @@
+scenario_name: anaheim_single_smoke
+benchmark:
+  name: anaheim_shared_v1
+  family: anaheim_shared
+  metric_name: empirical_sota_at_T
+dataset:
+  csv_name: anaheim_network
+  csv_path: data/datasets/anaheim/edges.csv
+  max_steps: 128
+od_path: data/datasets/anaheim/odlists.yaml
+od_mode: single
+train_ods_ref: shared_smoke
+eval_ods_ref: shared_smoke

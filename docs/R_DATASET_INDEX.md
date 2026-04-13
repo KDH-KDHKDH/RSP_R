@@ -30,7 +30,10 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `data/datasets/siouxfalls/` is now populated with canonical `edges.csv`, `odlists.yaml`, `demand.csv`, and `meta.yaml` generated from the public TNTP source files.
   - The current canonical `siouxfalls` edge table now keeps the maintained non-zero variance baseline directly in `edges.csv`; formal consumers should not depend on temporary sibling edge variants.
   - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with `edges_topology.csv`, retained `edges_<scenario>.csv` compatibility tables, and preferred scenario-flat runtime directories such as `data/datasets/chengdu/weekday_peak/`.
-  - `data/registry/datasets.yaml` now marks `siouxfalls` and `chengdu` as `canonical_ready`, while `anaheim` remains `scaffold_only`.
+  - `data/registry/datasets.yaml` now marks `siouxfalls`, `chengdu`, and `anaheim` as `canonical_ready`.
+  - `data/datasets/anaheim/` now keeps a flat canonical runtime surface generated from TNTP topology plus public DDP/FMA/GE_DDRL cost alignment and DDP stochastic edge fields.
+  - `data/datasets/anaheim/odlists.yaml` now keeps `shared_smoke`, `shared_train_50`, `shared_eval_50`, and `all_positive`; non-generalization methods should use `shared_eval_50` for both training and evaluation.
+  - All seven maintained `*_R` projects now have at least one root-canonical `Anaheim` smoke path for loader and runtime validation.
   - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now use the repository-root shared `SiouxFalls` dataset in their maintained runtime paths.
   - `DDP_R`, `GP3_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now all use the repository-root canonical `chengdu` family on their maintained weekday-peak single-slot public paths.
   - `data/datasets/chengdu/weekday_peak/demand.csv` is now the maintained sparse public demand contract for the current public single-slot path, with the root copy retained as a family-level compatibility alias.
@@ -69,6 +72,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - Repository-level canonical target:
   - `data/datasets/chengdu/`
   - `data/datasets/siouxfalls/`
+  - `data/datasets/anaheim/`
 - Shared benchmark adaptation:
   - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`, using the tuned five-OD `shared_eval` surface
   - Maintained shared public rows now keep `task_family = CTP` with `empirical_mean_std_objective` as the primary metric and `competitive_ratio` as the DDP-specific companion metric
@@ -111,6 +115,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `GP3/` public source assets
 - Repository-level canonical target:
   - `data/datasets/siouxfalls/`
+  - `data/datasets/anaheim/`
   - `data/datasets/chengdu/`
 - Shared benchmark adaptation:
   - `siouxfalls_shared_v1` now reads repository-level canonical `data/datasets/siouxfalls/edges.csv` plus repository-level shared ODs in `data/datasets/siouxfalls/odlists.yaml`, using the tuned five-OD `shared_eval` surface
@@ -135,7 +140,8 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `data/datasets/siouxfalls/odlists.yaml`
 - Repository-level canonical target:
   - `data/datasets/siouxfalls/`
--  - `data/datasets/chengdu/`
+  - `data/datasets/chengdu/`
+  - `data/datasets/anaheim/`
 - Shared benchmark adaptation: reads the canonical root edge table directly for `siouxfalls_shared_v1` and keeps `canonical_edge_var` as the only maintained formal variance path
 
 ## GE_DDRL_R
@@ -145,7 +151,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `GE_DDRL/` upstream reference code snapshot
 - Repository-level canonical target:
   - `data/datasets/siouxfalls/`
--  - `data/datasets/chengdu/`
+  - `data/datasets/chengdu/`
   - `data/datasets/anaheim/`
 - Used by:
   - `GE_DDRL_R/configs/scenarios/*.yaml`

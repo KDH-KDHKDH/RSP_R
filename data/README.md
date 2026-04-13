@@ -32,7 +32,8 @@ Current implementation snapshot:
 - `chengdu` is now a canonical-ready four-scenario family with one shared topology file, four maintained public scenario edge tables under `data/datasets/chengdu/`, and matching scenario-flat runtime directories such as `data/datasets/chengdu/weekday_peak/`.
 - `chengdu` now precomputes `cost_mean`, `cost_var`, and `cost_std` in the data layer, and maintained runtime projects should read those fields directly instead of regenerating variance from source `sigma` values.
 - `chengdu` now also keeps a maintained sparse public `demand.csv` for the current single-slot public path.
-- `anaheim` remains a scaffolded family in the current baseline.
+- `anaheim` is now a canonical-ready expansion family with one flat runtime surface `edges.csv + demand.csv + odlists.yaml + meta.yaml`.
+- `anaheim` now keeps one maintained `50 train + 50 eval` OD contract at the root data layer; non-generalization methods should use `shared_eval_50` for both train and eval.
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now prefer canonical `siouxfalls` root data for their public verified runtime paths.
 - `CTD_R` maintained shared runs now read canonical `cost_std/cost_var` directly from `edges.csv`; `nu + seed` sigma generation is kept only for legacy TNTP-style inputs.
 - All seven maintained `*_R` projects now have a public `Chengdu weekday_peak single_slot` path on the canonical root family.

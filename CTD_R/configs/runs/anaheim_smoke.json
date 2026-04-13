@@ -1,0 +1,30 @@
+{
+  "mode": "single",
+  "run_name": "anaheim_smoke",
+  "scenario": "../scenarios/anaheim_smoke.json",
+  "preset": "../presets/sioux_default.json",
+  "output_path": "../../artifacts/official/benchmarks/anaheim_shared_v1/anaheim_smoke/result.json",
+  "output": {
+    "log_dir": "../../artifacts/official/benchmarks/anaheim_shared_v1/anaheim_smoke/logs",
+    "ckpt_dir": "../../artifacts/official/benchmarks/anaheim_shared_v1/anaheim_smoke/checkpoints",
+    "log_name_pattern": "{csv}_{mode}_{ts}.log",
+    "ckpt_name_pattern": "{csv}_{mode}_{ts}_{algorithm}_run{run}_{tag}.ckpt.json"
+  },
+  "checkpoint": {
+    "enabled": false,
+    "every_episodes": 500,
+    "save_latest": true,
+    "save_best": false
+  },
+  "early_stop": {
+    "enabled": false,
+    "metric": "policy_gap",
+    "patience_intervals": 8,
+    "min_delta": 0.001,
+    "warmup_episodes": 500
+  },
+  "resume": {
+    "enabled": false,
+    "checkpoint_dir": "../../artifacts/official/benchmarks/anaheim_shared_v1/anaheim_smoke/checkpoints"
+  }
+}

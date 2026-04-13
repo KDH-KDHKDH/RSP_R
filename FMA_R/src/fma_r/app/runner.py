@@ -750,8 +750,10 @@ def _comparison_contract_payload(
     dataset_mode = "root_shared_dataset_edges"
     if network_csv_path == (PROJECT_ROOT.parent / "data" / "datasets" / "siouxfalls" / "edges.csv").resolve():
         dataset_mode = "root_siouxfalls_canonical_edges"
-    elif network_csv_path.parent == (PROJECT_ROOT.parent / "data" / "datasets" / "chengdu").resolve():
+    elif (PROJECT_ROOT.parent / "data" / "datasets" / "chengdu").resolve() in network_csv_path.parents:
         dataset_mode = "root_chengdu_canonical_edges"
+    elif network_csv_path == (PROJECT_ROOT.parent / "data" / "datasets" / "anaheim" / "edges.csv").resolve():
+        dataset_mode = "root_anaheim_canonical_edges"
     return {
         "dataset_mode": dataset_mode,
         "evaluation_contract": "baseline_reference_plus_reproduction_recompute",

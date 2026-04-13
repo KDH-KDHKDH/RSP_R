@@ -1,0 +1,25 @@
+scenario: ../scenarios/anaheim_shared_50x50_v1.yaml
+preset: ../presets/ddp_tuned.yaml
+run_name: anaheim_shared_50x50_batch
+output_path: ../../artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch/result.json
+output_csv_path: ../../artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch/result.csv
+
+zeta: 1.0
+max_times: 32
+seed: 20260413
+od_limit: 50
+seed_stride: 1
+od_mode: multi
+
+benchmark:
+  name: anaheim_shared_50x50_v1
+  family: anaheim_shared
+  metric_name: empirical_mean_std_objective
+
+ddp:
+  delta_z: 0.0001
+  delta_pi: 0.5
+  max_policy_iterations: 80
+  max_value_iterations: 800
+  no_action_penalty_q: 300.0
+  no_action_penalty_j: 300.0

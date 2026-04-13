@@ -1,0 +1,13 @@
+scenario_name: anaheim_shared_smoke
+benchmark:
+  name: anaheim_shared_v1
+  family: anaheim_shared
+  metric_name: empirical_sota_at_T
+map_name: Anaheim
+dataset_mode: root_anaheim_canonical_edges
+network_path: data/datasets/anaheim/edges.csv
+rsp_type: LET
+od_path: data/datasets/anaheim/odlists.yaml
+od_mode: single
+train_ods_ref: shared_smoke
+eval_ods_ref: shared_smoke

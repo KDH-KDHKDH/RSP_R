@@ -1,0 +1,12 @@
+mode: single
+run_name: anaheim_shared_smoke
+scenario: ../scenarios/anaheim_shared_v1.yaml
+preset: ../presets/gp3_default.yaml
+od_mode: single
+output_path: ../../artifacts/official/benchmarks/anaheim_shared_v1/anaheim_shared_smoke/result.json
+benchmark:
+  name: anaheim_shared_v1
+  family: anaheim_shared
+  metric_name: empirical_mean_std_objective
+output:
+  log_dir: ../../artifacts/official/benchmarks/anaheim_shared_v1/anaheim_shared_smoke/logs

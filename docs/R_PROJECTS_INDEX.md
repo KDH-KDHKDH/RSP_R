@@ -29,6 +29,8 @@ Read first:
 - `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now expose one shared batch benchmark report each over the tuned five-OD `shared_eval` set, which defines the current repository-level default comparison surface.
 - All seven `*_R` projects now also expose a maintained public `Chengdu weekday_peak single_slot` formal path.
 - Those seven public Chengdu single-slot paths now write project-side reports under `artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_v1/`.
+- All seven `*_R` projects now also expose a root-canonical `Anaheim` smoke path for loader and runtime validation.
+- All seven `*_R` projects now also expose a maintained `Anaheim 50+50 batch` config surface; `SEGAC_R` uses split `train_50/eval_50`, while the other maintained projects currently use `eval_50/eval_50`.
 - The maintained shared comparison surface is now explicitly layered rather than read as one mixed total ranking: `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and one all-project capability portrait.
 - `DDP_R` now uses that batch surface as the admitted `CTP` sample row: public primary metric `empirical_mean_std_objective`, single public project-specific metric `competitive_ratio`, and `ddp_mean_policy_iterations` retained only inside `native_metrics`.
 - `GP3_R` now uses that batch surface as the admitted planning-style `Mean-Std` row: public primary metric `empirical_mean_std_objective`, visible `mean_std_objective_source`, and one public `max_relative_gap` companion metric.

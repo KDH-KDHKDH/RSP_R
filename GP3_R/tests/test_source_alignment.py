@@ -13,7 +13,7 @@ if str(SRC_ROOT) not in sys.path:
 
 from gp3_r.algo import gp3 as gp3_module
 from gp3_r.algo.gp3 import run_gp3
-from gp3_r.app.config import OutputConfig, load_single_run_config
+from gp3_r.app.config import OutputConfig, load_batch_run_config, load_single_run_config
 from gp3_r.app.runner import run_single
 from gp3_r.eval.io import _load_chengdu_incidence_matrix, load_source_snapshot
 from gp3_r.eval.network import build_network
@@ -66,6 +66,38 @@ def test_root_chengdu_dataset_builds_diagonal_covariance_from_edge_var() -> None
     assert snapshot.exact_fallback_allowed is False
     assert snapshot.cov[0, 1] == 0.0
     assert snapshot.cov[0, 0] > 0.0
+
+
+def test_root_anaheim_dataset_builds_diagonal_covariance_from_edge_var() -> None:
+    run_config = load_single_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_smoke.yaml")
+    snapshot = load_source_snapshot(
+        run_config.dataset_kind,
+        run_config.dataset_options,
+    )
+
+    assert run_config.dataset_kind == "root_anaheim_canonical_edges"
+    assert run_config.origin == 4
+    assert run_config.destination == 2
+    assert snapshot.name == "Anaheim"
+    assert snapshot.incidence_matrix.shape == (416, 914)
+    assert snapshot.mu.shape == (914,)
+    assert snapshot.cov.shape == (914, 914)
+    assert snapshot.exact_fallback_allowed is True
+    assert snapshot.cov[0, 1] == 0.0
+    assert snapshot.cov[0, 0] > 0.0
+
+
+def test_anaheim_50x50_batch_config_loads_eval50_contract() -> None:
+    run_config = load_batch_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_50x50_batch.yaml")
+
+    assert run_config.run_name == "anaheim_shared_50x50_batch"
+    assert run_config.scenario_name == "anaheim_shared_50x50_v1"
+    assert run_config.dataset_kind == "root_anaheim_canonical_edges"
+    assert run_config.train_ods_ref == "shared_eval_50"
+    assert run_config.eval_ods_ref == "shared_eval_50"
+    assert len(run_config.od_pairs) == 50
+    assert run_config.benchmark is not None
+    assert run_config.benchmark.name == "anaheim_shared_50x50_v1"
 
 
 def test_chengdu_approximate_run_succeeds() -> None:

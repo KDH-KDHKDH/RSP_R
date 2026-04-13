@@ -40,6 +40,8 @@ def load_source_snapshot(dataset_kind: str, dataset_options: Optional[Mapping[st
         return _load_root_siouxfalls_dataset(options)
     if dataset_kind == "root_chengdu_canonical_edges":
         return _load_root_chengdu_dataset(options)
+    if dataset_kind == "root_anaheim_canonical_edges":
+        return _load_root_anaheim_dataset(options)
     if dataset_kind == "gp3_source_dataset":
         return _load_gp3_source_dataset(options)
     raise ValueError("unsupported dataset kind: %s" % dataset_kind)
@@ -139,6 +141,29 @@ def _load_root_chengdu_dataset(options: Mapping[str, object]) -> DatasetSnapshot
         mu=mu,
         cov=np.diag(variances),
         exact_fallback_allowed=False,
+    )
+
+
+def _load_root_anaheim_dataset(options: Mapping[str, object]) -> DatasetSnapshot:
+    edges_path = Path(str(options.get("edges_path", ""))).resolve()
+    if not edges_path.is_file():
+        raise FileNotFoundError("root Anaheim edges_path does not exist: %s" % edges_path)
+    edge_rows = _load_root_canonical_edge_rows(edges_path=edges_path, dataset_label="root Anaheim")
+    incidence_matrix = _incidence_from_edge_rows(edge_rows)
+    mu = np.asarray([row["Cost"] for row in edge_rows], dtype=float)
+    variances = []
+    for row in edge_rows:
+        if row["Var"] > 0.0:
+            variances.append(float(row["Var"]))
+        else:
+            variances.append(float(row["Sigma"]) ** 2)
+    dataset_name = str(options.get("dataset_name", Path(edges_path).stem))
+    return DatasetSnapshot(
+        name=dataset_name,
+        incidence_matrix=incidence_matrix,
+        mu=mu,
+        cov=np.diag(np.asarray(variances, dtype=float)),
+        exact_fallback_allowed=True,
     )
 
 

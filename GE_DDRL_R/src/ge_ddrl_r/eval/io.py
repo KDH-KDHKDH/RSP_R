@@ -134,6 +134,10 @@ def load_network_data(
         if suffix != ".csv":
             raise ValueError(f"unsupported network file format for {dataset_mode}: {suffix}")
         return _parse_root_canonical_csv(resolved)
+    if dataset_mode == "root_anaheim_canonical_edges":
+        if suffix != ".csv":
+            raise ValueError(f"unsupported network file format for {dataset_mode}: {suffix}")
+        return _parse_root_canonical_csv(resolved)
     raise ValueError(f"unsupported dataset_mode: {dataset_mode}")
 
 

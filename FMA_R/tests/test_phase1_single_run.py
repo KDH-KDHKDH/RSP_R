@@ -109,6 +109,29 @@ def test_load_run_config_reads_chengdu_single_slot_contract() -> None:
     assert config["network_csv_path"] == "data/datasets/chengdu/weekday_peak/edges.csv"
 
 
+def test_load_run_config_reads_anaheim_single_smoke_contract() -> None:
+    config = load_run_config("FMA_R/configs/runs/anaheim_shared_smoke.yaml")
+    assert config["run_name"] == "anaheim_shared_smoke"
+    assert config["scenario_name"] == "anaheim_shared_smoke"
+    assert config["map_name"] == "Anaheim"
+    assert config["origin"] == 4
+    assert config["destination"] == 2
+    assert config["od_path"].endswith("data/datasets/anaheim/odlists.yaml")
+    assert config["network_csv_path"] == "data/datasets/anaheim/edges.csv"
+
+
+def test_load_run_config_reads_anaheim_50x50_batch_contract() -> None:
+    config = load_run_config("FMA_R/configs/runs/anaheim_shared_50x50_batch.yaml")
+    assert config["run_name"] == "anaheim_shared_50x50_batch"
+    assert config["scenario_name"] == "anaheim_shared_50x50_v1"
+    assert config["map_name"] == "Anaheim"
+    assert config["train_ods_ref"] == "shared_eval_50"
+    assert config["eval_ods_ref"] == "shared_eval_50"
+    assert config["od_path"].endswith("data/datasets/anaheim/odlists.yaml")
+    assert config["network_csv_path"] == "data/datasets/anaheim/edges.csv"
+    assert len(config["od_pairs"]) == 50
+
+
 def test_public_surrogate_baseline_runs_on_canonical_csv() -> None:
     tmp_dir = PROJECT_ROOT / "tests" / ".tmp_fma" / "surrogate_baseline_case"
     if tmp_dir.exists():
