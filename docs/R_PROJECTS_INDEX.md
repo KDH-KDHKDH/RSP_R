@@ -23,14 +23,16 @@ Read first:
 - All seven `*_R` projects now expose formal `scripts/run_single.py`, `run_batch.py`, and `run_matrix.py`.
 - All maintained projects can emit project-side benchmark reports for repository-level aggregation.
 - `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now act as the cleaned shared-benchmark sample projects for this repository phase.
+- `CTD_R` maintained formal configs are now YAML-first and its maintained training core now uses a torch-backed edge-value update path that can request `cuda`.
 - `CTD_R` and `SEGAC_R` now share the same cleaned default `SiouxFalls` teaching contract: canonical root data, shared root OD lists, `od_mode + train_ods_ref + eval_ods_ref`, and evaluation budget `alpha = 1.05`.
 - `FMA_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths, shares the same public comparison metric, and preserves its own fourth-moment / budgeted probability evaluation semantics in native fields.
 - `GP4_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths and keeps `canonical_edge_var` as the only maintained formal variance path.
 - `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now expose one shared batch benchmark report each over the tuned five-OD `shared_eval` set, which defines the current repository-level default comparison surface.
 - All seven `*_R` projects now also expose a maintained public `Chengdu weekday_peak single_slot` formal path.
 - Those seven public Chengdu single-slot paths now write project-side reports under `artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_v1/`.
+- All seven `*_R` projects now also expose a maintained `Chengdu weekday_peak multi_od` formal config surface under `chengdu_weekday_peak_multi_od_v1`, using `shared_eval_100 -> shared_eval_100` as the current cross-project official OD contract.
 - All seven `*_R` projects now also expose a root-canonical `Anaheim` smoke path for loader and runtime validation.
-- All seven `*_R` projects now also expose a maintained `Anaheim 50+50 batch` config surface; `SEGAC_R` uses split `train_50/eval_50`, while the other maintained projects currently use `eval_50/eval_50`.
+- All seven `*_R` projects now also expose a maintained Anaheim all-to-one batch config surface on destination `30`; `SEGAC_R` and `GE_DDRL_R` use split `shared_all_to_one_train_18 -> shared_all_to_one_eval_19`, while the other maintained projects use `shared_all_to_one_eval_19 -> shared_all_to_one_eval_19`.
 - The maintained shared comparison surface is now explicitly layered rather than read as one mixed total ranking: `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and one all-project capability portrait.
 - `DDP_R` now uses that batch surface as the admitted `CTP` sample row: public primary metric `empirical_mean_std_objective`, single public project-specific metric `competitive_ratio`, and `ddp_mean_policy_iterations` retained only inside `native_metrics`.
 - `GP3_R` now uses that batch surface as the admitted planning-style `Mean-Std` row: public primary metric `empirical_mean_std_objective`, visible `mean_std_objective_source`, and one public `max_relative_gap` companion metric.

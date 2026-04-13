@@ -45,12 +45,12 @@ Always keep shared-benchmark cross-project metadata explicit through stable trac
 
 ## Active Device Policy
 
-For the current active Chengdu and maintained training paths:
+For the current maintained training and official batch paths:
 
-- `SEGAC_R` and `GE_DDRL_R` should explicitly request `cuda` on active training presets when those presets are intended for formal runs or tuning.
+- `CTD_R`, `SEGAC_R`, and `GE_DDRL_R` should explicitly request `cuda` on maintained `SiouxFalls / Anaheim / Chengdu` training presets when those presets are intended for formal runs or tuning.
 - Their loaded-model online evaluation should stay on `cpu` unless a task explicitly changes that contract.
 - If `cuda` is unavailable, the code and results must honestly record fallback metadata such as `requested_device = cuda` and `resolved_device = cpu`.
-- Never label `CTD_R`, `DDP_R`, `GP3_R`, `FMA_R`, or `GP4_R` as GPU-supported unless the implementation genuinely gains a real GPU execution path.
+- Never label `DDP_R`, `GP3_R`, `FMA_R`, or `GP4_R` as GPU-supported unless the implementation genuinely gains a real GPU execution path.
 
 ## Testing Baseline
 

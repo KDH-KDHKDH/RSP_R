@@ -1,9 +1,21 @@
 # RSPPaperReplication Plan
 
+## Document Role
+
+- `PLAN.md` is the repository-level phase and milestone document.
+- It records:
+  - current repository status
+  - completed milestones
+  - current phase goal
+  - next phase and long-range roadmap
+- It does not act as the step-by-step execution checklist for the current round.
+- The active execution queue, current task ordering, and immediate delivery checks now live in [`guide.md`](guide.md).
+
 ## Current Status
 
 - The repository-level doc spine is already reduced to a small formal surface.
 - `comparison/` is now a read-only aggregator over project-side benchmark reports.
+- `comparison/catalog.py` plus `comparison/notebooks/comparison_dashboard.ipynb` now provide a maintained read-only debug surface for checking latest project artifacts, timestamps, missing outputs, and existing track snapshots without changing the runner contract.
 - `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are now the current shared-benchmark sample projects for shared dataset usage and formal result contracts.
 - The default `siouxfalls_shared_v1` comparison surface is now the tuned five-OD shared surface, scoped to one explicit shared batch benchmark report per main sample project and aligned to the same five-OD `shared_eval` OD set where applicable.
 - Those seven sample projects now also define the repository's current public timing-field contract: fixed keys with `null` for non-applicable phases instead of fake `0.0` placeholders.
@@ -14,14 +26,22 @@
 - The default shared comparison snapshot now also carries an explicit scientific layering contract: `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and one all-project capability portrait group.
 - `CTD_R` now keeps its `Mean-Std` shared batch primary metric on the formal `empirical_mean + zeta * empirical_std` surface, exposes `empirical_sota_at_T` only as a supplementary field, and splits primary versus supplementary evaluation contracts in the public row.
 - `CTD_R` and `GP4_R` matrix paths now also write matrix-level `benchmark_report.json`, and `CTD_R` plus `SEGAC_R` now expose maintained shared-benchmark matrix configs instead of only template smoke wrappers.
+- `CTD_R` now also keeps a YAML-first maintained config surface plus a torch-backed training core that can request `cuda` for training.
 - `DDP_R` now keeps `task_family = CTP` on the shared public surface, exposes `empirical_mean_std_objective` as its primary metric, and keeps `competitive_ratio` as its single public project-specific companion metric.
 - `GP3_R` now keeps `task_family = Mean-Std` on the shared public surface, exposes `empirical_mean_std_objective` as its primary metric, and keeps `max_relative_gap` as its single public project-specific companion metric.
 - The current tuned five-OD `siouxfalls_shared_v1` anchor rows are now `CTD_R = 12.49669616129709`, `GP3_R = 12.485936971393865`, `DDP_R = 11.945378855963902`, `SEGAC_R = 0.5453333377838135`, `GP4_R = 0.69375`, `GE_DDRL_R = 0.74375`, and `FMA_R = 0.9633849617157647` on their respective public primary metrics.
 - `GP4_R` is now stable on the shared formal path with `zeta: 1.05` and `backbone_sample_count: 2`, but the latest public result still mainly reflects budget relaxation rather than a visibly different route choice from shortest path.
 - `GE_DDRL_R` is now admitted on the shared formal path through the maintained `training_core` backend, keeps `task_family = Universal`, and exposes `empirical_sota_at_T` plus supplementary distribution and generalization fields on the shared public row.
 - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with one shared topology file, maintained scenario edge tables, and preferred scenario-flat runtime directories that mirror the `SiouxFalls` surface as `edges.csv + demand.csv + odlists.yaml + meta.yaml`.
+- `data/datasets/anaheim/` is now a canonical-ready expansion family with one flat runtime surface `edges.csv + demand.csv + odlists.yaml + meta.yaml`, built from TNTP topology and demand plus public DDP/FMA/GE_DDRL cost alignment and DDP stochastic edge fields.
+- `data/datasets/anaheim/odlists.yaml` now keeps the maintained all-to-one contract on destination `30`, with `shared_all_to_one_train_18` plus `shared_all_to_one_eval_19` for generalization-capable methods and `shared_all_to_one_eval_19` reused by non-generalization methods.
+- `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now all have a root-canonical `Anaheim` smoke path for loader and runtime validation.
+- Those seven projects now also have maintained Anaheim all-to-one batch run configs, and the repository root now provides `scripts/run_anaheim_official_pipeline.sh` as the one-click parallel launcher for that surface.
+- `SEGAC_R` maintained batch runs on `SiouxFalls / Anaheim / Chengdu` now all request `cuda` for training and keep `cpu` for after-load online evaluation.
 - `DDP_R`, `GP3_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now all have a maintained public `Chengdu weekday_peak single_slot` formal path.
 - The current project-side Chengdu public reports are now emitted under one shared benchmark name `chengdu_weekday_peak_single_slot_v1`, and `comparison/configs/chengdu_weekday_peak_single_slot_v1.yaml` can aggregate them as a read-only track.
+- Those seven projects now also expose a maintained `Chengdu weekday_peak multi_od` formal config surface under benchmark name `chengdu_weekday_peak_multi_od_v1`, with `shared_eval_100 -> shared_eval_100` as the current cross-project official OD contract.
+- The repository root now also provides `scripts/run_chengdu_multi_od_official_pipeline.sh` as the one-click launcher for that 100-OD formal surface.
 - The repository-level environment contract is now rooted at `uv-py312` on Python `3.12`, with dependency management centralized in the root `pyproject.toml`.
 - Root shared data in `data/datasets/siouxfalls/` remains the default benchmark family for formal cross-project work.
 
@@ -32,10 +52,23 @@
 - Keep the regenerated seven-project `SiouxFalls` outputs and the rebuilt `comparison/outputs/` snapshot as the current audited source of truth for repository-level shared comparison.
 - Reorganize paper-facing metrics into one explicit cross-project protocol that keeps task families, timing semantics, and project-specific metrics comparable without flattening them into one fake objective.
 - Keep all seven admitted projects on the same cleaned shared-sample comparison pattern while the new `Chengdu weekday_peak single_slot` public surface is audited.
-- Prepare the next Chengdu phase as a stronger paper-facing benchmark path beyond the current single-slot public contract, without changing the repository default benchmark away from `SiouxFalls`.
+- Keep `tuned5` as the Chengdu tuning surface and `shared_eval_100` as the current formal multi-OD Chengdu config surface, without changing the repository default benchmark away from `SiouxFalls`.
+- Keep `Anaheim` as a canonical-ready expansion dataset family for smoke and adapter validation without prematurely promoting it to the repository comparison surface.
 - Keep environment setup, validation, and execution instructions consolidated on the root `uv` workflow instead of the retired machine-local `wangdao` conda path.
+- Keep the new notebook debug surface read-only and derived from project-side reports plus existing `comparison/outputs/` files rather than introducing a second execution path.
 - Continue removing redundant project-local compatibility layers, docs, tests, outputs, and obsolete comparison configs from formal paths.
 - Keep project-side result contracts clear so `comparison/` stays a read-only aggregator.
+
+## Current Phase
+
+- Repository default benchmark phase: `SiouxFalls shared v1` remains the audited default reference surface.
+- Active execution phase: `Chengdu weekday_peak + shared_eval_tuned5` is the current paper-facing expansion surface.
+- Current phase objective:
+  1. complete the seven-project Chengdu tuned5 official run set
+  2. audit result reasonableness against the cached paper notes
+  3. switch training-capable active presets to explicit `cuda` request with honest CPU fallback metadata
+  4. add supplementary unseen-OD evaluation on maintained surfaces for methods with generalization semantics
+  5. extend from tuned5 to larger OD surfaces and final cross-surface comparison
 
 ## Current Plan
 
@@ -51,6 +84,20 @@
 10. Keep the current Chengdu public deviations explicit: `GP3_R` remains approximate because of `chengdu_mapA.mat`, `CTD_R` uses sparse demand plus `let_path_surrogate`, and `FMA_R` uses a public LET surrogate baseline.
 11. After the single-slot public surface is stable, create a stronger paper-facing Chengdu track with broader OD, budget, and report contracts.
 12. Validate each Chengdu expansion step with the existing structure and comparison tests plus project-local benchmark smoke or batch tests; only promote a later Chengdu paper surface after its project-side reports, docs, and comparison admission all agree.
+
+## Near-Term Milestones
+
+1. All seven `chengdu_weekday_peak_tuned5_official` runs write complete project-side reports.
+2. `CTD_R`, `SEGAC_R`, and `GE_DDRL_R` request `cuda` on maintained `SiouxFalls / Anaheim / Chengdu` active presets, record training-device and CPU after-load evaluation metadata, and fall back honestly when `cuda` is unavailable.
+3. `SEGAC_R` and `GE_DDRL_R` expose supplementary unseen-OD evaluation metrics on the maintained `SiouxFalls shared v1` surface.
+4. Repository-level Chengdu tuned5 comparison output is rebuilt from a complete seven-project evidence set.
+5. Tuned5 parameters are promoted to larger `50 / 100 OD` surfaces and then frozen for the final `Sioux + Chengdu` comparison package.
+
+## Current SiouxFalls Contract Shift
+
+- The maintained `SiouxFalls shared v1` surface is being migrated from the earlier five-OD mixed-destination contract to an all-to-one contract.
+- Non-generalization methods move to `shared_all_to_one_20`.
+- Generalization-style maintained paths now move to `shared_generalization_train_10` plus `shared_generalization_eval_10` when the runner genuinely supports split train/eval semantics.
 
 ## Current Chengdu Adapter Audit
 
@@ -107,5 +154,6 @@
 ## Maintenance Rule
 
 - Always treat this file as the canonical repository-level status, goal, and plan document.
-- Always update this file when the active repository plan, current phase, or near-term implementation approach changes.
-- Always keep this file synchronized with `AGENTS.md`, `README.md`, and `CHANGE_LOGS.md` when repository-level workflow rules or planning boundaries change.
+- Always update this file when the repository phase, milestone state, or long-range plan changes.
+- Do not use this file as the detailed per-run checklist; that belongs in [`guide.md`](guide.md).
+- Always keep this file synchronized with `AGENTS.md`, `README.md`, `guide.md`, and `CHANGE_LOGS.md` when repository-level workflow rules or planning boundaries change.

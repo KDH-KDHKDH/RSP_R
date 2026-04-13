@@ -32,11 +32,12 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with `edges_topology.csv`, retained `edges_<scenario>.csv` compatibility tables, and preferred scenario-flat runtime directories such as `data/datasets/chengdu/weekday_peak/`.
   - `data/registry/datasets.yaml` now marks `siouxfalls`, `chengdu`, and `anaheim` as `canonical_ready`.
   - `data/datasets/anaheim/` now keeps a flat canonical runtime surface generated from TNTP topology plus public DDP/FMA/GE_DDRL cost alignment and DDP stochastic edge fields.
-  - `data/datasets/anaheim/odlists.yaml` now keeps `shared_smoke`, `shared_train_50`, `shared_eval_50`, and `all_positive`; non-generalization methods should use `shared_eval_50` for both training and evaluation.
+  - `data/datasets/anaheim/odlists.yaml` now keeps `shared_smoke`, `shared_all_to_one_train_18`, `shared_all_to_one_eval_19`, and `all_positive`; non-generalization methods should use `shared_all_to_one_eval_19` for both training and evaluation.
   - All seven maintained `*_R` projects now have at least one root-canonical `Anaheim` smoke path for loader and runtime validation.
   - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now use the repository-root shared `SiouxFalls` dataset in their maintained runtime paths.
   - `DDP_R`, `GP3_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now all use the repository-root canonical `chengdu` family on their maintained weekday-peak single-slot public paths.
   - `data/datasets/chengdu/weekday_peak/demand.csv` is now the maintained sparse public demand contract for the current public single-slot path, with the root copy retained as a family-level compatibility alias.
+  - `data/datasets/chengdu/weekday_peak/odlists.yaml` now also carries the maintained official multi-OD contract `shared_eval_100`, which is used by the seven-project `chengdu_weekday_peak_multi_od_v1` formal config surface.
 
 ## Shared Public Benchmark Layer
 

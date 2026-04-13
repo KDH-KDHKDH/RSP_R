@@ -1,3 +1,272 @@
+## 2026-04-13 - GP4_R 日志改为普通 .log，并补进度 ETA 与 result 摘要
+
+- 将 `GP4_R/src/gp4_r/app/runlog.py` 从逐行 `jsonl` 改为人可读的普通 `.log` 文本格式，并恢复与其他项目一致的终端实时打印行为。
+- `GP4_R` 的 `single` 运行现在按 evaluation episode 输出 `eval_progress`，日志中会给出：
+  - 已完成 episode 数
+  - 当前 on-time / reached 比例
+  - `elapsed_s`
+  - `avg_episode_time_s`
+  - `eta_s`
+- `GP4_R` 的 `batch` 与 `matrix` 运行现在分别输出 `pair_start/pair_done`、`row_start/row_done`，并基于已完成项数估计剩余时间。
+- `GP4_R/src/gp4_r/app/runner.py` 现在在 `single / batch / matrix` 三种入口下统一补充：
+  - `setup_done`
+  - `result`
+  - `result_written`
+  - `run_done`
+- 同步更新 `GP4_R/README.md` 与 `GP4_R/tests/test_phase0_scaffold.py`，明确正式日志边界，并为 `.log`、进度事件、ETA 字段与最终结果摘要补回归检查。
+
+## 2026-04-13 - CTD_R YAML-first 配置与 torch/GPU 训练重构
+
+- 将 `CTD_R` 配置加载器改为 YAML-first，同时保留对旧 JSON 的兼容读取，便于测试和过渡期 run config 继续工作。
+- 为 `CTD_R` 的 maintained formal surface 新增 YAML 配置：
+  - `configs/presets/sioux_default.yaml`
+  - `configs/presets/sioux_compare_medium.yaml`
+  - `configs/scenarios/*.yaml`（覆盖 `SiouxFalls / Anaheim / Chengdu` maintained formal 场景）
+  - `configs/runs/*.yaml`（覆盖 maintained smoke / batch / matrix / official 运行入口）
+- 更新 `CTD_R/scripts/run_single.py`、`run_batch.py`、`run_matrix.py` 的 usage 文案，使正式入口按 YAML 维护。
+- 将 `CTD_R` 训练主链重构为 torch-backed edge-value update：
+  - `q_mean`
+  - `q_variance`
+  - `eligibility traces`
+ 现在都以 torch tensor 维护，并可在 `cuda` 上执行。
+- `CTD_R` 配置 dataclass 与 runner / experiment 现在支持：
+  - `device`
+  - `online_eval_device`
+- 当前 maintained 契约为：
+  - 训练请求 `cuda`
+  - 在线评测保留 `cpu`
+  - 若 `cuda` 不可用，则结果中必须诚实记录 fallback 到 `cpu`
+- 同步更新 `CTD_R/README.md`、`CTD_R/PLAN.md`、根 `README.md`、`PLAN.md`、`AGENTS.md`、`guide.md` 与 `docs/R_PROJECTS_INDEX.md`，使 `CTD_R` 不再被描述为 `Layered JSON` 或 `cpu-only`。
+- 验证通过：
+  - `uv run python -m pytest -q CTD_R/tests/test_single_run.py CTD_R/tests/test_batch_run.py CTD_R/tests/test_matrix_run.py CTD_R/tests/test_runtime.py`
+
+## 2026-04-13 - DDP_R 失败轨迹与正式成本指标解耦
+
+- 修正 `DDP_R` 的 Monte Carlo 评测语义，避免失败轨迹的固定大罚值继续污染正式 `empirical_mean/std/objective`。
+- `DDP_R/src/ddp_r/eval/simulator.py` 现在将 rollout 拆成两套成本：
+  - `travel_cost`: 真实已走旅行成本
+  - `audit_penalized_cost`: 失败时附加审计罚值后的成本
+- 正式字段现在只基于成功轨迹聚合：
+  - `empirical_mean`
+  - `empirical_std`
+  - `empirical_mean_std_objective`
+  - `competitive_ratio`
+- 失败轨迹改为单独记录：
+  - `failure_rate`
+  - `successful_cost_count`
+  - `failed_cost_count`
+  - `failure_reason_counts`
+  - `audit_penalized_mean`
+  - `audit_penalized_std`
+  - `audit_penalized_mean_std_objective`
+- 同步更新 `DDP_R/src/ddp_r/app/runner.py`，使 single/batch 结果、batch summary 与 benchmark row 都使用“成功轨迹正式指标 + 失败轨迹审计字段”的新语义。
+- 同步更新 `DDP_R/README.md` 与 `comparison/README.md`，明确 `DDP_R` 的公共主指标不再读取失败惩罚后的成本统计。
+- 验证通过：
+  - `uv run python -m pytest -q DDP_R/tests/test_phase1_skeleton.py`
+  - `uv run python -m pytest -q comparison/tests/test_runner.py`
+
+## 2026-04-13 - SEGAC_R 三数据集 maintained batch 切到 GPU 训练
+
+- 为 `SEGAC_R` 新增 `configs/presets/segac_shared_benchmark_batch_gpu.yaml`，保持 shared benchmark batch 超参数不变，只将设备契约切到：
+  - `device = cuda`
+  - `online_eval_device = cpu`
+- 将 `SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml` 与 `SEGAC_R/configs/runs/anaheim_shared_50x50_batch.yaml` 切到新的 GPU 预设；`chengdu_weekday_peak_tuned5_official` 已经维持在 GPU 训练契约上。
+- 同步补充 loader 回归断言，确保 `SiouxFalls / Anaheim / Chengdu` maintained batch 在解析后稳定得到 `device = cuda` 与 `online_eval_device = cpu`。
+- 同步更新 `guide.md`、`README.md`、`PLAN.md` 与 `AGENTS.md`，明确当前 `SEGAC_R` 三数据集 maintained batch 的运行面为 GPU 训练、CPU after-load 评测。
+
+## 2026-04-13 - Anaheim 正式面改为 all-to-one 合同
+
+- 将 `data/datasets/anaheim/odlists.yaml` 的 maintained Anaheim formal contract 从旧的 mixed-destination `50 train + 50 eval` 收口为 destination `30` 的 all-to-one 合同：
+  - `shared_all_to_one_train_18`
+  - `shared_all_to_one_eval_19`
+- 同步更新 `data/datasets/anaheim/meta.yaml`、`data/datasets/anaheim/README.md`、`data/registry/datasets.yaml` 与 `data/README.md`，明确：
+  - 泛化方法使用 `train_18 -> eval_19`
+  - 非泛化方法使用 `eval_19 -> eval_19`
+- 将 7 个项目当前 Anaheim formal batch config 就地切到新的 all-to-one 合同，并把内部 benchmark / run 输出目录统一改为：
+  - `benchmark_name = anaheim_all_to_one_v1`
+  - `run_name = anaheim_all_to_one_batch`
+- 当前继续保留原来的 run 文件路径 `anaheim_shared_50x50_batch.*` 作为命令入口名，但其内部 formal contract 已不再是 50x50 mixed-destination。
+- 修正 `GE_DDRL_R` 的 Anaheim batch 报错根因：它的 maintained batch runner 需要 one-shared-destination，旧 `shared_eval_50` mixed-destination 合同与实现不兼容；改成 all-to-one 后，train/eval ODs 现在都固定到 destination `30`。
+- 同步更新 `scripts/run_anaheim_official_pipeline.sh`、`guide.md`、`README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md` 与相关 loader/tests 口径。
+
+## 2026-04-13 - 新增 7 项目 Chengdu 正式 multi-OD 配置面
+
+- 为 `CTD_R`、`DDP_R`、`GP3_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 全部补齐 `chengdu_weekday_peak_multi_od_official` formal run/scenario/preset。
+- 将该正式面统一收口到：
+  - benchmark 名称：`chengdu_weekday_peak_multi_od_v1`
+  - benchmark family：`chengdu_multi_od`
+  - `train_ods_ref = shared_eval_100`
+  - `eval_ods_ref = shared_eval_100`
+- 保持 `tuned5` 只作为调参面，`single_slot` 只作为 sanity 面，不再把它们混作正式多 OD 配置。
+- 为 `DDP_R` 与 `GP3_R` 已有的 multi-OD official run 改用显式 `official` 场景和 `chengdu_multi_od_default` 预设，避免继续依赖泛名 scenario / preset。
+- 新增仓库级脚本 `scripts/run_chengdu_multi_od_official_pipeline.sh`，统一并行启动 7 个项目的正式 Chengdu 100-OD surface。
+- 新增 `comparison/configs/chengdu_weekday_peak_multi_od_v1.yaml` 与 `comparison/configs/benchmarks/chengdu_weekday_peak_multi_od_v1.yaml`，为后续仓库级只读 comparison admission 提供正式轨道配置。
+- 同步更新 `guide.md`、`README.md`、`PLAN.md`、`docs/R_PROJECTS_INDEX.md`、`docs/R_DATASET_INDEX.md`、`comparison/README.md` 与 `comparison/configs/README.md`，明确：
+  - `shared_eval_tuned5` 是 Chengdu 调参面
+  - `shared_eval_100` 是当前正式 multi-OD 配置面
+
+## 2026-04-13 - comparison 增加 notebook 调试入口与 live 结果索引
+
+- 新增 `comparison/catalog.py`，统一扫描各 `*_R/artifacts/official/benchmarks/*/*/benchmark_report.json` 顶层正式报告，并补出：
+  - 项目 / benchmark / run 维度
+  - 主指标与状态
+  - `result.json`、`log_path`、`report_path`
+  - 基于文件修改时间的最新产物时间
+- 新增 `comparison/tests/test_catalog.py`，覆盖：
+  - 只读取顶层 benchmark 报告，不误吞 `children/` 或 `rows/` 子报告
+  - 同一 `project + benchmark` 选最新结果
+  - 扫描已有 `comparison/outputs/*.json` track 产物
+- 新增 `comparison/notebooks/comparison_dashboard.ipynb` 与 `comparison/notebooks/README.md`，提供一页式只读调试面，支持：
+  - 查看各项目不同 benchmark 的最新结果与时间
+  - 查看项目 x benchmark 状态矩阵
+  - 查看指定 benchmark 的跨项目对比
+  - 查看已生成 comparison track 的 `generated_at`
+  - 查看单项目历史结果
+- 更新根 `pyproject.toml`，在 `dev` 依赖组中补入 `jupyterlab` 与 `ipykernel`，使根 `uv` 环境成为 notebook 的正式入口。
+- 同步更新 `guide.md`、`README.md`、`PLAN.md` 与 `comparison/README.md`，明确 notebook 只读边界：它只能扫描现有项目侧结果和 `comparison/outputs/`，不能执行任何子项目 runner。
+
+## 2026-04-13 - 清理各子项目旧 artifacts / legacy outputs / 空目录
+
+- 重点清理了各子项目中已经明显废弃的历史输出：
+  - `artifacts/logs/comparison`
+  - `artifacts/tuning` 下的旧 smoke / single-slot / 临时目录
+  - legacy `outputs/` 目录中的旧快照内容
+  - 临时测试目录
+  - 明显错误的空目录如 `SEGAC_R/configs/presents`
+- 保留了当前正式 `artifacts/official/benchmarks/*` 和仍在运行的正式任务相关目录，没有动当前主线 benchmark 结果。
+- 配置层本轮只删除“明确无效”的目录项，没有误删仍被测试或 README 引用的 run/scenario 文件。
+
+## 2026-04-13 - 仓库级补齐 3 数据集 7 项目运行命令索引
+
+- 在 `guide.md` 中新增仓库级运行命令索引，按 `SiouxFalls / Anaheim / Chengdu` 三个数据集分组列出 7 个项目的正式 `uv run python ...` 命令。
+- 在 `README.md` 中补充入口说明，明确 21 条 direct commands 统一维护在 `guide.md`，避免再去各项目单独翻配置名。
+
+## 2026-04-13 - Anaheim eval_50 回退并定向替换 4->17
+
+- 按用户当前要求，将 `Anaheim shared_eval_50` 从“整批过滤病态终点”的版本回退到上一版按 demand 排序选出的主 OD 集合。
+- 在回退后的 `shared_eval_50` 中，只对已确认会把 `DDP_R` 主评测面严重扭曲的一条异常样本做定向替换：
+  - 移除 `4 -> 17`
+  - 替换为 `4 -> 10`
+- 同步更新 `scripts/build_anaheim_canonical_dataset.py`、`data/datasets/anaheim/odlists.yaml`、`data/datasets/anaheim/meta.yaml` 与 `guide.md`，将 Anaheim 50+50 规则明确为“保留上一版主 OD 集合，只替换一条异常 OD”。
+- 本轮同时审查确认 `DDP_R` 当前 rollout 失败语义：失败样本会写入固定大罚值（默认 `blocked_penalty = 10000.0`），并作为真实 `cost` 进入 `mean/std/competitive_ratio` 统计；`on_time_rate` 则仍按 `reached_flag` 单独过滤。
+
+## 2026-04-13 - 修正 DDP_R 收敛判定的严格小于号语义
+
+- 审计 `DDP_R` 当前 `Anaheim` batch 结果与日志，确认旧运行中大量出现：
+  - `last_delta_z = 0.000000`
+  - `final_policy_distance = 0.000000`
+  - 但仍被写成 `converged = false`
+- 原因是 `DDP_R/src/ddp_r/algo/ddp.py` 之前使用了严格小于：
+  - `delta < delta_z`
+  - `policy_distance < delta_pi`
+- 该写法会在 `delta_pi = 0.0` 且策略距离已经等于 `0.0` 时，继续错误要求“必须小于 0”才能收敛。
+- 现已将 `fit_policy` 的收敛判定收口为显式双条件：
+  - `last_delta_z <= delta_z`
+  - `final_policy_distance <= delta_pi`
+- 同步将 `evaluate_policy` 的值迭代停止条件从 `<` 改为 `<=`，保持阈值语义一致。
+- 额外补充日志字段 `value_converged`、`policy_converged`、`converged`，方便后续直接从 DDP log 读出到底是哪一侧没有过阈值。
+- 新增回归测试，覆盖：
+  - `delta_pi = 0.0` 且 `policy_distance = 0.0` 时应判收敛
+  - 只有 policy side 达标、但 `delta_z` 未达标时不能误判收敛
+
+## 2026-04-13 - Anaheim 50+50 batch 配置与一键执行脚本
+
+- 为 `DDP_R`、`CTD_R`、`GP3_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 全部新增 `Anaheim 50+50 batch` 场景与运行配置，统一 benchmark 名称为 `anaheim_shared_50x50_v1`。
+- 按当前用户要求固定 `Anaheim` 的 batch OD 合同：
+  - 泛化方法使用 `shared_train_50 -> shared_eval_50`
+  - 非泛化方法使用 `shared_eval_50 -> shared_eval_50`
+- 当前保持诚实实现边界：
+  - `SEGAC_R` 使用 `shared_train_50 -> shared_eval_50`
+  - `DDP_R`、`CTD_R`、`GP3_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 当前使用 `shared_eval_50 -> shared_eval_50`
+- 新增根级脚本 `scripts/run_anaheim_official_pipeline.sh`，统一并行启动 7 个项目的 `Anaheim 50+50 batch` 正式运行，并检查 `result.json + benchmark_report.json` 完整性。
+- 同步更新 `guide.md`、`README.md`、`PLAN.md` 与 `docs/R_PROJECTS_INDEX.md`，把 Anaheim 50+50 surface 与新脚本写入仓库主文档。
+
+## 2026-04-13 - Anaheim canonical 数据集落地与 7 项目 smoke 接入
+
+- 新增 `scripts/build_anaheim_canonical_dataset.py`，将 `CTD_R` 的 TNTP Anaheim 网络与 demand、`DDP` 的公开 stochastic edge sheet、以及 `FMA_R` / `GE_DDRL` 对齐过的公共 cost 语义收口为根级可重建脚本。
+- 将 `data/datasets/anaheim/` 从空壳脚手架提升为真实 canonical family，生成：
+  - `edges.csv`
+  - `demand.csv`
+  - `odlists.yaml`
+  - `meta.yaml`
+- `Anaheim` 的 canonical OD 合同改为：
+  - `shared_smoke`
+  - `shared_train_50`
+  - `shared_eval_50`
+  - `all_positive`
+- 按当前用户要求，将 `Anaheim` 统一设为 `50 train + 50 eval`；若算法不具备泛化性，则统一使用 `shared_eval_50` 同时做训练与测试。
+- 为 `DDP_R`、`CTD_R`、`GP3_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R` 全部补齐 root-canonical `Anaheim` smoke scenario / run。
+- 修正 `CTD_R`、`SEGAC_R`、`FMA_R`、`GP3_R`、`GP4_R`、`GE_DDRL_R` 中残留的 Anaheim dataset mode / map name 硬编码，使 7 个项目都能从根级 `data/datasets/anaheim/` 读取正确数据。
+- 更新 `data/README.md`、`data/datasets/anaheim/README.md`、`data/registry/datasets.yaml`、`data/registry/adapter_mapping.yaml`、`docs/R_DATASET_INDEX.md`、`docs/R_PROJECTS_INDEX.md`、根 `README.md`、`guide.md` 与 `PLAN.md`，同步 Anaheim 的 canonical-ready 状态与 `50 + 50` OD 规则。
+- 新增 `test_canonical_anaheim_data.py`，并补充各项目 Anaheim loader / scenario 回归断言。
+- 验证通过：
+  - `RSPPaperReplication/test_canonical_anaheim_data.py`
+  - 7 个项目的 Anaheim loader / smoke config 定向测试
+  - `RSPPaperReplication/test_replication_layout.py`
+
+## 2026-04-13 - SiouxFalls OD 合同切换到 all-to-one 20 / 10+10
+
+- 在 `data/datasets/siouxfalls/odlists.yaml` 中新增：
+  - `shared_all_to_one_20`
+  - `shared_generalization_train_10`
+  - `shared_generalization_eval_10`
+- 将 `DDP_R`、`GP3_R`、`CTD_R`、`FMA_R`、`GP4_R` 的 maintained `SiouxFalls shared benchmark` 场景切到 `shared_all_to_one_20`。
+- 将 `SEGAC_R` 与 `GE_DDRL_R` 的 maintained `SiouxFalls shared benchmark` 场景切到 `shared_generalization_train_10 + shared_generalization_eval_10`。
+- 同时对 `GE_DDRL_R` 做 clean batch refactor：maintained batch path 不再通过“逐 OD 单独训练后聚合”的旧逻辑伪装 split train/eval，而是改成“同一 destination 下一次共享训练，再对 eval OD 列表统一评估”的正式路径。
+- 同步更新结构测试与 benchmark metadata，避免仓库继续把新的 all-to-one 合同误写成旧的五 OD mixed-destination 合同。
+
+## 2026-04-13 - SiouxFalls comparison 审计修正与 supplementary unseen-OD 指标
+
+- 修正 `GP3_R` 的时间字段语义，`decision_time_s` 不再错误复用 `solve_time_s`，而是与在线评测时间保持一致。
+
+## 2026-04-13 - GP3_R cuOSQP 默认化与设备字段收口
+
+- 将 `GP3_R/configs/presets/gp3_default.yaml` 与 `GP3_R/configs/presets/gp3_chengdu_multi_od_default.yaml` 的 maintained `solver_backend` 默认值切到 `cuosqp`，让当前维护中的 `SiouxFalls / Anaheim / Chengdu` 正式入口优先请求 OSQP CUDA backend。
+- 将 `GP3_R/src/gp3_r/algo/gp3.py` 的 solver runtime 语义收口为“请求 backend”和“实际 backend”分离：当 `cuosqp` 请求下 CUDA backend 不可用时，算法回退到 builtin OSQP，并把 `solver_backend_resolved / requested_device / resolved_device` 写回结果。
+- 将 `GP3_R/src/gp3_r/app/runner.py` 与 `comparison/mappers.py` 同步到真实设备字段，不再把 `cuosqp` 简单硬编码成必然 `cuda` 成功。
+- 更新 `GP3_R/tests/test_phase0_scaffold.py`、`GP3_R/tests/test_batch_run.py`、`GP3_R/tests/test_source_alignment.py`，同时把 SiouxFalls shared 契约断言切到当前 `shared_all_to_one_20`。
+- 实测验证：`uv run python GP3_R/scripts/run_single.py GP3_R/configs/runs/siouxfalls_shared_smoke.yaml` 已在当前机器跑通，产物记录为 `solver_backend = cuosqp`、`solver_backend_resolved = cuosqp`、`requested_device = cuda`、`resolved_device = cuda`。
+- 在 `data/datasets/siouxfalls/odlists.yaml` 中新增 `shared_eval_unseen`，作为 maintained `SiouxFalls shared v1` 的 supplementary unseen-OD 审计集合。
+- 将 `SEGAC_R` 与 `GE_DDRL_R` 的 `SiouxFalls shared benchmark batch` 场景扩展为：主指标继续使用 `shared_eval`，同时额外评估 `shared_eval_unseen` 并把结果写入 project-side report 与 comparison 输出。
+- 重跑 `GP3_R`、`SEGAC_R`、`GE_DDRL_R` 的 `SiouxFalls shared official batch`，并重建 `comparison/outputs/siouxfalls_shared_v1.*`。
+- 同步更新根 `README.md` 的当前 `SiouxFalls` 快照数值，并明确 unseen-OD 审计字段是 supplementary metric，不替代主指标。
+
+## 2026-04-12 - 新增 7 项目 SiouxFalls / Chengdu 一键运行脚本
+
+- 新增 `scripts/run_siouxfalls_official_pipeline.sh`，统一启动 7 个项目的 `SiouxFalls shared official batch` 正式运行。
+- 新增 `scripts/run_chengdu_official_pipeline.sh`，统一启动 7 个项目当前主线 `Chengdu tuned5 official` 正式运行。
+- 将原有 `scripts/run_chengdu_tuned5_pipeline.sh` 改为兼容包装，继续保留旧命令入口，但实际转发到新的 `run_chengdu_official_pipeline.sh`。
+- 按用户当前偏好继续调整调度方式：两个主脚本现在都改成 7 项目全并行启动，而不是分阶段串行 / 半并行调度。
+- 同步更新 `guide.md` 与 `README.md`，把两个仓库级一键入口写入当前执行与仓库总入口说明。
+
+## 2026-04-12 - Chengdu 主线训练预设改为请求 GPU
+
+- 将当前可真实使用 PyTorch CUDA 的训练型项目预设收口到“显式请求 GPU、在线评测保留 CPU”的设备契约：
+  - `SEGAC_R/configs/presets/segac_chengdu_tuned5_default.yaml`
+  - `SEGAC_R/configs/presets/segac_chengdu_single_tuning_candidate_{a,b}.yaml`
+  - `SEGAC_R/configs/presets/segac_single_compare_medium.yaml`
+  - `GE_DDRL_R/configs/presets/ge_ddrl_shared_default.yaml`
+  - `GE_DDRL_R/configs/presets/ge_ddrl_chengdu_tuned5_default.yaml`
+  - `GE_DDRL_R/configs/presets/ge_ddrl_chengdu_single_tuning_candidate_{a,b}.yaml`
+- 明确当前仓库只有 `SEGAC_R` 与 `GE_DDRL_R` 具备真实 GPU 训练路径；`CTD_R` 保持 `cpu-only`，`DDP_R`、`GP3_R`、`FMA_R`、`GP4_R` 继续保持 CPU 规划/评测实现，不伪造 GPU 支持。
+- 补充 `SEGAC_R` 与 `GE_DDRL_R` 的 loader 级回归断言，确保活跃 `Chengdu` / maintained shared 运行配置在解析后能稳定得到 `device = cuda` 与 `online_eval_device = cpu`。
+- 同步更新 `guide.md`、`PLAN.md`、`README.md` 与 `AGENTS.md`，把当前设备策略、诚实 fallback 规则与 CPU-only 边界写入仓库主文档。
+- 同步补充用户协作习惯：每轮先审计当前要求，再写入 `guide.md` 的当前执行约束，然后才推进实现；默认只在收口时给最终交付物。
+
+## 2026-04-12 - guide 与 PLAN 职责重划分
+
+- 将 `guide.md` 重构为仓库级“当前执行指南”主文档，只负责当前任务、当前顺序、当前检查项与当前交付要求，不再承担长期阶段归档职责。
+- 将 `PLAN.md` 明确为仓库级“阶段与里程碑”文档，负责记录当前阶段、已完成里程碑、近程里程碑和长期路线，不再承担逐项执行清单。
+- 更新 `AGENTS.md`，新增 `guide.md vs PLAN.md` 的职责边界、用户习惯、文档同步要求，并要求后续变更同步检查 `guide.md`、`PLAN.md`、`README.md`、`CHANGE_LOGS.md`。
+- 更新 `README.md` 的 `Read First` 顺序和运行规则说明，使 `guide.md` 成为当前执行入口，`PLAN.md` 退回到阶段状态文档。
+
+## 2026-04-12 - Chengdu tuned5 一键执行脚本与中断产物清理
+
+- 新增 `scripts/run_chengdu_tuned5_pipeline.sh`，将根级 `uv` 环境同步与 `Chengdu weekday_peak tuned5` 七项目 official 批量运行收口为一个可重复执行的 shell 入口。
+- 脚本默认会跳过已经完成且具备 `result.json + benchmark_report.json` 的 tuned5 official 结果，只对缺失结果的项目继续执行；传入 `--force` 时会从头清空并重跑。
+- 按当前工作流约束，脚本只负责项目运行，不再自动清理 artifacts，也不再自动重建 comparison；结果审查与 comparison 汇总留到跑完后单独处理。
+- 修正 `CTD_R/configs/runs/chengdu_weekday_peak_tuned5_official.json` 的轻量 tuned5 运行参数，使 `episodes = 10` 与 `interval = 5` 合法匹配，避免 batch 入口在配置校验阶段直接报错。
+
 ## 2026-04-12 - Chengdu scenario-flat 入口统一与最终 comparison 收口
 
 - 将 `CTD_R` 的 tuned single-slot 正式场景、`DDP_R` 的四个 maintained Chengdu scenario 与 `GP3_R` 的四个 maintained Chengdu scenario 全部切到 `data/datasets/chengdu/<scenario>/edges.csv + odlists.yaml`，使 `chengdu` 的正式入口尽量与 `siouxfalls` 的扁平 runtime surface 保持同一形状。

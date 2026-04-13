@@ -7,20 +7,21 @@ Upstream repositories such as `DDP/`, `CTD/`, `GP3/`, `SEGAC/`, `FMA/`, `GP4/`, 
 ## Read First
 
 1. [docs/IMPLEMENTATION_BASELINE.md](docs/IMPLEMENTATION_BASELINE.md)
-2. [PLAN.md](PLAN.md)
-3. [docs/R_PROJECTS_INDEX.md](docs/R_PROJECTS_INDEX.md)
-4. [docs/R_DATASET_INDEX.md](docs/R_DATASET_INDEX.md)
-5. [data/README.md](data/README.md)
-6. [docs/REPOSITORY_FINAL_STATE_PLAN.md](docs/REPOSITORY_FINAL_STATE_PLAN.md)
-7. [comparison/README.md](comparison/README.md)
-8. [docs/UV_ENVIRONMENT.md](docs/UV_ENVIRONMENT.md)
+2. [guide.md](guide.md)
+3. [PLAN.md](PLAN.md)
+4. [docs/R_PROJECTS_INDEX.md](docs/R_PROJECTS_INDEX.md)
+5. [docs/R_DATASET_INDEX.md](docs/R_DATASET_INDEX.md)
+6. [data/README.md](data/README.md)
+7. [docs/REPOSITORY_FINAL_STATE_PLAN.md](docs/REPOSITORY_FINAL_STATE_PLAN.md)
+8. [comparison/README.md](comparison/README.md)
+9. [docs/UV_ENVIRONMENT.md](docs/UV_ENVIRONMENT.md)
 
 For repository doc cleanup rules, use [docs/DOC_CLEANUP_PLAN.md](docs/DOC_CLEANUP_PLAN.md), [docs/DOC_REVIEW_STANDARD.md](docs/DOC_REVIEW_STANDARD.md), and [docs/DOC_DELETE_CANDIDATES.md](docs/DOC_DELETE_CANDIDATES.md). For retained legacy repository notes, use [docs/legacy/README.md](docs/legacy/README.md).
 
 ## Repository Spine
 
 - `docs/`: repository-level implementation, project index, dataset index, and cleanup rules
-- `comparison/`: repository-level comparison configs, runner, and outputs
+- `comparison/`: repository-level comparison configs, live result catalog, notebook debug surface, runner, and outputs
 - `data/`: repository-level canonical dataset registry and shared benchmark layer
 - `*_R/`: maintained replication workspaces
 - `*_backup_*`: audit-only rollback snapshots, never formal entrypoints
@@ -32,7 +33,18 @@ Unified runtime rules:
 - Treat `artifacts/tuning/` as the only tuning and comparison-support directory.
 - Treat `artifacts/logs/` as the runtime log directory.
 - Treat `outputs/` as legacy snapshot storage only.
-- Treat `PLAN.md` as the canonical repository-level status, goal, and plan document.
+- Treat `guide.md` as the canonical current-execution document.
+- Treat `PLAN.md` as the canonical repository-level phase and milestone document.
+
+Repository-level launch shortcuts:
+
+- `./scripts/run_siouxfalls_official_pipeline.sh`
+- `./scripts/run_chengdu_official_pipeline.sh`
+- `./scripts/run_chengdu_multi_od_official_pipeline.sh`
+- `./scripts/run_anaheim_official_pipeline.sh`
+- `./scripts/run_chengdu_tuned5_pipeline.sh` remains as a compatibility wrapper to the Chengdu official launcher.
+- The maintained root launchers default to all seven project jobs in parallel and only fail after the final wait and result-integrity check.
+- The repo-level direct command index for all seven projects across `SiouxFalls / Anaheim / Chengdu` now lives in [`guide.md`](guide.md).
 
 ## Current Overview
 
@@ -57,6 +69,12 @@ Unified runtime rules:
 - `siouxfalls_shared_v1` is now the tuned five-OD shared comparison surface that replaces the older default snapshot.
 - `data/datasets/chengdu/` is now canonical-ready as a four-scenario family with retained root compatibility tables and preferred scenario-flat runtime directories such as `weekday_peak/`.
 - `data/datasets/chengdu/weekday_peak/demand.csv` is the maintained sparse public demand contract for the current single-slot Chengdu path, with the root copy retained as a compatibility alias.
+- All seven maintained `*_R` projects now also expose a maintained `Chengdu weekday_peak multi_od` formal config surface over the shared `shared_eval_100` OD contract.
+- `data/datasets/anaheim/` is now a canonical-ready expansion family with one flat runtime surface and one maintained all-to-one OD contract on destination `30`.
+- `SEGAC_R` and `GE_DDRL_R` now use `shared_all_to_one_train_18 -> shared_all_to_one_eval_19` on the maintained Anaheim batch surface, while `DDP_R`, `CTD_R`, `GP3_R`, `FMA_R`, and `GP4_R` use `shared_all_to_one_eval_19 -> shared_all_to_one_eval_19`.
+- `SEGAC_R` maintained batch runs on `SiouxFalls / Anaheim / Chengdu` now all request `cuda` for training and keep loaded-model online evaluation on `cpu`.
+- `GP3_R` maintained `SiouxFalls / Anaheim / Chengdu` runs now request `cuosqp` by default for OSQP CUDA-backed QP solve acceleration; this is a solver-device path, not model training.
+- `CTD_R` maintained single and batch runs now use YAML-first layered configs and a torch-backed training core that can request `cuda` for training while keeping online evaluation on `cpu`.
 - All seven maintained `*_R` projects now have a public `Chengdu weekday_peak single_slot` path on the canonical root family.
 
 ## Environment
@@ -70,6 +88,9 @@ uv run python -V
 
 Prefer `uv run ...` in automation and validation.
 The maintained environment label in benchmark metadata is now `uv-py312`.
+The root `dev` group now also carries `jupyterlab` plus `ipykernel` for the maintained comparison notebook workflow.
+For the current maintained `SiouxFalls / Anaheim / Chengdu` training paths, `CTD_R`, `SEGAC_R`, and `GE_DDRL_R` now request `cuda` explicitly and keep loaded-model online evaluation on `cpu`; if `cuda` is unavailable, their result rows must still record `requested_device = cuda` and `resolved_device = cpu`.
+`GP3_R` maintained presets now default to `solver_backend = cuosqp`; when the OSQP CUDA backend is unavailable, the run falls back to builtin OSQP and records `solver_backend_resolved = osqp`, `requested_device = cuda`, and `resolved_device = cpu`.
 
 ## Validation
 
@@ -82,7 +103,7 @@ uv run python -m pytest -q test_replication_layout.py
 Run comparison tests when comparison contracts change:
 
 ```bash
-uv run python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
+uv run python -m pytest -q comparison/tests/test_catalog.py comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
 ```
 
 Run the default comparison batch:
@@ -91,26 +112,33 @@ Run the default comparison batch:
 uv run python comparison/scripts/run_all_tracks.py
 ```
 
+Launch the maintained comparison notebook:
+
+```bash
+uv run python -m jupyter lab comparison/notebooks/comparison_dashboard.ipynb
+```
+
 Current comparison behavior:
 
 - Each child project runs independently and writes its own benchmark outputs under its own `artifacts/official/benchmarks/`.
 - `comparison` is now a read-only aggregator over project-side `benchmark_report.json`.
+- `comparison/catalog.py` now also scans top-level project benchmark reports and existing `comparison/outputs/*.json` files for notebook-side debugging and artifact lookup.
+- `comparison/notebooks/comparison_dashboard.ipynb` now provides a one-page read-only debug surface for latest project results, per-benchmark status matrices, comparison track timestamps, and per-project history.
 - The default shared comparison surface now treats `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the seven maintained sample projects.
 - The default shared comparison surface now reads seven explicit shared batch benchmark reports across those seven projects, aligned to the tuned five-OD `shared_eval` OD set where applicable.
 - The latest generated shared batch comparison snapshot is the maintained audited baseline in `comparison/outputs/`.
+- `comparison/configs/chengdu_weekday_peak_multi_od_v1.yaml` now defines the maintained repository-level official Chengdu 100-OD track over `shared_eval_100`; checked-in outputs should only be generated after all seven project-side reports exist.
 - Shared comparison timing now keeps one public field set across those seven projects: `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`, with non-applicable phases left empty.
 - Shared comparison rows now also keep a unified metric label `comparison_metric_name = project_primary_metric` while preserving `task_family`, `primary_metric_name`, `native_metric_name`, `metric_direction`, and `metric_semantics`.
 - Shared comparison outputs now also keep a scientific layering contract instead of one mixed total ranking: `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and `siouxfalls_shared_v1_all_projects` as the cross-project capability portrait.
 
 Current shared batch snapshot:
 
-- `DDP_R`: Mean-Std CTP shared-eval batch benchmark; public primary metric is `empirical_mean_std_objective = 11.945378855963902`, with `competitive_ratio = 1.0419925379374468` kept as the project-specific companion metric
-- `CTD_R`: per-OD shared-eval aggregation benchmark over the tuned five-OD surface; public primary metric is `empirical_mean_std_objective = 12.49669616129709`, with `empirical_sota_at_T = 0.7146484375` kept as the supplementary success-rate field
-- `GP3_R`: planning-style shared-eval batch benchmark; public primary metric is `empirical_mean_std_objective = 12.485936971393865`, with `max_relative_gap = 0.00858867348521367` kept as the project-specific companion metric
-- `SEGAC_R`: multi-OD training and evaluation benchmark; public primary metric is `empirical_sota_at_T = 0.5453333377838135`
-- `FMA_R`: non-learning multi-OD batch summary benchmark; public primary metric is `sota_lower_bound = 0.9633849617157647`, with `empirical_sota_at_T = 0.9980209918365581` kept as the empirical companion field
-- `GP4_R`: Gaussian GP4 online-rollout batch benchmark; public primary metric is `empirical_sota_at_T = 0.69375`
-- `GE_DDRL_R`: training-core shared-eval aggregate benchmark; `task_family = Universal` and the public anchor metric is `empirical_sota_at_T = 0.74375`
+- The checked-in snapshot is in transition because the maintained `SiouxFalls shared v1` contract is moving from the old five-OD mixed-destination surface to the new all-to-one contract.
+- Non-generalization methods now point to `shared_all_to_one_20`.
+- `SEGAC_R` now points to `shared_generalization_train_10` plus `shared_generalization_eval_10`.
+- `GE_DDRL_R` now also uses a clean `shared_generalization_train_10` plus `shared_generalization_eval_10` maintained batch contract.
+- Do not treat the last checked-in `SiouxFalls` numeric snapshot as the final paper table after this contract change; rerun and rebuild comparison outputs first.
 
 Interpret those rows with care:
 
@@ -122,6 +150,8 @@ Interpret those rows with care:
 - `FMA_R` remains a non-learning multi-OD summary benchmark.
 - `GP4_R` remains framework-aligned on the current formal shared path; current child traces still remain close to shortest-path behavior rather than showing a clearly different GP4 routing policy.
 - `GE_DDRL_R` remains a shared-eval aggregate over repeated single-OD `training_core` runs, keeps `task_family = Universal`, and its public timing is still dominated by offline training time rather than online rollout.
+- `SEGAC_R` and `GE_DDRL_R` now also expose supplementary unseen-OD audit fields on the maintained `SiouxFalls` surface. Those values are supplementary and must not replace the main shared-eval primary metric.
+- `CTD_R`, `SEGAC_R`, and `GE_DDRL_R` now have maintained GPU-training paths in this repository; `DDP_R`, `GP3_R`, `FMA_R`, and `GP4_R` should continue to be interpreted as CPU paths unless their algorithms are genuinely rewritten.
 - The maintained paper-facing comparison structure is now layered rather than flat: `CTD_R` plus `GP3_R` define the strict Mean-Std RSP leaderboard, `SEGAC_R` plus `GP4_R` define the shared on-time core, `GE_DDRL_R` stays visible on that same on-time view without losing its `Universal` task-family label, `FMA_R` plus `DDP_R` remain observation-only rows, and all seven rows remain visible in the capability portrait.
 
 ## Next Priorities
