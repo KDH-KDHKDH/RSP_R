@@ -57,6 +57,7 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
         result = run_single(run_path)
         result_path = Path(result["result_path"])
         benchmark_report_path = Path(result["benchmark_report_path"])
+        log_path = Path(result["log_path"])
 
         assert result["mode"] == "single"
         assert result["zeta"] == pytest.approx(1.05)
@@ -78,6 +79,8 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
         assert result["timing"]["total_time_s"] >= result["timing"]["decision_time_s"]
         assert result_path.is_file()
         assert benchmark_report_path.is_file()
+        assert log_path.is_file()
+        assert log_path.suffix == ".log"
 
         benchmark_report = json.loads(benchmark_report_path.read_text(encoding="utf-8"))
         assert benchmark_report["project"] == "GP4_R"
@@ -90,6 +93,10 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
         assert benchmark_report["benchmark_rows"][0]["time_contract"] == "setup_plus_online_rollout"
         assert benchmark_report["benchmark_rows"][0]["paper_supports_unseen_destination"] is False
         assert benchmark_report["benchmark_rows"][0]["reproduction_supports_unseen_destination"] is False
+        log_text = log_path.read_text(encoding="utf-8")
+        assert "run_start" in log_text
+        assert "eval_progress" in log_text
+        assert "result_written" in log_text
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -118,13 +125,14 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         result = run_batch(run_path)
         result_path = Path(result["result_path"])
         benchmark_report_path = Path(result["benchmark_report_path"])
+        log_path = Path(result["log_path"])
 
         assert result["mode"] == "batch"
         assert result["zeta"] == pytest.approx(1.05)
         assert result["backbone_sample_count"] == 16
         assert result["metric_name"] == "empirical_sota_at_T"
-        assert result["record_count"] == 5
-        assert result["od_pair_count"] == 5
+        assert result["record_count"] == 20
+        assert result["od_pair_count"] == 20
         assert result["summary"]["metric_name"] == "empirical_sota_at_T"
         assert 0.0 <= float(result["metric_value"]) <= 1.0
         assert result["primary_metric_name"] == "empirical_sota_at_T"
@@ -134,6 +142,8 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert result["time_contract"] == "batch_wall_time_with_child_time_sums"
         assert result_path.is_file()
         assert benchmark_report_path.is_file()
+        assert log_path.is_file()
+        assert log_path.suffix == ".log"
 
         child_paths = [Path(record["result_path"]) for record in result["records"]]
         assert all(path.is_file() for path in child_paths)
@@ -145,10 +155,15 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert benchmark_report["benchmark_name"] == "siouxfalls_shared_v1"
         assert benchmark_report["benchmark_rows"][0]["metric_name"] == "empirical_sota_at_T"
         assert benchmark_report["benchmark_rows"][0]["task_family"] == "SOTA"
-        assert benchmark_report["benchmark_rows"][0]["record_count"] == 5
-        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 5
+        assert benchmark_report["benchmark_rows"][0]["record_count"] == 20
+        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 20
         assert benchmark_report["benchmark_rows"][0]["paper_supports_unseen_destination"] is False
         assert benchmark_report["benchmark_rows"][0]["reproduction_supports_unseen_destination"] is False
+        log_text = log_path.read_text(encoding="utf-8")
+        assert "pair_start" in log_text
+        assert "pair_done" in log_text
+        assert "batch_eta_s" in log_text
+        assert "result_written" in log_text
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -194,9 +209,14 @@ def test_matrix_run_wraps_formal_batch_only() -> None:
         assert result["rows"][0]["benchmark_report_path"].endswith("benchmark_report.json")
         assert result_path.is_file()
         assert Path(result["benchmark_report_path"]).is_file()
+        assert Path(result["log_path"]).is_file()
         benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
         assert benchmark_report["report_kind"] == "matrix"
         assert benchmark_report["is_aggregate"] is True
+        log_text = Path(result["log_path"]).read_text(encoding="utf-8")
+        assert "row_start" in log_text
+        assert "row_done" in log_text
+        assert "result_written" in log_text
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -234,6 +254,40 @@ def test_invalid_variance_source_fails_loud() -> None:
             load_graph(payload)
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_load_run_config_reads_anaheim_single_smoke_contract() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_smoke.yaml")
+    assert config["run_name"] == "anaheim_shared_smoke"
+    assert config["mode"] == "single"
+    assert config["scenario_name"] == "anaheim_shared_smoke"
+    assert config["dataset_mode"] == "root_anaheim_canonical_edges"
+    assert config["network_path"] == "data/datasets/anaheim/edges.csv"
+    assert config["od_path"].endswith("data/datasets/anaheim/odlists.yaml")
+    assert config["od_pairs"] == [[4, 2]]
+    assert config["origin"] == 4
+    assert config["destination"] == 2
+
+
+def test_load_run_config_reads_anaheim_50x50_batch_contract() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_50x50_batch.yaml")
+    assert config["run_name"] == "anaheim_all_to_one_batch"
+    assert config["mode"] == "batch"
+    assert config["scenario_name"] == "anaheim_all_to_one_v1"
+    assert config["dataset_mode"] == "root_anaheim_canonical_edges"
+    assert config["train_ods_ref"] == "shared_all_to_one_eval_19"
+    assert config["eval_ods_ref"] == "shared_all_to_one_eval_19"
+    assert len(config["od_pairs"]) == 19
+
+
+def test_load_graph_supports_anaheim_root_edges() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_smoke.yaml")
+    graph = load_graph(config)
+    assert graph.graph_name == "anaheim"
+    assert graph.origin == 4
+    assert graph.destination == 2
+    assert len(graph.edges) == 914
+    assert graph.covariance_matrix.shape == (914, 914)
 
 
 def test_invalid_backbone_sample_count_fails_loud() -> None:

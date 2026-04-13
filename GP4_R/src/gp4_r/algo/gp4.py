@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping, Sequence
+from time import perf_counter
+from typing import Any, Callable, Mapping, Sequence
 
 import numpy as np
 
@@ -261,7 +262,21 @@ def _run_single_episode(
     }
 
 
-def run_gp4_single(config: Mapping[str, object], graph: RoutingGraph) -> dict[str, Any]:
+def _should_emit_eval_progress(*, completed_episodes: int, total_episodes: int) -> bool:
+    if completed_episodes <= 0:
+        return False
+    if completed_episodes == 1 or completed_episodes >= total_episodes:
+        return True
+    interval = max(1, total_episodes // 8)
+    return completed_episodes % interval == 0
+
+
+def run_gp4_single(
+    config: Mapping[str, object],
+    graph: RoutingGraph,
+    *,
+    progress_callback: Callable[[Mapping[str, object]], None] | None = None,
+) -> dict[str, Any]:
     sample_count = int(config.get("sampling_count", 16))
     backbone_sample_count = int(config.get("backbone_sample_count", 2))
     evaluation_samples = int(config.get("evaluation_samples", 32))
@@ -279,8 +294,12 @@ def run_gp4_single(config: Mapping[str, object], graph: RoutingGraph) -> dict[st
     baseline_mean, baseline_var = path_moments(graph, baseline_path)
     time_budget = float(zeta * baseline_mean)
 
-    episode_records = [
-        _run_single_episode(
+    episode_records: list[dict[str, Any]] = []
+    reached_count = 0
+    on_time_count = 0
+    evaluation_started = perf_counter()
+    for episode_index in range(evaluation_samples):
+        episode_record = _run_single_episode(
             graph=graph,
             time_budget=time_budget,
             sample_count=sample_count,
@@ -288,10 +307,36 @@ def run_gp4_single(config: Mapping[str, object], graph: RoutingGraph) -> dict[st
             max_rollout_steps=max_rollout_steps,
             episode_seed=seed + episode_index * 17,
         )
-        for episode_index in range(evaluation_samples)
-    ]
+        episode_records.append(episode_record)
+        if episode_record["reached_destination"]:
+            reached_count += 1
+        if episode_record["on_time"]:
+            on_time_count += 1
+        completed_episodes = episode_index + 1
+        if progress_callback is not None and _should_emit_eval_progress(
+            completed_episodes=completed_episodes,
+            total_episodes=evaluation_samples,
+        ):
+            elapsed_s = perf_counter() - evaluation_started
+            avg_episode_time_s = float(elapsed_s / completed_episodes)
+            eta_s = float(avg_episode_time_s * (evaluation_samples - completed_episodes))
+            progress_callback(
+                {
+                    "completed_episodes": completed_episodes,
+                    "total_episodes": evaluation_samples,
+                    "progress_pct": 100.0 * completed_episodes / evaluation_samples,
+                    "latest_status": str(episode_record["status"]),
+                    "latest_on_time": bool(episode_record["on_time"]),
+                    "latest_reached_destination": bool(episode_record["reached_destination"]),
+                    "latest_observed_total_cost": float(episode_record["observed_total_cost"]),
+                    "on_time_rate_so_far": float(on_time_count / completed_episodes),
+                    "reached_rate_so_far": float(reached_count / completed_episodes),
+                    "elapsed_s": float(elapsed_s),
+                    "avg_episode_time_s": avg_episode_time_s,
+                    "eta_s": eta_s,
+                }
+            )
     success_flags = [1.0 if record["on_time"] else 0.0 for record in episode_records]
-    reached_flags = [1 if record["reached_destination"] else 0 for record in episode_records]
     observed_total_costs = [float(record["observed_total_cost"]) for record in episode_records]
     representative = episode_records[0]
     candidate_reference = representative["step_traces"][0]["candidate_scores"] if representative["step_traces"] else []
@@ -311,7 +356,7 @@ def run_gp4_single(config: Mapping[str, object], graph: RoutingGraph) -> dict[st
         "empirical_mean": float(sum(observed_total_costs) / len(observed_total_costs)),
         "empirical_std": float(np.std(observed_total_costs)),
         "empirical_t_alpha": float(np.quantile(np.asarray(observed_total_costs, dtype=float), 0.95)),
-        "reached_count": int(sum(reached_flags)),
+        "reached_count": int(reached_count),
         "evaluation_samples": int(evaluation_samples),
         "sample_count": int(sample_count),
         "backbone_sample_count": int(backbone_sample_count),

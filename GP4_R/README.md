@@ -43,6 +43,7 @@ The current maintained formal defaults live in [`configs/presets/gp4_shared_defa
 
 - Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
 - Each formal run writes `result.json`, `benchmark_report.json`, and `logs/`.
+- `logs/*.log` are human-readable text logs instead of `jsonl`, and maintained `single / batch / matrix` runs now emit progress lines with ETA plus a final `result` summary.
 - Tuning outputs go to `artifacts/tuning/`.
 - On the shared repository comparison surface, `GP4_R` is treated as one of the seven main sample projects together with `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, and `GE_DDRL_R`.
 - The shared public primary metric is `empirical_sota_at_T`, with companion public fields `empirical_mean`, `empirical_std`, and `backbone_sample_count`.

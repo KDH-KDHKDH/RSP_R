@@ -1,8 +1,8 @@
-run_name: anaheim_shared_50x50_batch
+run_name: anaheim_all_to_one_batch
 mode: batch
 scenario: anaheim_shared_50x50_v1.yaml
 preset: gp4_shared_default.yaml
 seed: 0
 output:
-  result_path: GP4_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch/result.json
-  log_dir: GP4_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch/logs
+  result_path: GP4_R/artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch/result.json
+  log_dir: GP4_R/artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch/logs
