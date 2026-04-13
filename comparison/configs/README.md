@@ -36,9 +36,11 @@ Optional entry controls:
 ## Current Read-Only Track
 
 - [`siouxfalls_shared_v1.yaml`](siouxfalls_shared_v1.yaml): default shared SiouxFalls benchmark aggregation over project-side reports from the seven current main sample projects `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R`
+- [`chengdu_weekday_peak_multi_od_v1.yaml`](chengdu_weekday_peak_multi_od_v1.yaml): maintained Chengdu weekday-peak 100-OD official aggregation contract over project-side reports from the same seven projects
 - This track is read-only and layered. Its project rows still keep `scientific_group_name`, `comparison_view_role`, and `capability_portrait_group` so downstream consumers do not mistake the surface for a flat seven-project leaderboard.
 
 ## Supporting Metadata
 
 - [`benchmarks/README.md`](benchmarks/README.md)
+- [`benchmarks/chengdu_weekday_peak_multi_od_v1.yaml`](benchmarks/chengdu_weekday_peak_multi_od_v1.yaml)
 - [`benchmarks/siouxfalls_shared_v1.yaml`](benchmarks/siouxfalls_shared_v1.yaml)

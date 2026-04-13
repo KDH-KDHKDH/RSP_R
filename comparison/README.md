@@ -8,6 +8,7 @@
 - Each child project runs itself from `scripts/` plus `configs/runs/`.
 - Each child project writes its own logs and formal benchmark outputs under its own `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
 - `comparison` only scans project-side `benchmark_report.json` files, validates core fields, and writes repository-level tables.
+- `comparison/catalog.py` and `comparison/notebooks/comparison_dashboard.ipynb` may inspect project-side reports and generated comparison outputs, but they stay read-only and never trigger project execution.
 
 ## Shared Row Fields
 
@@ -46,6 +47,24 @@ Default read-only entrypoint:
 uv run python comparison/scripts/run_all_tracks.py
 ```
 
+Notebook debug entrypoint:
+
+```bash
+uv run python -m jupyter lab comparison/notebooks/comparison_dashboard.ipynb
+```
+
+## Notebook Debug Surface
+
+- [`catalog.py`](catalog.py) scans top-level `*_R/artifacts/official/benchmarks/*/*/benchmark_report.json` files and existing `comparison/outputs/*.json` track files.
+- [`notebooks/comparison_dashboard.ipynb`](notebooks/comparison_dashboard.ipynb) provides one notebook page for:
+  - latest project x benchmark rows
+  - latest row per project
+  - benchmark status matrix with timestamps
+  - cross-project benchmark comparison for a selected benchmark
+  - generated comparison track snapshots
+  - per-project benchmark history
+- Project reports still do not carry one unified `generated_at` field, so the notebook uses filesystem modification times as the maintained "latest artifact time" proxy for project-side outputs.
+
 Additional explicit Chengdu single-slot track:
 
 - Track config: [`configs/chengdu_weekday_peak_single_slot_v1.yaml`](configs/chengdu_weekday_peak_single_slot_v1.yaml)
@@ -56,6 +75,13 @@ Additional explicit Chengdu single-slot track:
 - Final winner track: [`configs/chengdu_weekday_peak_single_slot_final_v1.yaml`](configs/chengdu_weekday_peak_single_slot_final_v1.yaml)
 - Final winner benchmark metadata: [`configs/benchmarks/chengdu_weekday_peak_single_slot_final_v1.yaml`](configs/benchmarks/chengdu_weekday_peak_single_slot_final_v1.yaml)
 - The final winner track keeps `DDP_R` / `GP3_R` / `CTD_R` on official rows and lifts `SEGAC_R` / `FMA_R` / `GP4_R` / `GE_DDRL_R` from their tuned winner rows so the repository has one paper-facing public single-slot summary table in the same machine-readable shape as the other tracks.
+
+Additional Chengdu formal multi-OD track:
+
+- Track config: [`configs/chengdu_weekday_peak_multi_od_v1.yaml`](configs/chengdu_weekday_peak_multi_od_v1.yaml)
+- Benchmark metadata: [`configs/benchmarks/chengdu_weekday_peak_multi_od_v1.yaml`](configs/benchmarks/chengdu_weekday_peak_multi_od_v1.yaml)
+- This track defines the maintained Chengdu weekday-peak 100-OD formal surface over `shared_eval_100 -> shared_eval_100`.
+- Treat this as the current official Chengdu config surface; checked-in comparison outputs should only be generated after all seven project-side reports exist.
 
 ## Report Selection Rules
 
@@ -88,7 +114,7 @@ Current shared batch snapshot:
 
 Interpret those rows with their contracts:
 
-- `DDP_R` batch is a `Mean-Std CTP` row. Its public primary metric is `empirical_mean_std_objective`, while `competitive_ratio` remains the single DDP-specific companion metric. Do not read it as if it were the same task contract as plain `Mean-Std` RSP rows.
+- `DDP_R` batch is a `Mean-Std CTP` row. Its public primary metric is `empirical_mean_std_objective` over successful trajectories only, while `competitive_ratio` remains the single DDP-specific companion metric and `failure_rate` plus penalized-failure summaries stay as audit fields. Do not read it as if it were the same task contract as plain `Mean-Std` RSP rows.
 - `CTD_R` batch is an aggregate over repeated single-OD runs on the shared eval set. Its formal primary metric is the equal-weight mean of child `empirical_mean + zeta * empirical_std`, while `empirical_sota_at_T` stays supplementary.
 - `GP3_R` batch is a planning-style `Mean-Std` row. Its public primary metric is `empirical_mean_std_objective`, but its output stays `a_priori_path` and its public companion metric is `max_relative_gap` rather than a learning-progress field.
 - `SEGAC_R` batch is a true multi-OD training and evaluation run. The paper claims destination generalization, but the current shared reproduction does not validate unseen-destination support on the public row, so comparison keeps that mismatch explicit.
@@ -119,6 +145,6 @@ Generated outputs are written under [`outputs/`](./outputs/README.md):
 ## Validation
 
 ```bash
-uv run python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
+uv run python -m pytest -q comparison/tests/test_catalog.py comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
 uv run python comparison/scripts/run_all_tracks.py
 ```

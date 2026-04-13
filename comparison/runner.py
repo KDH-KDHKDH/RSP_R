@@ -851,13 +851,13 @@ def _render_track_section(payload: Mapping[str, object]) -> list[str]:
     if not isinstance(rows, list):
         raise TypeError("comparison payload rows must be a list")
     lines = [f"## {str(payload.get('track', 'track')).title()} Track", ""]
-    lines.append("| project | task_family | variant | scenario | od | seed | zeta | budget_alpha | setup_s | offline_s | online_s | total_s | primary_metric | device | status |")
-    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    lines.append("| project | task_family | variant | scenario | od | seed | zeta | budget_alpha | setup_s | offline_s | online_s | total_s | primary_metric | train_device | eval_device | cpu_after_load_s | status |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for row in rows:
         if not isinstance(row, Mapping):
             raise TypeError("comparison row must be a mapping")
         lines.append(
-            "| {project} | {task_family} | {variant} | {scenario} | {od} | {seed} | {zeta} | {budget_alpha} | {setup} | {offline} | {online} | {total} | {metric_name}={metric_value} | {device} | {status} |".format(
+            "| {project} | {task_family} | {variant} | {scenario} | {od} | {seed} | {zeta} | {budget_alpha} | {setup} | {offline} | {online} | {total} | {metric_name}={metric_value} | {train_device} | {eval_device} | {cpu_after_load} | {status} |".format(
                 project=row.get("project"),
                 task_family=row.get("task_family") or "-",
                 variant=row.get("variant"),
@@ -872,7 +872,9 @@ def _render_track_section(payload: Mapping[str, object]) -> list[str]:
                 offline=_format_float(row.get("offline_time_s")),
                 online=_format_float(row.get("online_time_s")),
                 total=_format_float(row.get("total_time_s")),
-                device=row.get("resolved_device"),
+                train_device=row.get("training_device_resolved", row.get("resolved_device")),
+                eval_device=row.get("online_eval_device_resolved") or "-",
+                cpu_after_load=_format_float(row.get("cpu_after_load_eval_time_s")),
                 status=row.get("status"),
             )
         )
@@ -1021,13 +1023,13 @@ def _render_track_section(payload: Mapping[str, object]) -> list[str]:
             if isinstance(project_rows, list) and project_rows:
                 lines.append("### Learning Project Summary")
                 lines.append("")
-                lines.append("| project | rows | seeds | metric | metric_mean | metric_std | mean_offline_s | std_offline_s | mean_total_s | std_total_s | devices |")
-                lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+                lines.append("| project | rows | seeds | metric | metric_mean | metric_std | mean_offline_s | std_offline_s | mean_total_s | std_total_s | mean_cpu_after_load_s | train_devices | eval_devices |")
+                lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
                 for row in project_rows:
                     if not isinstance(row, Mapping):
                         raise TypeError("learning project summary row must be a mapping")
                     lines.append(
-                        "| {project} | {row_count} | {seed_count} | {metric_name} | {metric_mean} | {metric_std} | {offline_mean} | {offline_std} | {total_mean} | {total_std} | {devices} |".format(
+                        "| {project} | {row_count} | {seed_count} | {metric_name} | {metric_mean} | {metric_std} | {offline_mean} | {offline_std} | {total_mean} | {total_std} | {cpu_after_load_mean} | {train_devices} | {eval_devices} |".format(
                             project=row.get("project"),
                             row_count=row.get("row_count"),
                             seed_count=row.get("seed_count"),
@@ -1038,12 +1040,14 @@ def _render_track_section(payload: Mapping[str, object]) -> list[str]:
                             offline_std=_format_float(row.get("std_offline_time_s")),
                             total_mean=_format_float(row.get("mean_total_time_s")),
                             total_std=_format_float(row.get("std_total_time_s")),
-                            devices=row.get("resolved_devices") or "-",
+                            cpu_after_load_mean=_format_float(row.get("mean_cpu_after_load_eval_time_s")),
+                            train_devices=row.get("training_devices") or "-",
+                            eval_devices=row.get("online_eval_devices") or "-",
                         )
                     )
                 lines.append("")
             lines.append("- `CTD_R success_rate` and `SEGAC_R mean_score` are aligned post-train comparison metrics, but they are not identical training semantics.")
-            lines.append("- Official learning timing conclusions should read the CPU-only `SEGAC_R` rows and the seed-aggregated summary, not any single best seed.")
+            lines.append("- Learning rows now distinguish `training_device` from `online_eval_device`; read `cpu_after_load_eval_time_s` when you want the CPU loaded-model planning cost.")
             lines.append("")
     if str(payload.get("track")) == "gp4":
         aggregates = payload.get("aggregates")
@@ -1518,7 +1522,12 @@ def _summarize_routing_group_rows(rows: list[dict[str, object]], *, project: str
 def _summarize_learning_group_rows(rows: list[dict[str, object]], *, project: str) -> dict[str, object]:
     if not rows:
         raise ValueError("cannot summarize empty learning group")
-    resolved_devices = sorted({str(row.get("resolved_device")) for row in rows if row.get("resolved_device") is not None})
+    training_devices = sorted(
+        {str(row.get("training_device_resolved", row.get("resolved_device"))) for row in rows if row.get("resolved_device") is not None}
+    )
+    online_eval_devices = sorted(
+        {str(row.get("online_eval_device_resolved")) for row in rows if row.get("online_eval_device_resolved") is not None}
+    )
     return {
         "project": project,
         "row_count": len(rows),
@@ -1534,7 +1543,9 @@ def _summarize_learning_group_rows(rows: list[dict[str, object]], *, project: st
         "std_online_time_s": _std_present(row.get("online_time_s") for row in rows),
         "mean_total_time_s": _mean_present(row.get("total_time_s") for row in rows),
         "std_total_time_s": _std_present(row.get("total_time_s") for row in rows),
-        "resolved_devices": ", ".join(resolved_devices),
+        "mean_cpu_after_load_eval_time_s": _mean_present(row.get("cpu_after_load_eval_time_s") for row in rows),
+        "training_devices": ", ".join(training_devices),
+        "online_eval_devices": ", ".join(online_eval_devices),
     }
 
 
@@ -1829,11 +1840,16 @@ def _write_csv(output_path: Path, rows: list[dict[str, object]]) -> None:
         "seed",
         "requested_device",
         "resolved_device",
+        "training_device_requested",
+        "training_device_resolved",
+        "online_eval_device_requested",
+        "online_eval_device_resolved",
         "setup_time_s",
         "offline_time_s",
         "online_time_s",
         "train_time_s",
         "decision_time_s",
+        "cpu_after_load_eval_time_s",
         "total_time_s",
         "status",
         "metric_name",

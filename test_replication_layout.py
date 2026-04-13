@@ -128,16 +128,22 @@ def test_root_baseline_docs_exist() -> None:
     expected_docs = [
         "PLAN.md",
         "comparison/README.md",
+        "comparison/catalog.py",
         "comparison/docs/README.md",
         "comparison/docs/core_schema_review_standard.md",
         "comparison/docs/siouxfalls_shared_scientific_audit.md",
         "comparison/docs/track_layering_plan.md",
         "comparison/configs/README.md",
         "comparison/configs/benchmarks/README.md",
+        "comparison/configs/benchmarks/chengdu_weekday_peak_multi_od_v1.yaml",
         "comparison/configs/benchmarks/siouxfalls_shared_v1.yaml",
+        "comparison/configs/chengdu_weekday_peak_multi_od_v1.yaml",
         "comparison/configs/siouxfalls_shared_v1.yaml",
+        "comparison/notebooks/README.md",
+        "comparison/notebooks/comparison_dashboard.ipynb",
         "comparison/outputs/README.md",
         "comparison/scripts/run_all_tracks.py",
+        "comparison/tests/test_catalog.py",
         "comparison/tests/test_runner.py",
         "docs/IMPLEMENTATION_BASELINE.md",
         "docs/DOC_CLEANUP_PLAN.md",
@@ -202,6 +208,18 @@ def test_root_legacy_docs_index_exists() -> None:
     for relative_path in expected_docs:
         target_path = REPO_ROOT / relative_path
         assert target_path.is_file(), f"missing root legacy doc: {target_path}"
+
+
+def test_root_pipeline_scripts_exist() -> None:
+    expected_scripts = [
+        "scripts/run_siouxfalls_official_pipeline.sh",
+        "scripts/run_chengdu_official_pipeline.sh",
+        "scripts/run_chengdu_multi_od_official_pipeline.sh",
+        "scripts/run_anaheim_official_pipeline.sh",
+    ]
+    for relative_path in expected_scripts:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing root pipeline script: {target_path}"
 
 
 def test_ddp_replication_docs_exist() -> None:
@@ -563,12 +581,15 @@ def test_siouxfalls_canonical_dataset_is_populated() -> None:
     assert sum(float(row["demand"]) for row in demand_rows) == 360600.0
 
     odlists_payload = yaml.safe_load((REPO_ROOT / "data/datasets/siouxfalls/odlists.yaml").read_text(encoding="utf-8"))
-    assert odlists_payload["od_lists"]["shared_smoke"] == [[1, 24], [2, 13]]
-    assert odlists_payload["od_lists"]["shared_eval"] == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
+    assert odlists_payload["od_lists"]["shared_smoke"] == [[2, 13], [1, 24]]
+    assert sorted(odlists_payload["od_lists"]["shared_eval"]) == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
+    assert sorted(odlists_payload["od_lists"]["shared_all_to_one_20"]) == [[origin, 22] for origin in range(1, 21)]
+    assert sorted(odlists_payload["od_lists"]["shared_generalization_train_10"]) == [[origin, 22] for origin in range(1, 11)]
+    assert sorted(odlists_payload["od_lists"]["shared_generalization_eval_10"]) == [[origin, 22] for origin in range(11, 21)]
     assert odlists_payload["od_lists"]["shared_eval_od_1_24"] == [[1, 24]]
     assert odlists_payload["od_lists"]["shared_eval_od_2_13"] == [[2, 13]]
     assert odlists_payload["od_lists"]["learning_single_od"] == [[1, 24]]
-    assert odlists_payload["od_lists"]["fma_public"] == [[1, 24], [2, 13], [6, 20]]
+    assert sorted(odlists_payload["od_lists"]["fma_public"]) == [[1, 24], [2, 13], [6, 20]]
 
 
 def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
@@ -588,24 +609,134 @@ def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
     assert gp3_batch["benchmark"]["metric_name"] == "empirical_mean_std_objective"
 
     assert ctd_batch["od_mode"] == "multi"
-    assert ctd_batch["train_ods_ref"] == "shared_eval"
-    assert ctd_batch["eval_ods_ref"] == "shared_eval"
+    assert ctd_batch["train_ods_ref"] == "shared_all_to_one_20"
+    assert ctd_batch["eval_ods_ref"] == "shared_all_to_one_20"
     assert ctd_batch["batch_kind"] == "shared_od_benchmark"
     assert "nu" not in ctd_batch
 
     assert segac_batch["od_mode"] == "multi"
-    assert segac_batch["train_ods_ref"] == "shared_eval"
-    assert segac_batch["eval_ods_ref"] == "shared_eval"
+    assert segac_batch["train_ods_ref"] == "shared_generalization_train_10"
+    assert segac_batch["eval_ods_ref"] == "shared_generalization_eval_10"
 
     assert fma_batch["od_mode"] == "multi"
-    assert fma_batch["train_ods_ref"] == "shared_eval"
-    assert fma_batch["eval_ods_ref"] == "shared_eval"
+    assert fma_batch["train_ods_ref"] == "shared_all_to_one_20"
+    assert fma_batch["eval_ods_ref"] == "shared_all_to_one_20"
 
     assert ge_ddrl_batch["od_mode"] == "multi"
-    assert ge_ddrl_batch["train_ods_ref"] == "shared_eval"
-    assert ge_ddrl_batch["eval_ods_ref"] == "shared_eval"
+    assert ge_ddrl_batch["train_ods_ref"] == "shared_generalization_train_10"
+    assert ge_ddrl_batch["eval_ods_ref"] == "shared_generalization_eval_10"
+    assert "supplementary_unseen_eval_ods_ref" not in ge_ddrl_batch
 
     assert [entry["project"] for entry in compare_track["entries"]] == ["DDP_R", "GP3_R", "CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"]
+
+
+def test_chengdu_multi_od_official_configs_use_shared_eval_100() -> None:
+    ctd_run = json.loads(
+        (REPO_ROOT / "CTD_R/configs/runs/chengdu_weekday_peak_multi_od_official.json").read_text(encoding="utf-8")
+    )
+    ddp_run = yaml.safe_load(
+        (REPO_ROOT / "DDP_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    gp3_run = yaml.safe_load(
+        (REPO_ROOT / "GP3_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    gp4_run = yaml.safe_load(
+        (REPO_ROOT / "GP4_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    fma_run = yaml.safe_load(
+        (REPO_ROOT / "FMA_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    segac_run = yaml.safe_load(
+        (REPO_ROOT / "SEGAC_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    ge_ddrl_run = yaml.safe_load(
+        (REPO_ROOT / "GE_DDRL_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    ctd_scenario = json.loads(
+        (REPO_ROOT / "CTD_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.json").read_text(encoding="utf-8")
+    )
+    ddp_scenario = yaml.safe_load(
+        (REPO_ROOT / "DDP_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    gp3_scenario = yaml.safe_load(
+        (REPO_ROOT / "GP3_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    gp4_scenario = yaml.safe_load(
+        (REPO_ROOT / "GP4_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    fma_scenario = yaml.safe_load(
+        (REPO_ROOT / "FMA_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    segac_scenario = yaml.safe_load(
+        (REPO_ROOT / "SEGAC_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    ge_ddrl_scenario = yaml.safe_load(
+        (REPO_ROOT / "GE_DDRL_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+    )
+    compare_track = yaml.safe_load(
+        (REPO_ROOT / "comparison/configs/chengdu_weekday_peak_multi_od_v1.yaml").read_text(encoding="utf-8")
+    )
+    benchmark_meta = yaml.safe_load(
+        (REPO_ROOT / "comparison/configs/benchmarks/chengdu_weekday_peak_multi_od_v1.yaml").read_text(encoding="utf-8")
+    )
+
+    assert ctd_run["run_name"] == "chengdu_weekday_peak_multi_od_official"
+    assert ddp_run["run_name"] == "chengdu_weekday_peak_multi_od_official"
+    assert gp3_run["run_name"] == "chengdu_weekday_peak_multi_od_official"
+    assert gp4_run["run_name"] == "chengdu_weekday_peak_multi_od_official"
+    assert fma_run["run_name"] == "chengdu_weekday_peak_multi_od_official"
+    assert segac_run["run_name"] == "chengdu_weekday_peak_multi_od_official"
+    assert ge_ddrl_run["run_name"] == "chengdu_weekday_peak_multi_od_official"
+
+    assert ctd_scenario["benchmark"]["name"] == "chengdu_weekday_peak_multi_od_v1"
+    assert ctd_scenario["train_ods_ref"] == "shared_eval_100"
+    assert ctd_scenario["eval_ods_ref"] == "shared_eval_100"
+    assert ctd_scenario["trips_path"] == "../../../data/datasets/chengdu/weekday_peak/demand.csv"
+
+    assert ddp_scenario["name"] == "chengdu_weekday_peak_multi_od_official"
+    assert ddp_scenario["train_ods_ref"] == "shared_eval_100"
+    assert ddp_scenario["eval_ods_ref"] == "shared_eval_100"
+    assert ddp_scenario["dataset_mode"] == "root_chengdu_canonical_edges"
+
+    assert gp3_scenario["name"] == "chengdu_weekday_peak_multi_od_official"
+    assert gp3_scenario["train_ods_ref"] == "shared_eval_100"
+    assert gp3_scenario["eval_ods_ref"] == "shared_eval_100"
+    assert gp3_scenario["dataset"]["kind"] == "root_chengdu_canonical_edges"
+
+    assert gp4_scenario["benchmark"]["name"] == "chengdu_weekday_peak_multi_od_v1"
+    assert gp4_scenario["train_ods_ref"] == "shared_eval_100"
+    assert gp4_scenario["eval_ods_ref"] == "shared_eval_100"
+
+    assert fma_scenario["benchmark"]["name"] == "chengdu_weekday_peak_multi_od_v1"
+    assert fma_scenario["train_ods_ref"] == "shared_eval_100"
+    assert fma_scenario["eval_ods_ref"] == "shared_eval_100"
+
+    assert segac_scenario["benchmark"]["name"] == "chengdu_weekday_peak_multi_od_v1"
+    assert segac_scenario["train_ods_ref"] == "shared_eval_100"
+    assert segac_scenario["eval_ods_ref"] == "shared_eval_100"
+    assert segac_scenario["dataset"]["csv_path"] == "data/datasets/chengdu/weekday_peak/edges.csv"
+
+    assert ge_ddrl_scenario["benchmark"]["name"] == "chengdu_weekday_peak_multi_od_v1"
+    assert ge_ddrl_scenario["train_ods_ref"] == "shared_eval_100"
+    assert ge_ddrl_scenario["eval_ods_ref"] == "shared_eval_100"
+
+    assert [entry["project"] for entry in compare_track["entries"]] == ["DDP_R", "GP3_R", "CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"]
+    assert benchmark_meta["benchmark_name"] == "chengdu_weekday_peak_multi_od_v1"
+    assert benchmark_meta["shared_definitions"]["maintained_official_train_ods_ref"] == "shared_eval_100"
+    assert benchmark_meta["shared_definitions"]["maintained_official_eval_ods_ref"] == "shared_eval_100"
+    assert benchmark_meta["shared_definitions"]["maintained_official_eval_ods_count"] == 100
+
+
+def test_anaheim_all_to_one_contracts_are_consistent() -> None:
+    odlists_payload = yaml.safe_load((REPO_ROOT / "data/datasets/anaheim/odlists.yaml").read_text(encoding="utf-8"))
+    train_pairs = odlists_payload["od_lists"]["shared_all_to_one_train_18"]
+    eval_pairs = odlists_payload["od_lists"]["shared_all_to_one_eval_19"]
+
+    assert len(train_pairs) == 18
+    assert len(eval_pairs) == 19
+    assert {pair[1] for pair in train_pairs} == {30}
+    assert {pair[1] for pair in eval_pairs} == {30}
+    assert {pair[0] for pair in train_pairs}.isdisjoint({pair[0] for pair in eval_pairs})
 
 
 def test_ctd_and_segac_sample_defaults_share_same_sioux_contract() -> None:
@@ -636,8 +767,8 @@ def test_ctd_and_segac_sample_defaults_share_same_sioux_contract() -> None:
 
     assert segac_batch["dataset"]["csv_path"] == "data/datasets/siouxfalls/edges.csv"
     assert segac_batch["od_mode"] == "multi"
-    assert segac_batch["train_ods_ref"] == "shared_eval"
-    assert segac_batch["eval_ods_ref"] == "shared_eval"
+    assert segac_batch["train_ods_ref"] == "shared_generalization_train_10"
+    assert segac_batch["eval_ods_ref"] == "shared_generalization_eval_10"
     assert segac_batch["dataset"]["max_steps"] == 24
     assert "ods" not in segac_batch
     assert segac_single_preset["budget"]["alpha"] == 1.05

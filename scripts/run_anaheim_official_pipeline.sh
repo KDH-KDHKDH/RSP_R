@@ -19,7 +19,7 @@ Options:
 
 Default behavior:
   1. sync the root uv environment
-  2. launch missing official Anaheim 50+50 batch results in parallel
+  2. launch missing official Anaheim all-to-one batch results in parallel
 
 This script only launches the seven project-side official Anaheim runs.
 It does not clean unrelated artifacts and does not rebuild comparison outputs.
@@ -160,48 +160,48 @@ fi
 log "Python version"
 uv run python -V
 
-log "Launch all seven Anaheim official jobs in parallel"
+log "Launch all seven Anaheim all-to-one official jobs in parallel"
 queue_if_missing \
   "DDP_R Anaheim official" \
   "${REPO_ROOT}/DDP_R/scripts/run_batch.py" \
   "${REPO_ROOT}/DDP_R/configs/runs/anaheim_shared_50x50_batch.yaml" \
-  "${REPO_ROOT}/DDP_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch"
+  "${REPO_ROOT}/DDP_R/artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch"
 
 queue_if_missing \
   "GP3_R Anaheim official" \
   "${REPO_ROOT}/GP3_R/scripts/run_batch.py" \
   "${REPO_ROOT}/GP3_R/configs/runs/anaheim_shared_50x50_batch.yaml" \
-  "${REPO_ROOT}/GP3_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch"
+  "${REPO_ROOT}/GP3_R/artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch"
 
 queue_if_missing \
   "CTD_R Anaheim official" \
   "${REPO_ROOT}/CTD_R/scripts/run_batch.py" \
   "${REPO_ROOT}/CTD_R/configs/runs/anaheim_shared_50x50_batch.json" \
-  "${REPO_ROOT}/CTD_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch"
+  "${REPO_ROOT}/CTD_R/artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch"
 
 queue_if_missing \
   "SEGAC_R Anaheim official" \
   "${REPO_ROOT}/SEGAC_R/scripts/run_batch.py" \
   "${REPO_ROOT}/SEGAC_R/configs/runs/anaheim_shared_50x50_batch.yaml" \
-  "${REPO_ROOT}/SEGAC_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch"
+  "${REPO_ROOT}/SEGAC_R/artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch"
 
 queue_if_missing \
   "GE_DDRL_R Anaheim official" \
   "${REPO_ROOT}/GE_DDRL_R/scripts/run_batch.py" \
   "${REPO_ROOT}/GE_DDRL_R/configs/runs/anaheim_shared_50x50_batch.yaml" \
-  "${REPO_ROOT}/GE_DDRL_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch"
+  "${REPO_ROOT}/GE_DDRL_R/artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch"
 
 queue_if_missing \
   "FMA_R Anaheim official" \
   "${REPO_ROOT}/FMA_R/scripts/run_batch.py" \
   "${REPO_ROOT}/FMA_R/configs/runs/anaheim_shared_50x50_batch.yaml" \
-  "${REPO_ROOT}/FMA_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch"
+  "${REPO_ROOT}/FMA_R/artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch"
 
 queue_if_missing \
   "GP4_R Anaheim official" \
   "${REPO_ROOT}/GP4_R/scripts/run_batch.py" \
   "${REPO_ROOT}/GP4_R/configs/runs/anaheim_shared_50x50_batch.yaml" \
-  "${REPO_ROOT}/GP4_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch"
+  "${REPO_ROOT}/GP4_R/artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch"
 
 wait_for_queued "all_projects"
 

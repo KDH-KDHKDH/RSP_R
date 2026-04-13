@@ -1,0 +1,45 @@
+track: chengdu_weekday_peak_multi_od_v1
+benchmark_name: chengdu_weekday_peak_multi_od_v1
+benchmark_family: chengdu_multi_od
+track_group: benchmark
+paper_role: read_only_aggregate
+maturity_level: project_side_reports
+environment_name: uv-py312
+benchmark: Shared Chengdu weekday-peak 100-OD official benchmark aggregated from project-side reports for CTD_R, GP3_R, SEGAC_R, FMA_R, GP4_R, GE_DDRL_R, and DDP_R.
+description: Read-only aggregation over the maintained Chengdu weekday-peak 100-OD formal surface driven by `shared_eval_100`. This is the repository-level official Chengdu multi-OD surface; tuned5 remains the tuning surface and single-slot remains sanity-only.
+entries:
+  - project: DDP_R
+    include_aggregate_reports: true
+    report_paths:
+      - DDP_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/benchmark_report.json
+  - project: GP3_R
+    include_aggregate_reports: true
+    report_paths:
+      - GP3_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/benchmark_report.json
+  - project: CTD_R
+    include_aggregate_reports: true
+    report_paths:
+      - CTD_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/benchmark_report.json
+  - project: SEGAC_R
+    include_aggregate_reports: true
+    report_paths:
+      - SEGAC_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/benchmark_report.json
+  - project: FMA_R
+    include_aggregate_reports: true
+    report_paths:
+      - FMA_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/benchmark_report.json
+  - project: GP4_R
+    include_aggregate_reports: true
+    report_paths:
+      - GP4_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/benchmark_report.json
+  - project: GE_DDRL_R
+    include_aggregate_reports: true
+    report_paths:
+      - GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/benchmark_report.json
+output:
+  output_root: comparison/outputs
+  json_name: chengdu_weekday_peak_multi_od_v1.json
+  csv_name: chengdu_weekday_peak_multi_od_v1.csv
+  manifest_json_name: chengdu_weekday_peak_multi_od_v1_manifest.json
+  summary_json_name: chengdu_weekday_peak_multi_od_v1_summary.json
+  summary_csv_name: chengdu_weekday_peak_multi_od_v1_summary.csv

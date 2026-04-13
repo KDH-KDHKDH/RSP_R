@@ -209,14 +209,16 @@ def _map_ddp_result(*, track: str, project: str, config_path: Path, result: Mapp
 
 def _map_gp3_result(*, track: str, project: str, config_path: Path, result: Mapping[str, object]) -> dict[str, object]:
     timing = dict(result.get("timing") or {})
+    requested_device = str(result.get("requested_device", "cpu"))
+    resolved_device = str(result.get("resolved_device", requested_device))
     return _base_row(
         track=track,
         project=project,
         variant=str(result.get("algorithm", "GP3")),
         config_path=config_path,
         result=result,
-        requested_device="cpu",
-        resolved_device="cpu",
+        requested_device=requested_device,
+        resolved_device=resolved_device,
         setup_time_s=None,
         offline_time_s=_float_or_none(timing.get("offline_time_s")),
         online_time_s=_float_or_none(timing.get("online_time_s")),
@@ -229,6 +231,8 @@ def _map_gp3_result(*, track: str, project: str, config_path: Path, result: Mapp
         episodes_ran=None,
         budget_alpha=None,
         extra_fields={
+            "solver_backend": result.get("solver_backend"),
+            "solver_backend_resolved": result.get("solver_backend_resolved", result.get("solver_backend")),
             "source_alignment_mode": result.get("source_alignment_mode"),
             "dataset_mode": result.get("dataset_mode"),
             "covariance_mode": result.get("covariance_mode"),
@@ -283,6 +287,16 @@ def _map_ctd_result(*, track: str, project: str, config_path: Path, result: Mapp
                     "dataset_mode": result.get("dataset_mode"),
                     "evaluation_contract": result.get("evaluation_contract"),
                     "time_contract": result.get("time_contract"),
+                    "training_device_requested": result.get("training_device_requested", "cpu"),
+                    "training_device_resolved": result.get("training_device_resolved", "cpu"),
+                    "online_eval_device_requested": result.get("online_eval_device_requested", "cpu"),
+                    "online_eval_device_resolved": result.get("online_eval_device_resolved", "cpu"),
+                    "cpu_after_load_eval_time_s": _float_or_none(
+                        (result.get("timing") or {}).get("cpu_after_load_eval_time_s")
+                        if isinstance(result.get("timing"), Mapping)
+                        else None
+                    ),
+                    "device_note": result.get("device_note", "table_based_rl_cpu_only"),
                 },
             )
         )
@@ -316,6 +330,12 @@ def _map_segac_result(*, track: str, project: str, config_path: Path, result: Ma
             "dataset_mode": result.get("dataset_mode"),
             "evaluation_contract": result.get("evaluation_contract"),
             "time_contract": result.get("time_contract"),
+            "training_device_requested": result.get("training_device_requested", requested_device),
+            "training_device_resolved": result.get("training_device_resolved", resolved_device),
+            "online_eval_device_requested": result.get("online_eval_device_requested"),
+            "online_eval_device_resolved": result.get("online_eval_device_resolved"),
+            "cpu_after_load_eval_time_s": _float_or_none(timing.get("cpu_after_load_eval_time_s")),
+            "device_note": result.get("device_note"),
         },
     )
 
@@ -329,10 +349,10 @@ def _map_gp4_result(*, track: str, project: str, config_path: Path, result: Mapp
         result=result,
         requested_device="cpu",
         resolved_device="cpu",
-        setup_time_s=None,
-        offline_time_s=_float_or_none(result.get("offline_time_s")),
-        online_time_s=_float_or_none(result.get("online_time_s")),
-        total_time_s=_float_or_none(result.get("total_time_s")),
+        setup_time_s=_float_or_none(timing.get("setup_time_s")),
+        offline_time_s=_float_or_none(timing.get("offline_time_s")),
+        online_time_s=_float_or_none(timing.get("online_time_s")),
+        total_time_s=_float_or_none(timing.get("total_time_s")),
         status=normalize_status(result.get("status"), fallback="completed"),
         metric_name="on_time_arrival_probability",
         metric_value=_float_or_none(result.get("on_time_arrival_probability")),
@@ -356,14 +376,17 @@ def _map_gp4_result(*, track: str, project: str, config_path: Path, result: Mapp
 
 
 def _map_ge_ddrl_result(*, track: str, project: str, config_path: Path, result: Mapping[str, object]) -> dict[str, object]:
+    timing = dict(result.get("timing") or {})
+    requested_device = str(result.get("requested_device", "auto"))
+    resolved_device = str(result.get("resolved_device", requested_device))
     return _base_row(
         track=track,
         project=project,
         variant=str(result.get("policy_backend", result.get("algorithm", "GE-DDRL"))),
         config_path=config_path,
         result=result,
-        requested_device="cpu",
-        resolved_device="cpu",
+        requested_device=requested_device,
+        resolved_device=resolved_device,
         setup_time_s=None,
         offline_time_s=_float_or_none(result.get("offline_time_s")),
         online_time_s=_float_or_none(result.get("online_time_s")),
@@ -392,6 +415,12 @@ def _map_ge_ddrl_result(*, track: str, project: str, config_path: Path, result: 
             "time_budget": _float_or_none(result.get("time_budget")),
             "network_node_count": _int_or_none(result.get("network_node_count")),
             "network_edge_count": _int_or_none(result.get("network_edge_count")),
+            "training_device_requested": result.get("training_device_requested", requested_device),
+            "training_device_resolved": result.get("training_device_resolved", resolved_device),
+            "online_eval_device_requested": result.get("online_eval_device_requested"),
+            "online_eval_device_resolved": result.get("online_eval_device_resolved"),
+            "cpu_after_load_eval_time_s": _float_or_none(timing.get("cpu_after_load_eval_time_s")),
+            "device_note": result.get("device_note"),
         },
     )
 
@@ -437,10 +466,15 @@ def _base_row(
         "seed": _int_or_none(result.get("seed")),
         "requested_device": requested_device,
         "resolved_device": resolved_device,
+        "training_device_requested": requested_device,
+        "training_device_resolved": resolved_device,
+        "online_eval_device_requested": None,
+        "online_eval_device_resolved": None,
         "setup_time_s": setup_time_s,
         "offline_time_s": offline_time_s,
         "online_time_s": online_time_s,
         "total_time_s": total_time_s,
+        "cpu_after_load_eval_time_s": None,
         "status": normalize_status(status, fallback="completed"),
         "comparison_metric_name": UNIFIED_COMPARISON_METRIC_NAME,
         "metric_name": metric_name,
@@ -452,6 +486,7 @@ def _base_row(
         "best_metric": best_metric,
         "episodes_ran": episodes_ran,
         "budget_alpha": budget_alpha,
+        "device_note": None,
         "config_path": str(config_path),
     }
     if extra_fields:

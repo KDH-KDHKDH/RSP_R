@@ -1,0 +1,18 @@
+benchmark_name: chengdu_weekday_peak_multi_od_v1
+map_name: Chengdu
+version: 1
+selection_rule: Maintained Chengdu weekday-peak formal multi-OD shared surface for cross-project official runs; tuned5 remains the tuning surface and single-slot remains sanity-only.
+shared_assets:
+  canonical_root: data/datasets/chengdu
+  canonical_scenario_root: data/datasets/chengdu/weekday_peak
+  canonical_edges_file: data/datasets/chengdu/weekday_peak/edges.csv
+  canonical_odlists_file: data/datasets/chengdu/weekday_peak/odlists.yaml
+  canonical_demand_file: data/datasets/chengdu/weekday_peak/demand.csv
+shared_definitions:
+  canonical_shared_odlists: data/datasets/chengdu/weekday_peak/odlists.yaml
+  maintained_smoke_ods_ref: shared_smoke
+  maintained_tuning_ods_ref: shared_eval_tuned5
+  maintained_official_train_ods_ref: shared_eval_100
+  maintained_official_eval_ods_ref: shared_eval_100
+  maintained_official_eval_ods_count: 100
+  maintained_official_surface_note: 100-OD weekday_peak shared official surface with the same train/eval contract across the seven projects
