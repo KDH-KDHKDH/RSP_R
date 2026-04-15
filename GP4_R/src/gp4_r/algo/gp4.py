@@ -2,13 +2,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from time import perf_counter
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Mapping
 
 import numpy as np
 
-from gp4_r.algo.benchmarks import evaluate_gaussian_backbone
+from gp4_r.algo.benchmarks import BackboneCandidateBundle, build_gaussian_backbone_candidates, evaluate_gaussian_backbone
 from gp4_r.eval.metrics import edge_arrival_probability, expected_positive_part
 from gp4_r.eval.network import Edge, RoutingGraph, dijkstra_expected_cost, path_moments
+
+
+BackboneCacheKey = tuple[int, int, tuple[int, ...], int]
+BackboneCandidateCache = dict[BackboneCacheKey, BackboneCandidateBundle]
 
 
 @dataclass(frozen=True)
@@ -17,29 +21,79 @@ class GaussianState:
     destination_node: int
     remaining_budget: float
     active_edge_ids: tuple[int, ...]
+    active_edge_set: frozenset[int]
+    active_edge_index: dict[int, int]
     mean_vector: np.ndarray
-    covariance_matrix: np.ndarray
+    covariance_matrix: np.ndarray | None
+    variance_vector: np.ndarray
+    covariance_is_diagonal: bool
     traversed_edge_ids: tuple[int, ...]
     observed_costs: tuple[float, ...]
 
 
-def _edge_local_index(graph: RoutingGraph, state: GaussianState, edge_id: int) -> int:
-    graph_position = graph.edge_position(edge_id)
-    active_positions = [graph.edge_position(active_edge_id) for active_edge_id in state.active_edge_ids]
+@dataclass(frozen=True)
+class ObservationConditioner:
+    selected_edge_id: int
+    next_node: int
+    remaining_edge_ids: tuple[int, ...]
+    remaining_edge_set: frozenset[int]
+    remaining_edge_index: dict[int, int]
+    mean_remaining: np.ndarray
+    mean_selected: float
+    mean_shift_vector: np.ndarray | None
+    conditioned_covariance_matrix: np.ndarray | None
+    conditioned_variance_vector: np.ndarray
+    covariance_is_diagonal: bool
+    edge_mean: float
+    edge_var: float
+    mean_invariant: bool
+
+    def build_state(self, *, state: GaussianState, observed_cost: float) -> GaussianState:
+        observed_cost = float(observed_cost)
+        if self.mean_shift_vector is None:
+            conditioned_mean = self.mean_remaining
+        else:
+            conditioned_mean = self.mean_remaining + self.mean_shift_vector * (observed_cost - self.mean_selected)
+        return GaussianState(
+            current_node=int(self.next_node),
+            destination_node=state.destination_node,
+            remaining_budget=float(state.remaining_budget - observed_cost),
+            active_edge_ids=self.remaining_edge_ids,
+            active_edge_set=self.remaining_edge_set,
+            active_edge_index=self.remaining_edge_index,
+            mean_vector=conditioned_mean,
+            covariance_matrix=self.conditioned_covariance_matrix,
+            variance_vector=self.conditioned_variance_vector,
+            covariance_is_diagonal=self.covariance_is_diagonal,
+            traversed_edge_ids=state.traversed_edge_ids + (int(self.selected_edge_id),),
+            observed_costs=state.observed_costs + (observed_cost,),
+        )
+
+
+def _build_active_edge_index(active_edge_ids: tuple[int, ...]) -> dict[int, int]:
+    return {int(edge_id): idx for idx, edge_id in enumerate(active_edge_ids)}
+
+
+def _edge_local_index(state: GaussianState, edge_id: int) -> int:
     try:
-        return active_positions.index(graph_position)
-    except ValueError as exc:
+        return state.active_edge_index[int(edge_id)]
+    except KeyError as exc:
         raise ValueError(f"edge {edge_id} is not active in current GP4 state") from exc
 
 
 def _build_initial_state(graph: RoutingGraph, *, time_budget: float) -> GaussianState:
+    active_edge_ids = tuple(graph.edge_ids)
     return GaussianState(
         current_node=graph.origin,
         destination_node=graph.destination,
         remaining_budget=float(time_budget),
-        active_edge_ids=tuple(graph.edge_ids),
+        active_edge_ids=active_edge_ids,
+        active_edge_set=frozenset(active_edge_ids),
+        active_edge_index=_build_active_edge_index(active_edge_ids),
         mean_vector=graph.mean_vector.copy(),
-        covariance_matrix=np.asarray(graph.covariance_matrix, dtype=float).copy(),
+        covariance_matrix=None if graph.covariance_is_diagonal else np.asarray(graph.covariance_matrix, dtype=float).copy(),
+        variance_vector=graph.variance_vector.copy(),
+        covariance_is_diagonal=bool(graph.covariance_is_diagonal),
         traversed_edge_ids=(),
         observed_costs=(),
     )
@@ -52,52 +106,85 @@ def _sample_edge_cost(*, mean: float, var: float, rng: np.random.Generator) -> f
     return max(float(rng.normal(loc=mean, scale=std)), 1e-6)
 
 
-def _condition_on_observation(
+def _prepare_observation_conditioner(
     *,
-    graph: RoutingGraph,
     state: GaussianState,
     selected_edge_id: int,
-    observed_cost: float,
     next_node: int,
-) -> GaussianState:
-    selected_index = _edge_local_index(graph, state, selected_edge_id)
-    active_edge_ids = list(state.active_edge_ids)
-    mean_vector = np.asarray(state.mean_vector, dtype=float)
-    covariance_matrix = np.asarray(state.covariance_matrix, dtype=float)
+) -> ObservationConditioner:
+    selected_index = _edge_local_index(state, selected_edge_id)
+    remaining_edge_ids = state.active_edge_ids[:selected_index] + state.active_edge_ids[selected_index + 1 :]
+    remaining_edge_set = frozenset(remaining_edge_ids)
+    remaining_edge_index = _build_active_edge_index(remaining_edge_ids)
+    mean_remaining = np.concatenate((state.mean_vector[:selected_index], state.mean_vector[selected_index + 1 :]))
+    edge_mean = float(state.mean_vector[selected_index])
+    edge_var = float(state.variance_vector[selected_index])
 
-    remaining_edge_ids = tuple(
-        edge_id for idx, edge_id in enumerate(active_edge_ids) if idx != selected_index
-    )
-    if len(active_edge_ids) == 1:
-        conditioned_mean = np.zeros((0,), dtype=float)
-        conditioned_covariance = np.zeros((0, 0), dtype=float)
+    if len(state.active_edge_ids) == 1:
+        conditioned_covariance_matrix = None if state.covariance_is_diagonal else np.zeros((0, 0), dtype=float)
+        conditioned_variance_vector = np.zeros((0,), dtype=float)
+        mean_shift_vector = None
+        mean_invariant = True
+    elif state.covariance_is_diagonal:
+        conditioned_covariance_matrix = None
+        conditioned_variance_vector = np.concatenate(
+            (state.variance_vector[:selected_index], state.variance_vector[selected_index + 1 :])
+        )
+        mean_shift_vector = None
+        mean_invariant = True
     else:
-        keep_indices = [idx for idx in range(len(active_edge_ids)) if idx != selected_index]
-        mean_remaining = mean_vector[keep_indices]
-        covariance_11 = covariance_matrix[np.ix_(keep_indices, keep_indices)]
-        covariance_12 = covariance_matrix[np.ix_(keep_indices, [selected_index])]
-        variance_selected = float(covariance_matrix[selected_index, selected_index])
-        if variance_selected <= 1e-12:
-            conditioned_mean = mean_remaining.copy()
-            conditioned_covariance = covariance_11.copy()
+        if state.covariance_matrix is None:
+            raise ValueError("non-diagonal GP4 state requires covariance_matrix")
+        covariance_matrix = np.asarray(state.covariance_matrix, dtype=float)
+        keep_mask = np.ones((len(state.active_edge_ids),), dtype=bool)
+        keep_mask[selected_index] = False
+        covariance_11 = covariance_matrix[keep_mask][:, keep_mask]
+        covariance_12 = covariance_matrix[keep_mask, selected_index]
+        if edge_var <= 1e-12:
+            conditioned_covariance_matrix = covariance_11.copy()
+            mean_shift_vector = None
+            mean_invariant = True
         else:
-            mean_shift = covariance_12[:, 0] * ((float(observed_cost) - float(mean_vector[selected_index])) / variance_selected)
-            conditioned_mean = mean_remaining + mean_shift
-            conditioned_covariance = covariance_11 - (covariance_12 @ covariance_12.T) / variance_selected
-        conditioned_covariance = np.asarray(conditioned_covariance, dtype=float)
-        conditioned_covariance = (conditioned_covariance + conditioned_covariance.T) / 2.0
-        diagonal = np.clip(np.diag(conditioned_covariance), a_min=1e-9, a_max=None)
-        np.fill_diagonal(conditioned_covariance, diagonal)
+            mean_shift_vector = covariance_12 / edge_var
+            conditioned_covariance_matrix = covariance_11 - np.outer(covariance_12, covariance_12) / edge_var
+            mean_invariant = not bool(np.any(np.abs(mean_shift_vector) > 1e-12))
+        conditioned_covariance_matrix = np.asarray(conditioned_covariance_matrix, dtype=float)
+        conditioned_covariance_matrix = (conditioned_covariance_matrix + conditioned_covariance_matrix.T) / 2.0
+        diagonal = np.clip(np.diag(conditioned_covariance_matrix), a_min=1e-9, a_max=None)
+        np.fill_diagonal(conditioned_covariance_matrix, diagonal)
+        conditioned_variance_vector = diagonal.astype(float, copy=True)
 
-    return GaussianState(
-        current_node=int(next_node),
-        destination_node=state.destination_node,
-        remaining_budget=float(state.remaining_budget - observed_cost),
-        active_edge_ids=remaining_edge_ids,
-        mean_vector=conditioned_mean,
-        covariance_matrix=conditioned_covariance,
-        traversed_edge_ids=tuple(list(state.traversed_edge_ids) + [int(selected_edge_id)]),
-        observed_costs=tuple(list(state.observed_costs) + [float(observed_cost)]),
+    return ObservationConditioner(
+        selected_edge_id=int(selected_edge_id),
+        next_node=int(next_node),
+        remaining_edge_ids=remaining_edge_ids,
+        remaining_edge_set=remaining_edge_set,
+        remaining_edge_index=remaining_edge_index,
+        mean_remaining=mean_remaining,
+        mean_selected=edge_mean,
+        mean_shift_vector=mean_shift_vector,
+        conditioned_covariance_matrix=conditioned_covariance_matrix,
+        conditioned_variance_vector=conditioned_variance_vector,
+        covariance_is_diagonal=state.covariance_is_diagonal,
+        edge_mean=edge_mean,
+        edge_var=edge_var,
+        mean_invariant=mean_invariant,
+    )
+
+
+def _backbone_cache_key(
+    *,
+    state: GaussianState,
+    conditioner: ObservationConditioner,
+    search_budget: int,
+) -> BackboneCacheKey | None:
+    if not conditioner.mean_invariant or not conditioner.covariance_is_diagonal:
+        return None
+    return (
+        int(conditioner.next_node),
+        int(state.destination_node),
+        conditioner.remaining_edge_ids,
+        int(search_budget),
     )
 
 
@@ -109,10 +196,15 @@ def _candidate_value(
     sample_count: int,
     backbone_sample_count: int,
     candidate_rng: np.random.Generator,
-) -> tuple[float, dict[str, Any]]:
-    local_index = _edge_local_index(graph, state, edge.edge_id)
-    edge_mean = float(state.mean_vector[local_index])
-    edge_var = float(state.covariance_matrix[local_index, local_index])
+    backbone_cache: BackboneCandidateCache | None = None,
+) -> tuple[float, dict[str, Any], ObservationConditioner]:
+    conditioner = _prepare_observation_conditioner(
+        state=state,
+        selected_edge_id=edge.edge_id,
+        next_node=edge.dst,
+    )
+    edge_mean = conditioner.edge_mean
+    edge_var = conditioner.edge_var
 
     if edge.dst == state.destination_node:
         value = edge_arrival_probability(state.remaining_budget, edge_mean, edge_var)
@@ -125,21 +217,41 @@ def _candidate_value(
             "sample_count": 0,
             "mean": edge_mean,
             "var": edge_var,
-        }
+        }, conditioner
+
+    cached_backbone_candidates: BackboneCandidateBundle | None = None
+    cache_key = _backbone_cache_key(
+        state=state,
+        conditioner=conditioner,
+        search_budget=backbone_sample_count,
+    )
+    if cache_key is not None and backbone_cache is not None:
+        cached_backbone_candidates = backbone_cache.get(cache_key)
+    if cached_backbone_candidates is None and conditioner.mean_invariant:
+        cached_backbone_candidates = build_gaussian_backbone_candidates(
+            graph=graph,
+            current_node=conditioner.next_node,
+            destination_node=state.destination_node,
+            active_edge_ids=conditioner.remaining_edge_ids,
+            mean_vector=conditioner.mean_remaining,
+            covariance_matrix=conditioner.conditioned_covariance_matrix,
+            variance_vector=conditioner.conditioned_variance_vector,
+            search_budget=backbone_sample_count,
+        )
+        if cache_key is not None and backbone_cache is not None:
+            backbone_cache[cache_key] = cached_backbone_candidates
 
     sample_values: list[float] = []
     for _ in range(sample_count):
         sampled_cost = _sample_edge_cost(mean=edge_mean, var=edge_var, rng=candidate_rng)
-        if sampled_cost >= state.remaining_budget:
+        remaining_budget = float(state.remaining_budget - sampled_cost)
+        if remaining_budget <= 0.0:
             sample_values.append(0.0)
             continue
-        conditioned_state = _condition_on_observation(
-            graph=graph,
-            state=state,
-            selected_edge_id=edge.edge_id,
-            observed_cost=sampled_cost,
-            next_node=edge.dst,
-        )
+        if cached_backbone_candidates is not None:
+            sample_values.append(float(cached_backbone_candidates.evaluate(remaining_budget).value))
+            continue
+        conditioned_state = conditioner.build_state(state=state, observed_cost=sampled_cost)
         backbone = evaluate_gaussian_backbone(
             graph=graph,
             current_node=conditioned_state.current_node,
@@ -148,6 +260,7 @@ def _candidate_value(
             active_edge_ids=conditioned_state.active_edge_ids,
             mean_vector=conditioned_state.mean_vector,
             covariance_matrix=conditioned_state.covariance_matrix,
+            variance_vector=conditioned_state.variance_vector,
             sample_count=backbone_sample_count,
         )
         sample_values.append(float(backbone.value))
@@ -164,7 +277,7 @@ def _candidate_value(
         "sample_mean_value": mean_value,
         "mean": edge_mean,
         "var": edge_var,
-    }
+    }, conditioner
 
 
 def _run_single_episode(
@@ -175,6 +288,7 @@ def _run_single_episode(
     backbone_sample_count: int,
     max_rollout_steps: int,
     episode_seed: int,
+    backbone_cache: BackboneCandidateCache,
 ) -> dict[str, Any]:
     candidate_rng = np.random.default_rng(episode_seed)
     rollout_rng = np.random.default_rng(episode_seed + 1)
@@ -185,22 +299,24 @@ def _run_single_episode(
     for step_index in range(max_rollout_steps):
         if state.current_node == state.destination_node:
             break
-        candidate_edges = graph.out_edges(state.current_node, active_edge_ids=state.active_edge_ids)
+        candidate_edges = graph.out_edges(state.current_node, active_edge_ids=state.active_edge_set)
         if not candidate_edges:
             status = "failed_no_outgoing_edge"
             break
 
         candidate_scores: list[dict[str, Any]] = []
         best_edge: Edge | None = None
+        best_conditioner: ObservationConditioner | None = None
         best_value = -1.0
         for edge in candidate_edges:
-            value, candidate_payload = _candidate_value(
+            value, candidate_payload, conditioner = _candidate_value(
                 graph=graph,
                 state=state,
                 edge=edge,
                 sample_count=sample_count,
                 backbone_sample_count=backbone_sample_count,
                 candidate_rng=candidate_rng,
+                backbone_cache=backbone_cache,
             )
             candidate_scores.append(candidate_payload)
             if best_edge is None or value > best_value or (
@@ -208,24 +324,18 @@ def _run_single_episode(
             ):
                 best_value = float(value)
                 best_edge = edge
+                best_conditioner = conditioner
 
-        if best_edge is None:
+        if best_edge is None or best_conditioner is None:
             status = "failed_no_candidate"
             break
 
-        best_local_index = _edge_local_index(graph, state, best_edge.edge_id)
         observed_cost = _sample_edge_cost(
-            mean=float(state.mean_vector[best_local_index]),
-            var=float(state.covariance_matrix[best_local_index, best_local_index]),
+            mean=best_conditioner.edge_mean,
+            var=best_conditioner.edge_var,
             rng=rollout_rng,
         )
-        next_state = _condition_on_observation(
-            graph=graph,
-            state=state,
-            selected_edge_id=best_edge.edge_id,
-            observed_cost=observed_cost,
-            next_node=best_edge.dst,
-        )
+        next_state = best_conditioner.build_state(state=state, observed_cost=observed_cost)
         step_traces.append(
             {
                 "step_index": int(step_index),
@@ -291,12 +401,17 @@ def run_gp4_single(
     baseline_cost, baseline_path = dijkstra_expected_cost(graph, graph.origin, graph.destination)
     if not baseline_path or not np.isfinite(baseline_cost):
         raise ValueError("GP4 requires a reachable baseline shortest path")
-    baseline_mean, baseline_var = path_moments(graph, baseline_path)
+    baseline_mean, baseline_var = path_moments(
+        graph,
+        baseline_path,
+        variance_vector=graph.variance_vector if graph.covariance_is_diagonal else None,
+    )
     time_budget = float(zeta * baseline_mean)
 
     episode_records: list[dict[str, Any]] = []
     reached_count = 0
     on_time_count = 0
+    backbone_cache: BackboneCandidateCache = {}
     evaluation_started = perf_counter()
     for episode_index in range(evaluation_samples):
         episode_record = _run_single_episode(
@@ -306,6 +421,7 @@ def run_gp4_single(
             backbone_sample_count=backbone_sample_count,
             max_rollout_steps=max_rollout_steps,
             episode_seed=seed + episode_index * 17,
+            backbone_cache=backbone_cache,
         )
         episode_records.append(episode_record)
         if episode_record["reached_destination"]:

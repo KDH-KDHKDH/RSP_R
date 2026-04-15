@@ -5,7 +5,8 @@
 - Top-level `configs/` now keeps only the formal `SiouxFalls` and `Anaheim` batch entrypoints.
 - Smoke, matrix, and Chengdu configs now live under `configs/legacy/`.
 - The maintained benchmark contract is `shared_train_10 -> shared_eval_10` for `SiouxFalls` and `shared_train_50 -> shared_eval_50` for `Anaheim`.
-- `GP4_R` still has no training loop; public batch rows remain eval-side online-rollout aggregation.
+- `GP4_R` still has no training loop; public batch rows now materialize the merged `train + eval` shared OD surface.
+- The maintained Anaheim CPU path now caches diagonal-covariance conditioning and backbone candidate search results, so formal single-OD evaluation no longer stalls on repeated Gaussian subproblem reconstruction.
 
 ## Goal
 

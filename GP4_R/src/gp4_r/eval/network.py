@@ -3,7 +3,7 @@ from __future__ import annotations
 import heapq
 import math
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Sequence, Tuple
+from typing import AbstractSet, Dict, Iterable, List, Sequence, Tuple
 
 import numpy as np
 
@@ -26,6 +26,7 @@ class RoutingGraph:
         graph_name: str,
         covariance_matrix: np.ndarray,
         variance_source: str | None = None,
+        covariance_is_diagonal: bool | None = None,
     ) -> None:
         ordered_edges = list(edges)
         covariance = np.asarray(covariance_matrix, dtype=float)
@@ -40,6 +41,13 @@ class RoutingGraph:
         self.graph_name = graph_name
         self.variance_source = variance_source or "unknown"
         self.covariance_matrix = covariance
+        self._mean_vector = np.array([edge.mean for edge in ordered_edges], dtype=float)
+        self._variance_vector = np.clip(np.diag(covariance).astype(float), a_min=0.0, a_max=None)
+        if covariance_is_diagonal is None:
+            self.covariance_is_diagonal = bool(np.allclose(covariance, np.diag(self._variance_vector)))
+        else:
+            self.covariance_is_diagonal = bool(covariance_is_diagonal)
+        self._edge_ids = tuple(edge.edge_id for edge in ordered_edges)
         self._adj: Dict[int, List[Edge]] = {}
         self._edge_by_id: Dict[int, Edge] = {}
         self._edge_position: Dict[int, int] = {}
@@ -50,17 +58,29 @@ class RoutingGraph:
 
     @property
     def mean_vector(self) -> np.ndarray:
-        return np.array([edge.mean for edge in self.edges], dtype=float)
+        return self._mean_vector.copy()
+
+    @property
+    def variance_vector(self) -> np.ndarray:
+        return self._variance_vector.copy()
 
     @property
     def edge_ids(self) -> tuple[int, ...]:
-        return tuple(edge.edge_id for edge in self.edges)
+        return self._edge_ids
 
-    def out_edges(self, node: int, *, active_edge_ids: Iterable[int] | None = None) -> List[Edge]:
+    def out_edges(
+        self,
+        node: int,
+        *,
+        active_edge_ids: Iterable[int] | AbstractSet[int] | None = None,
+    ) -> List[Edge]:
         edges = list(self._adj.get(int(node), []))
         if active_edge_ids is None:
             return edges
-        active = set(int(edge_id) for edge_id in active_edge_ids)
+        if isinstance(active_edge_ids, (set, frozenset)):
+            active = active_edge_ids
+        else:
+            active = set(int(edge_id) for edge_id in active_edge_ids)
         return [edge for edge in edges if edge.edge_id in active]
 
     def edge_by_id(self, edge_id: int) -> Edge:
@@ -107,10 +127,18 @@ def dijkstra_expected_cost(
     start: int,
     end: int,
     *,
-    active_edge_ids: Sequence[int] | None = None,
+    active_edge_ids: Sequence[int] | AbstractSet[int] | None = None,
     mean_vector: np.ndarray | Sequence[float] | None = None,
 ) -> Tuple[float, List[int]]:
-    active = None if active_edge_ids is None else set(int(edge_id) for edge_id in active_edge_ids)
+    if active_edge_ids is None:
+        active = None
+        ordered_active_ids = None
+    elif isinstance(active_edge_ids, (set, frozenset)):
+        active = active_edge_ids
+        ordered_active_ids = None
+    else:
+        ordered_active_ids = tuple(int(edge_id) for edge_id in active_edge_ids)
+        active = set(ordered_active_ids)
     if mean_vector is None:
         mean_lookup = {edge.edge_id: edge.mean for edge in graph.edges}
     else:
@@ -120,10 +148,10 @@ def dijkstra_expected_cost(
                 edge.edge_id: float(mean_array[graph.edge_position(edge.edge_id)])
                 for edge in graph.edges
             }
-        elif active_edge_ids is not None and mean_array.shape == (len(active_edge_ids),):
+        elif ordered_active_ids is not None and mean_array.shape == (len(ordered_active_ids),):
             mean_lookup = {
                 int(edge_id): float(mean_array[idx])
-                for idx, edge_id in enumerate(active_edge_ids)
+                for idx, edge_id in enumerate(ordered_active_ids)
             }
         else:
             raise ValueError(
@@ -181,14 +209,19 @@ def path_moments(
     *,
     mean_vector: np.ndarray | Sequence[float] | None = None,
     covariance_matrix: np.ndarray | None = None,
+    variance_vector: np.ndarray | Sequence[float] | None = None,
 ) -> Tuple[float, float]:
     if not path_edges:
         return 0.0, 0.0
     mean_array = graph.mean_vector if mean_vector is None else np.asarray(mean_vector, dtype=float)
-    covariance = graph.covariance_matrix if covariance_matrix is None else np.asarray(covariance_matrix, dtype=float)
     positions = [graph.edge_position(int(edge_id)) for edge_id in path_edges]
     total_mean = float(mean_array[positions].sum())
-    indicator = np.zeros((len(graph.edges),), dtype=float)
-    indicator[positions] = 1.0
-    total_var = float(indicator @ covariance @ indicator)
+    if variance_vector is not None:
+        variance_array = np.asarray(variance_vector, dtype=float)
+        total_var = float(variance_array[positions].sum())
+    elif covariance_matrix is None and graph.covariance_is_diagonal:
+        total_var = float(graph.variance_vector[positions].sum())
+    else:
+        covariance = graph.covariance_matrix if covariance_matrix is None else np.asarray(covariance_matrix, dtype=float)
+        total_var = float(covariance[np.ix_(positions, positions)].sum())
     return total_mean, max(total_var, 0.0)

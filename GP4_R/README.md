@@ -15,7 +15,8 @@ Top-level formal presets:
 - [`configs/presets/gp4_anaheim_default.yaml`](configs/presets/gp4_anaheim_default.yaml)
 
 The formal batch contract now records `shared_train_10 -> shared_eval_10` for `SiouxFalls` and `shared_train_50 -> shared_eval_50` for `Anaheim`.
-`GP4_R` still has no training stage, so the published batch aggregation is still driven by repeated online-rollout evaluation on the eval-side OD set.
+`GP4_R` still has no training stage, but the published batch aggregation now materializes the merged `20`-OD / `100`-OD shared surfaces instead of only the eval-side OD set.
+The maintained canonical-edge runtime now also reuses diagonal-covariance conditioning and backbone candidate bundles on the Anaheim formal path, so the medium-scale CPU rollout no longer spends minutes rebuilding the same Gaussian subproblems for every sampled observation.
 
 ## Legacy Entrypoints
 

@@ -76,11 +76,28 @@ def _resolve_od_pairs(config: dict[str, Any]) -> list[list[int]]:
     od_mode = str(config.get("od_mode", "single"))
     od_path = _resolve_repo_path(str(config.get("od_path") or SHARED_ODLIST_PATH.as_posix()))
     shared_odlists = _read_shared_odlists(od_path)
-    ref_name = str(config.get("eval_ods_ref") or config.get("train_ods_ref") or "").strip()
-    if ref_name:
-        if ref_name not in shared_odlists:
-            raise ValueError(f"unknown shared od ref: {ref_name}")
-        pairs = shared_odlists[ref_name]
+    train_ref_name = str(config.get("train_ods_ref") or "").strip()
+    eval_ref_name = str(config.get("eval_ods_ref") or "").strip()
+    if train_ref_name or eval_ref_name:
+        if od_mode == "single":
+            ref_name = eval_ref_name or train_ref_name
+            if ref_name not in shared_odlists:
+                raise ValueError(f"unknown shared od ref: {ref_name}")
+            pairs = shared_odlists[ref_name]
+        else:
+            pairs: list[list[int]] = []
+            seen_pairs: set[tuple[int, int]] = set()
+            for ref_name in (train_ref_name, eval_ref_name):
+                if not ref_name:
+                    continue
+                if ref_name not in shared_odlists:
+                    raise ValueError(f"unknown shared od ref: {ref_name}")
+                for pair in shared_odlists[ref_name]:
+                    normalized_pair = (int(pair[0]), int(pair[1]))
+                    if normalized_pair in seen_pairs:
+                        continue
+                    seen_pairs.add(normalized_pair)
+                    pairs.append([normalized_pair[0], normalized_pair[1]])
     else:
         explicit_pairs = config.get("od_pairs")
         if isinstance(explicit_pairs, list):

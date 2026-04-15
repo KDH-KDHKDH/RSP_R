@@ -6,6 +6,7 @@ import shutil
 import sys
 import uuid
 
+import numpy as np
 import pytest
 import yaml
 
@@ -16,9 +17,11 @@ if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
 
+import gp4_r.algo.gp4 as gp4_algo
 from gp4_r.app.runner import run_batch, run_matrix, run_single
 from gp4_r.app.config import load_run_config
 from gp4_r.eval.io import load_graph
+from gp4_r.eval.network import Edge, RoutingGraph, make_simple_graph
 
 
 def _make_local_tmp_dir() -> Path:
@@ -61,7 +64,7 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
 
         assert result["mode"] == "single"
         assert result["zeta"] == pytest.approx(1.05)
-        assert result["backbone_sample_count"] == 16
+        assert result["backbone_sample_count"] == 3
         assert result["metric_name"] == "empirical_sota_at_T"
         assert 0.0 <= float(result["metric_value"]) <= 1.0
         assert result["primary_metric_name"] == "empirical_sota_at_T"
@@ -129,10 +132,10 @@ def test_batch_run_aggregates_single_od_reports() -> None:
 
         assert result["mode"] == "batch"
         assert result["zeta"] == pytest.approx(1.05)
-        assert result["backbone_sample_count"] == 16
+        assert result["backbone_sample_count"] == 3
         assert result["metric_name"] == "empirical_sota_at_T"
-        assert result["record_count"] == 10
-        assert result["od_pair_count"] == 10
+        assert result["record_count"] == 20
+        assert result["od_pair_count"] == 20
         assert result["summary"]["metric_name"] == "empirical_sota_at_T"
         assert 0.0 <= float(result["metric_value"]) <= 1.0
         assert result["primary_metric_name"] == "empirical_sota_at_T"
@@ -155,8 +158,8 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert benchmark_report["benchmark_name"] == "siouxfalls_shared_v1"
         assert benchmark_report["benchmark_rows"][0]["metric_name"] == "empirical_sota_at_T"
         assert benchmark_report["benchmark_rows"][0]["task_family"] == "SOTA"
-        assert benchmark_report["benchmark_rows"][0]["record_count"] == 10
-        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 10
+        assert benchmark_report["benchmark_rows"][0]["record_count"] == 20
+        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 20
         assert benchmark_report["benchmark_rows"][0]["paper_supports_unseen_destination"] is False
         assert benchmark_report["benchmark_rows"][0]["reproduction_supports_unseen_destination"] is False
         log_text = log_path.read_text(encoding="utf-8")
@@ -235,8 +238,8 @@ def test_invalid_variance_source_fails_loud() -> None:
                 "variance_source": "segac_csv_var",
                 "network_path": "data/datasets/siouxfalls/edges.csv",
                 "od_mode": "single",
-                "train_ods_ref": "shared_eval",
-                "eval_ods_ref": "shared_eval",
+                "origin": 1,
+                "destination": 22,
             },
         )
         _write_yaml(
@@ -261,10 +264,10 @@ def test_load_run_config_reads_anaheim_single_smoke_contract() -> None:
     assert config["run_name"] == "anaheim_shared_smoke"
     assert config["mode"] == "single"
     assert config["scenario_name"] == "anaheim_shared_smoke"
-    assert config["sampling_count"] == 4
-    assert config["backbone_sample_count"] == 2
-    assert config["evaluation_samples"] == 4
-    assert config["max_rollout_steps"] == 64
+    assert config["sampling_count"] == 8
+    assert config["backbone_sample_count"] == 3
+    assert config["evaluation_samples"] == 32
+    assert config["max_rollout_steps"] == 96
     assert config["dataset_mode"] == "root_anaheim_canonical_edges"
     assert config["network_path"] == "data/datasets/anaheim/edges.csv"
     assert config["od_path"].endswith("data/datasets/anaheim/odlists.yaml")
@@ -278,14 +281,14 @@ def test_load_run_config_reads_anaheim_50x50_batch_contract() -> None:
     assert config["run_name"] == "anaheim_shared_50x50_batch"
     assert config["mode"] == "batch"
     assert config["scenario_name"] == "anaheim_shared_50x50_v1"
-    assert config["sampling_count"] == 4
-    assert config["backbone_sample_count"] == 2
-    assert config["evaluation_samples"] == 4
-    assert config["max_rollout_steps"] == 64
+    assert config["sampling_count"] == 8
+    assert config["backbone_sample_count"] == 3
+    assert config["evaluation_samples"] == 32
+    assert config["max_rollout_steps"] == 96
     assert config["dataset_mode"] == "root_anaheim_canonical_edges"
     assert config["train_ods_ref"] == "shared_train_50"
     assert config["eval_ods_ref"] == "shared_eval_50"
-    assert len(config["od_pairs"]) == 50
+    assert len(config["od_pairs"]) == 100
 
 
 def test_load_graph_supports_anaheim_root_edges() -> None:
@@ -296,6 +299,8 @@ def test_load_graph_supports_anaheim_root_edges() -> None:
     assert graph.destination == 2
     assert len(graph.edges) == 914
     assert graph.covariance_matrix.shape == (914, 914)
+    assert graph.covariance_is_diagonal is True
+    assert graph.variance_vector.shape == (914,)
 
 
 def test_invalid_backbone_sample_count_fails_loud() -> None:
@@ -329,3 +334,95 @@ def test_chengdu_single_contract_loads_root_graph() -> None:
     assert graph.graph_name == "chengdu"
     assert graph.origin == 1
     assert graph.destination == 81
+
+
+def _make_diagonal_simple_graph() -> RoutingGraph:
+    edges = [
+        Edge(edge_id=0, src=1, dst=2, mean=10.0, var=2.0),
+        Edge(edge_id=1, src=2, dst=3, mean=10.1, var=2.0),
+        Edge(edge_id=2, src=2, dst=3, mean=10.2, var=1.0),
+        Edge(edge_id=3, src=1, dst=3, mean=20.0, var=1.0),
+    ]
+    return RoutingGraph(
+        origin=1,
+        destination=3,
+        edges=edges,
+        graph_name="simple_diag",
+        covariance_matrix=np.diag([edge.var for edge in edges]).astype(float),
+        variance_source="simple_diag",
+        covariance_is_diagonal=True,
+    )
+
+
+def test_observation_conditioner_marks_diagonal_state_budget_only() -> None:
+    graph = _make_diagonal_simple_graph()
+    state = gp4_algo._build_initial_state(graph, time_budget=25.0)
+    conditioner = gp4_algo._prepare_observation_conditioner(
+        state=state,
+        selected_edge_id=0,
+        next_node=2,
+    )
+
+    state_a = conditioner.build_state(state=state, observed_cost=9.0)
+    state_b = conditioner.build_state(state=state, observed_cost=12.0)
+
+    assert conditioner.mean_invariant is True
+    assert state_a.covariance_matrix is None
+    assert state_b.covariance_matrix is None
+    assert np.allclose(state_a.mean_vector, state_b.mean_vector)
+    assert np.allclose(state_a.variance_vector, state_b.variance_vector)
+    assert state_a.remaining_budget == pytest.approx(16.0)
+    assert state_b.remaining_budget == pytest.approx(13.0)
+
+
+def test_observation_conditioner_keeps_correlated_fallback_path() -> None:
+    graph = make_simple_graph(origin=1, destination=3)
+    state = gp4_algo._build_initial_state(graph, time_budget=25.0)
+    conditioner = gp4_algo._prepare_observation_conditioner(
+        state=state,
+        selected_edge_id=0,
+        next_node=2,
+    )
+
+    assert conditioner.mean_invariant is False
+    assert conditioner.conditioned_covariance_matrix is not None
+    shifted_state = conditioner.build_state(state=state, observed_cost=12.0)
+    assert not np.allclose(shifted_state.mean_vector, conditioner.mean_remaining)
+
+
+def test_candidate_value_reuses_diagonal_backbone_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    graph = _make_diagonal_simple_graph()
+    state = gp4_algo._build_initial_state(graph, time_budget=25.0)
+    edge = graph.out_edges(1)[0]
+    original_builder = gp4_algo.build_gaussian_backbone_candidates
+    build_calls = 0
+
+    def _counting_builder(*args: object, **kwargs: object):
+        nonlocal build_calls
+        build_calls += 1
+        return original_builder(*args, **kwargs)
+
+    monkeypatch.setattr(gp4_algo, "build_gaussian_backbone_candidates", _counting_builder)
+    backbone_cache: dict[tuple[int, int, tuple[int, ...], int], object] = {}
+
+    gp4_algo._candidate_value(
+        graph=graph,
+        state=state,
+        edge=edge,
+        sample_count=4,
+        backbone_sample_count=2,
+        candidate_rng=np.random.default_rng(0),
+        backbone_cache=backbone_cache,
+    )
+    gp4_algo._candidate_value(
+        graph=graph,
+        state=state,
+        edge=edge,
+        sample_count=4,
+        backbone_sample_count=2,
+        candidate_rng=np.random.default_rng(1),
+        backbone_cache=backbone_cache,
+    )
+
+    assert build_calls == 1
+    assert len(backbone_cache) == 1
