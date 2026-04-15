@@ -123,8 +123,20 @@ def _materialize_shared_od_contract(merged: dict) -> dict:
         updated["origin"] = int(train_ods[0][0])
         updated["destination"] = int(train_ods[0][1])
     if "od_pairs" not in updated and str(updated.get("mode", "single")) == "batch":
-        updated["od_pairs"] = [list(pair) for pair in eval_ods]
+        updated["od_pairs"] = [list(pair) for pair in _merge_od_pairs(train_ods, eval_ods)]
     return updated
+
+
+def _merge_od_pairs(train_ods: list[list[int]], eval_ods: list[list[int]]) -> list[list[int]]:
+    merged_pairs: list[list[int]] = []
+    seen_pairs: set[tuple[int, int]] = set()
+    for raw_pair in list(train_ods) + list(eval_ods):
+        normalized_pair = (int(raw_pair[0]), int(raw_pair[1]))
+        if normalized_pair in seen_pairs:
+            continue
+        seen_pairs.add(normalized_pair)
+        merged_pairs.append([normalized_pair[0], normalized_pair[1]])
+    return merged_pairs
 
 
 def _resolve_output_mapping(output: dict, *, run_name: str, mode: str) -> dict:

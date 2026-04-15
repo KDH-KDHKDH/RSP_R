@@ -37,8 +37,8 @@ uv run python FMA_R/scripts/run_single.py FMA_R/configs/legacy/runs/chengdu_week
 uv run python FMA_R/scripts/run_matrix.py FMA_R/configs/legacy/runs/sioux_shared_benchmark_matrix.yaml
 ```
 
-The formal shared comparison entry is `sioux_shared_benchmark_batch`, which records the `shared_train_10 -> shared_eval_10` contract and publishes one project-side batch benchmark report over the eval-side OD set.
-The formal Anaheim batch path likewise records `shared_train_50 -> shared_eval_50` while still summarizing the eval-side OD set only.
+The formal shared comparison entry is `sioux_shared_benchmark_batch`, which records the `shared_train_10 -> shared_eval_10` contract and now materializes the merged `20`-OD shared surface in the published batch report.
+The formal Anaheim batch path likewise records `shared_train_50 -> shared_eval_50` and now materializes the merged `100`-OD shared surface in the published batch report.
 This batch path does not add a training stage; it runs the maintained reference-plus-reproduction audit flow and summarizes the public benchmark row.
 
 ## Outputs

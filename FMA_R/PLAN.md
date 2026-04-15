@@ -5,7 +5,7 @@
 - Top-level `configs/` now keeps only the formal `SiouxFalls` and `Anaheim` batch entrypoints.
 - Smoke, matrix, and Chengdu configs now live under `configs/legacy/`.
 - The maintained benchmark contract is `shared_train_10 -> shared_eval_10` for `SiouxFalls` and `shared_train_50 -> shared_eval_50` for `Anaheim`.
-- `FMA_R` remains a non-learning reference/reproduction comparison path; published batch rows still summarize the eval-side OD set.
+- `FMA_R` remains a non-learning reference/reproduction comparison path; published batch rows now materialize the merged `train + eval` shared OD surface.
 
 ## Goal
 
