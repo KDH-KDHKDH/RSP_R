@@ -1,0 +1,13 @@
+scenario_name: anaheim_shared_10x10_probe
+benchmark:
+  name: anaheim_shared_10x10_probe
+  family: anaheim_probe
+  metric_name: empirical_sota_at_T
+dataset:
+  csv_name: anaheim_network
+  csv_path: data/datasets/anaheim/edges.csv
+  max_steps: 128
+od_path: SEGAC_R/configs/test/odlists/anaheim_10x10_probe.yaml
+od_mode: multi
+train_ods_ref: shared_train_10_probe
+eval_ods_ref: shared_eval_10_probe

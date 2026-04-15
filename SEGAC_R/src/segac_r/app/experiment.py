@@ -110,6 +110,13 @@ def _eval_od_records(
     return records, env
 
 
+def _summarize_score_records(records: list[dict[str, object]]) -> tuple[float, float]:
+    scores = [float(record["mean_score"]) for record in records]
+    if not scores:
+        return 0.0, 0.0
+    return mean_score(scores), float(np.std(scores))
+
+
 def _need_warm_start(epoch: int, enabled: bool, warm_epochs: int) -> bool:
     return bool(enabled) and int(epoch) < max(0, int(warm_epochs))
 
@@ -384,8 +391,11 @@ def run_batch(config_path: str | dict) -> dict:
         load_path = best_ckpt_path if monitor.best_step > 0 and os.path.exists(best_ckpt_path) else last_ckpt_path
         load_source = "best" if load_path == best_ckpt_path else "last"
         decision_started = perf_counter()
-        records = []
+        train_eval_records: list[dict[str, object]] = []
+        eval_records: list[dict[str, object]] = []
         supplementary_unseen_records: list[dict[str, object]] = []
+        train_eval_time_s = 0.0
+        eval_time_s = 0.0
         eval_trainer = GeneralizedAC(
             env=env,
             time_budget=trainer.time_budget,
@@ -399,8 +409,31 @@ def run_batch(config_path: str | dict) -> dict:
             logger=logger,
         )
         eval_trainer.load(load_path, load_opt=False)
+        if train_ods:
+            train_eval_started = perf_counter()
+            train_eval_records, env = _eval_od_records(
+                trainer=eval_trainer,
+                env=env,
+                od_pairs=train_ods,
+                max_steps=max_steps,
+                alpha=alpha_train,
+                num_eval=num_eval,
+                epi_size=epi_size,
+                logger=logger,
+            )
+            train_eval_time_s = perf_counter() - train_eval_started
+            train_eval_mean, train_eval_std = _summarize_score_records(train_eval_records)
+            logger.log(
+                "train_eval",
+                od_count=len(train_eval_records),
+                ods="[" + ", ".join(f"{record['od']}:{record['mean_score']:.3f}" for record in train_eval_records) + "]",
+                mean=train_eval_mean,
+            )
+        else:
+            train_eval_mean, train_eval_std = 0.0, 0.0
         if eval_ods:
-            records, env = _eval_od_records(
+            eval_started = perf_counter()
+            eval_records, env = _eval_od_records(
                 trainer=eval_trainer,
                 env=env,
                 od_pairs=eval_ods,
@@ -410,19 +443,24 @@ def run_batch(config_path: str | dict) -> dict:
                 epi_size=epi_size,
                 logger=logger,
             )
+            eval_time_s = perf_counter() - eval_started
 
-            final_mean = mean_score([record["mean_score"] for record in records])
+            final_mean, final_std = _summarize_score_records(eval_records)
             logger.log(
                 "final",
                 epochs=epochs,
                 epochs_ran=epochs_ran,
+                train_eval_ods=len(train_eval_records),
                 eval_ods=len(eval_ods),
                 alpha=alpha_train,
                 source=load_source,
                 best_metric=monitor.status()["best_metric"],
                 best_step=monitor.status()["best_step"],
+                train_mean=train_eval_mean,
                 mean=final_mean,
             )
+        else:
+            final_mean, final_std = 0.0, 0.0
         supplementary_unseen_eval_time_s = 0.0
         if supplementary_unseen_eval_ods:
             supplementary_started = perf_counter()
@@ -472,8 +510,19 @@ def run_batch(config_path: str | dict) -> dict:
             "device_note": "after_load_eval_uses_online_eval_device",
             "train_od_count": len(train_ods),
             "eval_od_count": len(eval_ods),
+            "train_eval_od_count": len(train_eval_records),
             "supplementary_unseen_eval_ods_ref": config.get("supplementary_unseen_eval_ods_ref"),
             "supplementary_unseen_od_count": len(supplementary_unseen_records),
+            "train_eval_metric_name": "empirical_sota_at_T_train_ods" if train_eval_records else None,
+            "train_eval_metric_value": train_eval_mean if train_eval_records else None,
+            "train_eval_metric_std": train_eval_std if train_eval_records else None,
+            "train_eval_evaluation_contract": (
+                "loaded_policy_mean_score_eval_on_train_ods" if train_eval_records else None
+            ),
+            "eval_metric_name": "empirical_sota_at_T_eval_ods" if eval_records else None,
+            "eval_metric_value": final_mean if eval_records else None,
+            "eval_metric_std": final_std if eval_records else None,
+            "eval_evaluation_contract": "loaded_policy_mean_score_eval_on_eval_ods" if eval_records else None,
             "supplementary_unseen_metric_name": (
                 "empirical_sota_at_T_unseen_ods" if supplementary_unseen_records else None
             ),
@@ -491,8 +540,9 @@ def run_batch(config_path: str | dict) -> dict:
                 "loaded_policy_mean_score_eval_on_unseen_ods" if supplementary_unseen_records else None
             ),
             "budget_alpha": alpha_train,
-            "mean_score": mean_score([record["mean_score"] for record in records]),
-            "std_score": float(np.std([record["mean_score"] for record in records])) if records else 0.0,
+            "mean_score": final_mean,
+            "std_score": final_std,
+            "train_mean_score": train_eval_mean if train_eval_records else None,
             "episodes_ran": int(epochs_ran),
             "stopped_early": bool(monitor.best_step > 0 and monitor.stale_steps >= monitor.patience > 0),
             "best_metric": float(monitor.status()["best_metric"]),
@@ -505,11 +555,15 @@ def run_batch(config_path: str | dict) -> dict:
             "timing": {
                 "train_time_s": train_time_s,
                 "decision_time_s": decision_time_s,
+                "train_eval_time_s": train_eval_time_s if train_eval_records else None,
+                "eval_time_s": eval_time_s if eval_records else None,
                 "supplementary_unseen_eval_time_s": supplementary_unseen_eval_time_s if supplementary_unseen_records else None,
                 "cpu_after_load_eval_time_s": decision_time_s if online_eval_device == "cpu" else None,
                 "total_time_s": train_time_s + decision_time_s,
             },
-            "records": records,
+            "records": eval_records,
+            "eval_records": eval_records,
+            "train_eval_records": train_eval_records,
             "supplementary_unseen_records": supplementary_unseen_records,
         }
         result["timing"] = _standardize_timing(dict(result.get("timing") or {}))

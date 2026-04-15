@@ -195,7 +195,16 @@ def test_run_batch_writes_structured_result() -> None:
     assert result["od_mode"] == "multi"
     assert result["train_ods_ref"] == "shared_smoke"
     assert result["eval_ods_ref"] == "shared_smoke"
-    assert len(result["records"]) == 5
+    assert len(result["records"]) == result["eval_od_count"]
+    assert len(result["eval_records"]) == len(result["records"])
+    assert len(result["train_eval_records"]) == result["train_eval_od_count"]
+    assert result["train_eval_metric_name"] == "empirical_sota_at_T_train_ods"
+    assert result["eval_metric_name"] == "empirical_sota_at_T_eval_ods"
+    assert result["train_eval_metric_value"] >= 0.0
+    assert result["eval_metric_value"] == pytest.approx(result["mean_score"])
+    assert result["eval_metric_std"] == pytest.approx(result["std_score"])
+    assert result["train_eval_evaluation_contract"] == "loaded_policy_mean_score_eval_on_train_ods"
+    assert result["eval_evaluation_contract"] == "loaded_policy_mean_score_eval_on_eval_ods"
     assert result["requested_device"] == "cpu"
     assert result["resolved_device"] == "cpu"
     assert result["training_device_requested"] == "cpu"
@@ -206,19 +215,30 @@ def test_run_batch_writes_structured_result() -> None:
     assert result["timing"]["setup_time_s"] is None
     assert result["timing"]["train_time_s"] >= 0.0
     assert result["timing"]["decision_time_s"] >= 0.0
+    assert result["timing"]["train_eval_time_s"] >= 0.0
+    assert result["timing"]["eval_time_s"] >= 0.0
     assert result["timing"]["cpu_after_load_eval_time_s"] >= 0.0
     assert Path(result["benchmark_report_path"]).is_file()
     benchmark_report = json.loads(Path(result["benchmark_report_path"]).read_text(encoding="utf-8"))
     assert benchmark_report["benchmark_rows"][0]["setup_time_s"] is None
-    assert benchmark_report["benchmark_rows"][0]["record_count"] == 5
-    assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 5
+    assert benchmark_report["benchmark_rows"][0]["record_count"] == result["eval_od_count"]
+    assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == result["eval_od_count"]
+    assert benchmark_report["benchmark_rows"][0]["train_eval_record_count"] == result["train_eval_od_count"]
+    assert benchmark_report["benchmark_rows"][0]["train_eval_metric_name"] == "empirical_sota_at_T_train_ods"
+    assert benchmark_report["benchmark_rows"][0]["eval_metric_name"] == "empirical_sota_at_T_eval_ods"
+    assert benchmark_report["benchmark_rows"][0]["train_eval_time_s"] >= 0.0
+    assert benchmark_report["benchmark_rows"][0]["eval_time_s"] >= 0.0
     assert benchmark_report["benchmark_rows"][0]["config_path"] == result["config_path"]
     assert benchmark_report["benchmark_rows"][0]["training_device_requested"] == "cpu"
     assert benchmark_report["benchmark_rows"][0]["online_eval_device_resolved"] == "cpu"
     assert benchmark_report["benchmark_rows"][0]["cpu_after_load_eval_time_s"] >= 0.0
+    assert benchmark_report["native_metrics"]["train_eval_metric_value"] == pytest.approx(result["train_eval_metric_value"])
+    assert len(benchmark_report["native_metrics"]["train_eval_records"]) == result["train_eval_od_count"]
+    assert len(benchmark_report["native_metrics"]["eval_records"]) == len(result["records"])
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text
     assert "epoch" in log_text
+    assert "train_eval" in log_text
     assert "epoch_eval" in log_text
     assert "final" in log_text
     assert "run_done" in log_text

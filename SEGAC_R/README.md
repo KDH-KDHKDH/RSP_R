@@ -41,7 +41,7 @@ uv run python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/legacy/runs/sioux_sh
 uv run python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/legacy/runs/template_matrix_smoke.yaml
 ```
 
-The formal shared comparison entry is `sioux_shared_benchmark_batch`, which trains on `shared_train_10`, evaluates on `shared_eval_10`, and writes one batch benchmark report for repository-level comparison.
+The formal shared comparison entry is `sioux_shared_benchmark_batch`, which trains on `shared_train_10`, evaluates the loaded policy on both `shared_train_10` and `shared_eval_10`, and keeps the eval-side metric as the public primary row for repository-level comparison.
 The maintained Chengdu public path is `chengdu_weekday_peak_single_slot_official`, which now reads the scenario-flat `data/datasets/chengdu/weekday_peak/edges.csv` plus sibling `odlists.yaml`.
 This batch path is the maintained multi-OD learning benchmark for the current repository comparison surface.
 The maintained shared-benchmark preset now uses one warm-start epoch, stronger off-policy updates, and enabled early stop after the tuning pass that improved the project-side shared batch metric.
@@ -52,6 +52,7 @@ The maintained shared-benchmark preset now uses one warm-start epoch, stronger o
 - Each formal run writes `result.json`, `benchmark_report.json`, checkpoints, and `logs/`.
 - Tuning outputs go to `artifacts/tuning/`.
 - Public benchmark rows keep `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
+- Maintained batch results now also write split loaded-model evaluation outputs for `train` and `eval` ODs separately, including record lists, mean/std metrics, and per-split eval timings.
 - The paper claims destination generalization, but the current shared public reproduction does not validate unseen-destination evaluation on the maintained `SiouxFalls` surface; public rows therefore keep that paper-versus-reproduction gap explicit instead of claiming parity.
 - Native SEGAC metrics remain in `native_metrics`.
 
