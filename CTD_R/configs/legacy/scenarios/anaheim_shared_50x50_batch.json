@@ -6,9 +6,9 @@
     "family": "anaheim_shared_50x50",
     "metric_name": "empirical_mean_std_objective"
   },
-  "network_path": "../../../data/datasets/anaheim/edges.csv",
-  "trips_path": "../../../data/datasets/anaheim/demand.csv",
-  "od_path": "../../../data/datasets/anaheim/odlists.yaml",
+  "network_path": "../../../../data/datasets/anaheim/edges.csv",
+  "trips_path": "../../../../data/datasets/anaheim/demand.csv",
+  "od_path": "../../../../data/datasets/anaheim/odlists.yaml",
   "od_mode": "multi",
   "train_ods_ref": "shared_train_50",
   "eval_ods_ref": "shared_eval_50",

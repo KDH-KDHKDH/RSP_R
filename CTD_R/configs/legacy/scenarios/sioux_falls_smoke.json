@@ -6,8 +6,8 @@
     "family": "siouxfalls_shared",
     "metric_name": "empirical_mean_std_objective"
   },
-  "network_path": "../../../data/datasets/siouxfalls/edges.csv",
-  "trips_path": "../../../data/datasets/siouxfalls/demand.csv",
+  "network_path": "../../../../data/datasets/siouxfalls/edges.csv",
+  "trips_path": "../../../../data/datasets/siouxfalls/demand.csv",
   "od_mode": "single",
   "train_ods_ref": "shared_smoke",
   "eval_ods_ref": "shared_smoke",

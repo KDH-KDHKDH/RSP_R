@@ -6,6 +6,8 @@ import random
 import statistics
 from dataclasses import dataclass
 
+import torch
+
 
 @dataclass(frozen=True)
 class Edge:
@@ -32,21 +34,42 @@ class DirectedGraph:
         self.edges = edges
         self.origin = origin
         self.destination = destination
-        self._edges_by_state: dict[int, list[Edge]] = {}
+        edges_by_state: dict[int, list[Edge]] = {}
+        incoming_edges_by_state: dict[int, list[Edge]] = {}
         self._edges_by_id: dict[int, Edge] = {}
+        node_ids = {int(origin), int(destination)}
         for edge in edges:
-            self._edges_by_state.setdefault(edge.start_node, []).append(edge)
+            edges_by_state.setdefault(edge.start_node, []).append(edge)
+            incoming_edges_by_state.setdefault(edge.end_node, []).append(edge)
             self._edges_by_id[edge.edge_id] = edge
+            node_ids.add(edge.start_node)
+            node_ids.add(edge.end_node)
+        self._edges_by_state = {
+            state: tuple(state_edges)
+            for state, state_edges in edges_by_state.items()
+        }
+        self._incoming_edges_by_state = {
+            state: tuple(state_edges)
+            for state, state_edges in incoming_edges_by_state.items()
+        }
+        self._node_ids = tuple(sorted(node_ids))
 
     @property
     def edge_count(self) -> int:
         return len(self.edges)
 
     def available_edges(self, state: int) -> tuple[Edge, ...]:
-        return tuple(self._edges_by_state.get(state, ()))
+        return self._edges_by_state.get(state, ())
+
+    def incoming_edges(self, state: int) -> tuple[Edge, ...]:
+        return self._incoming_edges_by_state.get(state, ())
 
     def edge_by_id(self, edge_id: int) -> Edge:
         return self._edges_by_id[edge_id]
+
+    @property
+    def node_ids(self) -> tuple[int, ...]:
+        return self._node_ids
 
     def sample_reward(self, edge: Edge, rng: random.Random) -> float:
         params = edge.distribution_params
@@ -163,6 +186,47 @@ def greedy_policy_path(
         if not candidate_edges:
             return None
         edge = min(candidate_edges, key=lambda item: q_table[item.edge_id])
+        edge_ids.append(edge.edge_id)
+        state = edge.end_node
+        node_path.append(state)
+        visited_nodes.add(state)
+        mean_cost += edge.mean_cost
+        variance_cost += edge.std_cost * edge.std_cost
+    return None
+
+
+def greedy_policy_path_from_tensors(
+    graph: DirectedGraph,
+    q_mean: torch.Tensor,
+    q_variance: torch.Tensor,
+    zeta: float,
+    max_steps: int,
+) -> PathMetrics | None:
+    state = graph.origin
+    visited_nodes = {state}
+    edge_ids: list[int] = []
+    mean_cost = 0.0
+    variance_cost = 0.0
+    node_path = [state]
+
+    for _ in range(max_steps):
+        if state == graph.destination:
+            return PathMetrics(
+                edge_ids=tuple(edge_ids),
+                node_path=tuple(node_path),
+                mean_cost=mean_cost,
+                std_cost=math.sqrt(variance_cost),
+                objective_value=mean_cost + zeta * math.sqrt(variance_cost),
+            )
+        candidate_edges = [edge for edge in graph.available_edges(state) if edge.end_node not in visited_nodes]
+        if not candidate_edges:
+            return None
+        candidate_edge_ids = [edge.edge_id for edge in candidate_edges]
+        candidate_index = torch.as_tensor(candidate_edge_ids, dtype=torch.long, device=q_mean.device)
+        q_values = q_mean.index_select(0, candidate_index) + zeta * torch.sqrt(
+            torch.clamp(q_variance.index_select(0, candidate_index), min=0.0)
+        )
+        edge = candidate_edges[int(torch.argmin(q_values).item())]
         edge_ids.append(edge.edge_id)
         state = edge.end_node
         node_path.append(state)

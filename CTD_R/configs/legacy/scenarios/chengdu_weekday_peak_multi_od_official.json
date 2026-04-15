@@ -6,9 +6,9 @@
     "family": "chengdu_multi_od",
     "metric_name": "empirical_mean_std_objective"
   },
-  "network_path": "../../../data/datasets/chengdu/weekday_peak/edges.csv",
-  "trips_path": "../../../data/datasets/chengdu/weekday_peak/demand.csv",
-  "od_path": "../../../data/datasets/chengdu/weekday_peak/odlists.yaml",
+  "network_path": "../../../../data/datasets/chengdu/weekday_peak/edges.csv",
+  "trips_path": "../../../../data/datasets/chengdu/weekday_peak/demand.csv",
+  "od_path": "../../../../data/datasets/chengdu/weekday_peak/odlists.yaml",
   "od_mode": "multi",
   "train_ods_ref": "shared_eval_100",
   "eval_ods_ref": "shared_eval_100",

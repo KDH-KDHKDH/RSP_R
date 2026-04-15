@@ -8,6 +8,7 @@
 - The maintained shared comparison role is now `sioux_shared_benchmark_batch`, which aggregates repeated single-OD CTD runs over the merged `shared_train_10 + shared_eval_10` `20`-OD surface into one public batch row.
 - Maintained shared `SiouxFalls` runs now read canonical `cost_std/cost_var` directly from `data/datasets/siouxfalls/edges.csv`; `nu + seed` sigma generation is no longer part of the shared formal path.
 - The maintained training core now uses torch-backed edge-value tensors and can request `cuda` for training while keeping online evaluation on `cpu`.
+- The maintained Anaheim path now also uses destination-aware heuristic Q initialization, node-conditioned dead-end penalties, decaying exploration, and Q-value lower bounds to reduce large-graph policy collapse on destination clusters such as `18 / 30 / 38`.
 
 ## Goal
 

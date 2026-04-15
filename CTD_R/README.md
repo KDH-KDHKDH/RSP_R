@@ -43,6 +43,7 @@ uv run python CTD_R/scripts/run_matrix.py CTD_R/configs/legacy/runs/sioux_shared
 The formal shared comparison entry is `sioux_shared_benchmark_batch`, which now aggregates the maintained merged `shared_train_10 + shared_eval_10` surface into one project-side batch benchmark report over `20` ODs.
 The maintained Anaheim batch path now likewise aggregates the merged `shared_train_50 + shared_eval_50` surface over `100` ODs.
 This batch path is not a joint multi-OD learner; it reruns the maintained CTD single-run core over each shared OD pair and then writes one aggregate public benchmark row.
+For the maintained Anaheim large-graph path, the training core now seeds edge values with destination-aware shortest-path cost-to-go heuristics, keeps node-conditioned dead-end penalties, and applies a decaying exploration schedule plus Q-value lower bounds, so large destination clusters no longer collapse into wide zero-success path drift from all-zero optimistic initialization.
 The formal public primary metric on this path is `empirical_mean_std_objective = empirical_mean + zeta * empirical_std` computed per OD from post-train policy rollouts and then averaged equally across the shared OD set.
 `empirical_sota_at_T` remains available as a supplementary cross-project success-rate field, but it is not the `Mean-Std` primary metric on the maintained shared surface.
 

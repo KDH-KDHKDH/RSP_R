@@ -6,6 +6,8 @@ import sys
 import uuid
 from pathlib import Path
 
+import pytest
+import torch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = PROJECT_ROOT / "src"
@@ -16,8 +18,9 @@ if str(SRC_ROOT) not in sys.path:
 from ctd_r.app.config import load_early_stop_config
 from ctd_r.app.runlog import EarlyStopController
 from ctd_r.app.runner import run_single
-from ctd_r.algo.td_learning import export_policy_path_from_q
-from ctd_r.eval.graph import build_graph
+import ctd_r.algo.td_learning as td_learning
+from ctd_r.algo.td_learning import export_policy_path_from_q, run_algorithm_suite
+from ctd_r.eval.graph import build_graph, greedy_policy_path_from_tensors, shortest_path_by_edge_cost
 
 
 def _make_local_tmp_dir() -> Path:
@@ -105,7 +108,7 @@ def test_resume_roundtrip_works_for_short_sioux_run() -> None:
     shutil.rmtree(tmp_dir)
 
 
-def test_export_policy_path_from_q_uses_shortest_path_not_local_greedy() -> None:
+def test_export_policy_path_from_q_prefers_greedy_path_before_shortest_path_fallback() -> None:
     graph = build_graph(
         (
             {"edge_id": 1, "start": 1, "end": 2, "mean": 1.0, "std": 0.1, "distribution": "deterministic"},
@@ -130,7 +133,120 @@ def test_export_policy_path_from_q_uses_shortest_path_not_local_greedy() -> None
         max_steps=8,
     )
 
-    assert extraction_mode == "shortest_path_on_mean_q"
+    assert extraction_mode == "greedy_policy_on_mean_q"
     assert exported_path is not None
-    assert exported_path.edge_ids == (2, 4)
-    assert exported_path.node_path == (1, 3, 4)
+    assert exported_path.edge_ids == (1, 3)
+    assert exported_path.node_path == (1, 2, 4)
+
+
+def test_greedy_policy_path_from_tensors_matches_expected_path() -> None:
+    graph = build_graph(
+        (
+            {"edge_id": 1, "start": 1, "end": 2, "mean": 1.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 2, "start": 1, "end": 3, "mean": 2.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 3, "start": 2, "end": 4, "mean": 3.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 4, "start": 3, "end": 4, "mean": 2.0, "std": 0.1, "distribution": "deterministic"},
+        ),
+        origin=1,
+        destination=4,
+    )
+    q_mean = torch.zeros(5, dtype=torch.float64)
+    q_variance = torch.zeros(5, dtype=torch.float64)
+    q_mean[1] = 1.0
+    q_mean[2] = 5.0
+    q_mean[3] = 3.0
+    q_mean[4] = 2.0
+
+    path = greedy_policy_path_from_tensors(
+        graph=graph,
+        q_mean=q_mean,
+        q_variance=q_variance,
+        zeta=1.0,
+        max_steps=8,
+    )
+
+    assert path is not None
+    assert path.edge_ids == (1, 3)
+    assert path.node_path == (1, 2, 4)
+
+
+def test_heuristic_q_initialization_prefers_destination_aware_path() -> None:
+    graph = build_graph(
+        (
+            {"edge_id": 1, "start": 1, "end": 2, "mean": 1.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 2, "start": 1, "end": 3, "mean": 5.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 3, "start": 2, "end": 4, "mean": 1.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 4, "start": 3, "end": 4, "mean": 10.0, "std": 0.1, "distribution": "deterministic"},
+        ),
+        origin=1,
+        destination=4,
+    )
+    heuristics = td_learning._build_remaining_path_heuristics(graph)
+    q_mean, q_variance = td_learning._initialize_q_tensors(
+        graph=graph,
+        edge_ids=[edge.edge_id for edge in graph.edges],
+        device=torch.device("cpu"),
+        heuristics=heuristics,
+    )
+
+    extracted_path, path_mode = td_learning.extract_policy_path_from_tensors(
+        graph=graph,
+        q_mean=q_mean,
+        q_variance=q_variance,
+        zeta=1.0,
+        max_steps=8,
+    )
+
+    assert path_mode == "greedy_policy"
+    assert extracted_path is not None
+    assert extracted_path.edge_ids == (1, 3)
+    assert float(q_mean[1].item()) < float(q_mean[2].item())
+
+
+def test_run_algorithm_suite_only_extracts_policy_path_on_interval_or_final(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph = build_graph(
+        (
+            {"edge_id": 1, "start": 1, "end": 2, "mean": 1.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 2, "start": 2, "end": 3, "mean": 1.0, "std": 0.1, "distribution": "deterministic"},
+        ),
+        origin=1,
+        destination=3,
+    )
+    reference_path = shortest_path_by_edge_cost(
+        graph=graph,
+        edge_costs={1: 1.0, 2: 1.0},
+        zeta=1.0,
+    )
+    extract_calls = 0
+    original_extract = td_learning.extract_policy_path_from_tensors
+
+    def _counting_extract(*args: object, **kwargs: object):
+        nonlocal extract_calls
+        extract_calls += 1
+        return original_extract(*args, **kwargs)
+
+    monkeypatch.setattr(td_learning, "extract_policy_path_from_tensors", _counting_extract)
+    summary = run_algorithm_suite(
+        graph=graph,
+        algorithms=("ctd",),
+        episodes=10,
+        average_runs=1,
+        interval=4,
+        epsilon=0.0,
+        zeta=1.0,
+        alpha=0.1,
+        beta=0.1,
+        lambda_mean=0.8,
+        lambda_variance=0.85,
+        seed=0,
+        max_steps=8,
+        reference_path=reference_path,
+        phase_name="interval_probe",
+        run_name="interval_probe",
+        device="cpu",
+    )
+
+    assert extract_calls == 3
+    assert summary["algorithms"]["ctd"]["convergence"]["episodes_to_reference_objective"] in {4, 8, 10}
