@@ -1,0 +1,26 @@
+preset: ../presets/ddp_sioux_matrix.yaml
+matrix_name: sioux_shared_benchmark_matrix
+output_root: ../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_matrix
+zetas:
+  - 0.0
+  - 0.25
+  - 0.5
+  - 0.75
+  - 1.0
+max_times: 4
+seed: 20260407
+od_limit: 20
+seed_stride: 1
+scenarios:
+  - path: ../../scenarios/siouxfalls_shared_v1.yaml
+    od_pairs:
+      - [1, 24]
+      - [2, 13]
+      - [6, 20]
+      - [8, 16]
+      - [10, 22]
+    od_mode: multi
+    benchmark:
+      name: siouxfalls_shared_v1
+      family: siouxfalls_shared
+      metric_name: empirical_mean_std_objective

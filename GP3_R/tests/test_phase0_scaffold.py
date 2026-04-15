@@ -59,23 +59,23 @@ def test_phase0_scaffold_exists() -> None:
         "src/gp3_r/app/runlog.py",
         "src/gp3_r/app/result_schema.py",
         "src/gp3_r/app/runner.py",
-        "configs/scenarios/simple_parallel_smoke.yaml",
-        "configs/scenarios/sioux_public_smoke.yaml",
+        "configs/legacy/scenarios/simple_parallel_smoke.yaml",
+        "configs/legacy/scenarios/sioux_public_smoke.yaml",
         "configs/scenarios/siouxfalls_shared_v1.yaml",
-        "configs/scenarios/chengdu_weekend_offpeak.yaml",
-        "configs/scenarios/chengdu_weekend_peak.yaml",
-        "configs/scenarios/chengdu_weekday_offpeak.yaml",
-        "configs/scenarios/chengdu_weekday_peak.yaml",
+        "configs/legacy/scenarios/chengdu_weekend_offpeak.yaml",
+        "configs/legacy/scenarios/chengdu_weekend_peak.yaml",
+        "configs/legacy/scenarios/chengdu_weekday_offpeak.yaml",
+        "configs/legacy/scenarios/chengdu_weekday_peak.yaml",
         "configs/presets/gp3_default.yaml",
-        "configs/runs/simple_smoke.yaml",
-        "configs/runs/sioux_smoke.yaml",
-        "configs/runs/sioux_batch_smoke.yaml",
-        "configs/runs/siouxfalls_shared_smoke.yaml",
+        "configs/legacy/runs/simple_smoke.yaml",
+        "configs/legacy/runs/sioux_smoke.yaml",
+        "configs/legacy/runs/sioux_batch_smoke.yaml",
+        "configs/legacy/runs/siouxfalls_shared_smoke.yaml",
         "configs/runs/siouxfalls_shared_batch.yaml",
-        "configs/runs/siouxfalls_shared_matrix.yaml",
-        "configs/runs/chengdu_weekday_peak.yaml",
-        "configs/runs/template_matrix_smoke.yaml",
-        "configs/runs/simple_checkpoint_smoke.yaml",
+        "configs/legacy/runs/siouxfalls_shared_matrix.yaml",
+        "configs/legacy/runs/chengdu_weekday_peak.yaml",
+        "configs/legacy/runs/template_matrix_smoke.yaml",
+        "configs/legacy/runs/simple_checkpoint_smoke.yaml",
         "tests/test_runlog.py",
     ]
     for relative_path in expected_paths:
@@ -83,7 +83,7 @@ def test_phase0_scaffold_exists() -> None:
 
 
 def test_loaders_parse_expected_defaults() -> None:
-    single_config = load_single_run_config(PROJECT_ROOT / "configs/runs/simple_smoke.yaml")
+    single_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/simple_smoke.yaml")
     assert single_config.mode == "single"
     assert single_config.dataset_kind == "simple_parallel"
     assert single_config.output_path.name == "simple_smoke.json"
@@ -91,40 +91,39 @@ def test_loaders_parse_expected_defaults() -> None:
     assert single_config.output.event_name_pattern.endswith(".jsonl")
     assert single_config.runtime.checkpoint.enabled is False
 
-    batch_config = load_batch_run_config(PROJECT_ROOT / "configs/runs/sioux_batch_smoke.yaml")
+    batch_config = load_batch_run_config(PROJECT_ROOT / "configs/legacy/runs/sioux_batch_smoke.yaml")
     assert batch_config.mode == "batch"
     assert len(batch_config.od_pairs) == 2
     assert batch_config.dataset_kind == "gp3_source_dataset"
     assert batch_config.source.map_id == 0
     assert batch_config.source.dataset_name == "SiouxFalls"
 
-    shared_single = load_single_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_smoke.yaml")
+    shared_single = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/siouxfalls_shared_smoke.yaml")
     assert shared_single.scenario_name == "siouxfalls_shared_v1"
     assert shared_single.destination == 24
     assert shared_single.dataset_kind == "root_siouxfalls_canonical_edges"
     assert shared_single.od_mode == "single"
-    assert shared_single.train_ods_ref == "shared_all_to_one_20"
-    assert shared_single.eval_ods_ref == "shared_all_to_one_20"
+    assert shared_single.train_ods_ref == "shared_train_10"
+    assert shared_single.eval_ods_ref == "shared_eval_10"
     assert shared_single.benchmark is not None
     assert shared_single.benchmark.metric_name == "empirical_mean_std_objective"
 
     shared_batch = load_batch_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_batch.yaml")
-    assert len(shared_batch.od_pairs) == 20
-    assert shared_batch.od_pairs[0] == (14, 22)
-    assert shared_batch.od_pairs[-1] == (13, 22)
+    assert len(shared_batch.od_pairs) == 10
+    assert sorted(shared_batch.od_pairs) == [(11, 22), (12, 22), (13, 22), (14, 22), (15, 22), (16, 22), (17, 22), (18, 22), (19, 22), (20, 22)]
     assert shared_batch.od_mode == "multi"
     assert shared_batch.benchmark is not None
 
-    shared_matrix = load_matrix_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_matrix.yaml")
+    shared_matrix = load_matrix_run_config(PROJECT_ROOT / "configs/legacy/runs/siouxfalls_shared_matrix.yaml")
     assert len(shared_matrix.scenario_paths) == 1
     assert shared_matrix.benchmark is not None
 
-    matrix_config = load_matrix_run_config(PROJECT_ROOT / "configs/runs/template_matrix_smoke.yaml")
+    matrix_config = load_matrix_run_config(PROJECT_ROOT / "configs/legacy/runs/template_matrix_smoke.yaml")
     assert matrix_config.mode == "matrix"
     assert len(matrix_config.scenario_paths) == 2
     assert matrix_config.zetas == (1.0,)
 
-    chengdu_scenario = load_scenario_config(PROJECT_ROOT / "configs/scenarios/chengdu_weekday_peak.yaml")
+    chengdu_scenario = load_scenario_config(PROJECT_ROOT / "configs/legacy/scenarios/chengdu_weekday_peak.yaml")
     assert chengdu_scenario.source.entrypoints["python"] == "func.py::Map.generate_real_map(map_id=7)"
     assert chengdu_scenario.source.map_id == 7
     assert chengdu_scenario.dataset_options["dataset_name"] == "Weekday_Peak"
@@ -133,7 +132,7 @@ def test_loaders_parse_expected_defaults() -> None:
 
 def test_runner_mode_validation_fails_loudly() -> None:
     temp_dir = _workspace_temp_dir()
-    single_config = load_single_run_config(PROJECT_ROOT / "configs/runs/simple_smoke.yaml")
+    single_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/simple_smoke.yaml")
     batch_output = OutputConfig(
         log_dir=PROJECT_ROOT / "artifacts" / "logs",
         event_log_dir=PROJECT_ROOT / "artifacts" / "logs",
@@ -143,14 +142,14 @@ def test_runner_mode_validation_fails_loudly() -> None:
         ckpt_name_pattern="{name_token}_{mode}_{ts}_iter_{iteration}_{tag}.ckpt.json",
     )
     batch_like = replace(
-        load_batch_run_config(PROJECT_ROOT / "configs/runs/sioux_batch_smoke.yaml"),
+        load_batch_run_config(PROJECT_ROOT / "configs/legacy/runs/sioux_batch_smoke.yaml"),
         output_path=temp_dir / "batch.json",
         output=batch_output,
     )
     with pytest.raises(ValueError):
-        run_batch(PROJECT_ROOT / "configs/runs/simple_smoke.yaml")
+        run_batch(PROJECT_ROOT / "configs/legacy/runs/simple_smoke.yaml")
     with pytest.raises(ValueError):
-        run_matrix(PROJECT_ROOT / "configs/runs/simple_smoke.yaml")
+        run_matrix(PROJECT_ROOT / "configs/legacy/runs/simple_smoke.yaml")
     assert single_config.solver_backend == "cuosqp"
     assert batch_like.output_path.name == "batch.json"
 

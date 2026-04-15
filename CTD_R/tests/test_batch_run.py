@@ -6,6 +6,7 @@ import sys
 import uuid
 from pathlib import Path
 
+import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = PROJECT_ROOT / "src"
@@ -24,14 +25,14 @@ def _make_local_tmp_dir() -> Path:
 
 
 def test_load_batch_run_config_reads_layered_sweep() -> None:
-    config = load_batch_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_zeta_scan_smoke.json")
+    config = load_batch_run_config(PROJECT_ROOT / "configs" / "legacy" / "runs" / "sioux_zeta_scan_smoke.json")
     assert config.mode == "batch"
     assert config.batch_kind == "sweep"
     assert config.sweep_axis == "zeta"
     assert config.sweep_values == (0.1, 1.0)
     assert config.od_mode == "single"
-    assert config.train_ods_ref == "shared_eval"
-    assert config.eval_ods_ref == "shared_eval"
+    assert config.train_ods_ref == "shared_smoke"
+    assert config.eval_ods_ref == "shared_smoke"
     assert len(config.train_ods) == 1
     assert len(config.eval_ods) == 1
     assert config.train_ods == config.eval_ods
@@ -48,12 +49,12 @@ def test_load_batch_run_config_reads_shared_od_benchmark() -> None:
     assert config.sweep_axis is None
     assert config.sweep_values == ()
     assert config.od_mode == "multi"
-    assert config.train_ods_ref == "shared_all_to_one_20"
-    assert config.eval_ods_ref == "shared_all_to_one_20"
-    assert len(config.train_ods) == 20
-    assert len(config.eval_ods) == 20
-    assert config.train_ods == config.eval_ods
-    assert all(destination == 22 for _, destination in config.train_ods)
+    assert config.train_ods_ref == "shared_train_10"
+    assert config.eval_ods_ref == "shared_eval_10"
+    assert len(config.train_ods) == 10
+    assert len(config.eval_ods) == 10
+    assert config.train_ods == tuple((origin, 22) for origin in range(1, 11))
+    assert config.eval_ods == tuple((origin, 22) for origin in range(11, 21))
     assert config.nu is None
     assert config.device == "cuda"
     assert config.online_eval_device == "cpu"
@@ -69,8 +70,8 @@ def test_run_batch_executes_short_zeta_scan() -> None:
             {
                 "mode": "batch",
                 "run_name": "sioux_batch_test",
-                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
-                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
+                "scenario": str((PROJECT_ROOT / "configs" / "legacy" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "legacy" / "presets" / "sioux_default.yaml").resolve()),
                 "episodes": 40,
                 "average_runs": 1,
                 "interval": 20,
@@ -104,7 +105,7 @@ def test_run_batch_executes_short_shared_od_benchmark() -> None:
                 "mode": "batch",
                 "run_name": "sioux_shared_batch_test",
                 "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_shared_benchmark_batch.yaml").resolve()),
-                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "legacy" / "presets" / "sioux_default.yaml").resolve()),
                 "episodes": 40,
                 "average_runs": 1,
                 "interval": 20,
@@ -164,4 +165,88 @@ def test_run_batch_executes_short_shared_od_benchmark() -> None:
     assert benchmark_row["paper_supports_unseen_destination"] is False
     assert benchmark_row["reproduction_supports_unseen_destination"] is False
     assert Path(summary["benchmark_report_path"]).is_file()
+    shutil.rmtree(tmp_dir)
+
+
+def test_run_batch_executes_short_anaheim_all_to_one_benchmark() -> None:
+    tmp_dir = _make_local_tmp_dir()
+    odlist_path = tmp_dir / "anaheim_odlists.yaml"
+    scenario_path = tmp_dir / "anaheim_batch.yaml"
+    config_path = tmp_dir / "anaheim_batch_run.yaml"
+    odlist_path.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": "odlists.v1",
+                "dataset": "anaheim_test",
+                "od_lists": {
+                    "shared_train_50": [[4, 30]],
+                    "shared_eval_50": [[4, 30]],
+                },
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+    scenario_path.write_text(
+        yaml.safe_dump(
+            {
+                "scenario_name": "anaheim_shared_50x50_test",
+                "kind": "sioux_tntp",
+                "benchmark": {
+                        "name": "anaheim_shared_50x50_v1",
+                        "family": "anaheim_shared_50x50",
+                    "metric_name": "empirical_mean_std_objective",
+                },
+                "network_path": str((PROJECT_ROOT.parent / "data" / "datasets" / "anaheim" / "edges.csv").resolve()),
+                "trips_path": str((PROJECT_ROOT.parent / "data" / "datasets" / "anaheim" / "demand.csv").resolve()),
+                "od_path": str(odlist_path.resolve()),
+                "od_mode": "multi",
+                "train_ods_ref": "shared_train_50",
+                "eval_ods_ref": "shared_eval_50",
+                "reference_mode": "let_path_surrogate",
+                "max_steps": 128,
+                "batch_kind": "shared_od_benchmark",
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+    config_path.write_text(
+        yaml.safe_dump(
+            {
+                "mode": "batch",
+                "run_name": "anaheim_shared_50x50_test",
+                "scenario": str(scenario_path.resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "presets" / "anaheim_default.yaml").resolve()),
+                "episodes": 20,
+                "average_runs": 1,
+                "interval": 10,
+                "algorithms": ["ctd_lambda"],
+                "seed": 0,
+                "output_path": str((tmp_dir / "anaheim_batch_result.json").resolve()),
+                "output": {
+                    "log_dir": str((tmp_dir / "logs").resolve()),
+                    "ckpt_dir": str((tmp_dir / "checkpoints").resolve()),
+                },
+                "comparison_eval": {
+                    "enabled": True,
+                    "evaluation_episodes": 8,
+                    "budget_alpha": 1.05,
+                    "seed_offset": 321,
+                },
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+    summary = run_batch(config_path)
+    assert summary["mode"] == "batch"
+    assert summary["run_name"] == "anaheim_shared_50x50_test"
+    assert summary["od_pair_count"] == 1
+    assert summary["record_count"] == 1
+    assert summary["benchmark_name"] == "anaheim_shared_50x50_v1"
+    assert summary["records"][0]["origin"] == 4
+    assert summary["records"][0]["destination"] == 30
+    assert summary["records"][0]["comparison_eval"]["metric_name"] == "success_rate"
+    assert 0.0 <= summary["records"][0]["comparison_eval"]["metric_value"] <= 1.0
     shutil.rmtree(tmp_dir)

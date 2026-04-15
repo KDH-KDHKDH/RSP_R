@@ -1,7 +1,7 @@
-scenario_name: anaheim_all_to_one_v1
+scenario_name: anaheim_shared_50x50_v1
 benchmark:
-  name: anaheim_all_to_one_v1
-  family: anaheim_all_to_one
+  name: anaheim_shared_50x50_v1
+  family: anaheim_shared_50x50
   metric_name: empirical_sota_at_T
 dataset:
   csv_name: anaheim_network
@@ -9,5 +9,5 @@ dataset:
   max_steps: 128
 od_path: data/datasets/anaheim/odlists.yaml
 od_mode: multi
-train_ods_ref: shared_all_to_one_train_18
-eval_ods_ref: shared_all_to_one_eval_19
+train_ods_ref: shared_train_50
+eval_ods_ref: shared_eval_50

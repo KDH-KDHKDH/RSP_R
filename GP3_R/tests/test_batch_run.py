@@ -40,7 +40,7 @@ def _test_output_config(name_token: str) -> OutputConfig:
 
 
 def test_run_batch_sioux_smoke_writes_summary() -> None:
-    base_config = load_batch_run_config(PROJECT_ROOT / "configs/runs/sioux_batch_smoke.yaml")
+    base_config = load_batch_run_config(PROJECT_ROOT / "configs/legacy/runs/sioux_batch_smoke.yaml")
     run_config = replace(
         base_config,
         output_path=_prepare_output_path("test_sioux_batch.json"),
@@ -96,7 +96,7 @@ def test_run_batch_shared_siouxfalls_adapter_writes_summary() -> None:
 
 
 def test_run_batch_rejects_checkpoint_runtime() -> None:
-    base_config = load_batch_run_config(PROJECT_ROOT / "configs/runs/sioux_batch_smoke.yaml")
+    base_config = load_batch_run_config(PROJECT_ROOT / "configs/legacy/runs/sioux_batch_smoke.yaml")
     run_config = replace(
         base_config,
         output_path=_prepare_output_path("test_sioux_batch_invalid_runtime.json"),

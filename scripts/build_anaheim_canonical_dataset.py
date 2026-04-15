@@ -336,27 +336,26 @@ def build_dataset() -> None:
         if float(row["demand"]) > 0.0
     ]
     lexicographic_pairs = sorted({(origin, destination) for origin, destination, _ in positive_pairs})
-    all_to_one_destination = 30
-    all_to_one_origins = sorted(
-        origin for origin, destination in lexicographic_pairs if destination == all_to_one_destination
-    )
-    if len(all_to_one_origins) != 37:
-        raise ValueError(
-            "Anaheim canonical all-to-one contract expects 37 positive origins for destination 30, "
-            f"got {len(all_to_one_origins)}"
-        )
+    pairs_by_destination: dict[int, list[list[int]]] = {}
+    for origin, destination in lexicographic_pairs:
+        pairs_by_destination.setdefault(destination, []).append([origin, destination])
 
     shared_smoke = [[4, 2]]
-    shared_all_to_one_train_18 = [[origin, all_to_one_destination] for origin in all_to_one_origins[:18]]
-    shared_all_to_one_eval_19 = [[origin, all_to_one_destination] for origin in all_to_one_origins[18:]]
+    shared_train_50 = pairs_by_destination[30][:37] + pairs_by_destination[38][:13]
+    shared_eval_50 = pairs_by_destination[18][:37] + pairs_by_destination[29][:13]
+
+    if len(shared_train_50) != 50:
+        raise ValueError(f"Anaheim canonical train contract expects 50 pairs, got {len(shared_train_50)}")
+    if len(shared_eval_50) != 50:
+        raise ValueError(f"Anaheim canonical eval contract expects 50 pairs, got {len(shared_eval_50)}")
 
     odlists_payload = {
         "schema_version": "odlists.v1",
         "dataset": "anaheim",
         "od_lists": {
             "shared_smoke": shared_smoke,
-            "shared_all_to_one_train_18": shared_all_to_one_train_18,
-            "shared_all_to_one_eval_19": shared_all_to_one_eval_19,
+            "shared_train_50": shared_train_50,
+            "shared_eval_50": shared_eval_50,
             "all_positive": [[origin, destination] for origin, destination in lexicographic_pairs],
         },
     }
@@ -382,9 +381,12 @@ def build_dataset() -> None:
             "zone_count": int(trips_meta["zone_count"]),
             "non_zero_od_count": int(trips_meta["non_zero_od_count"]),
             "total_od_flow": float(trips_meta["total_od_flow"]),
-            "shared_all_to_one_train_18_count": len(shared_all_to_one_train_18),
-            "shared_all_to_one_eval_19_count": len(shared_all_to_one_eval_19),
-            "shared_all_to_one_destination": all_to_one_destination,
+            "shared_train_50_count": len(shared_train_50),
+            "shared_eval_50_count": len(shared_eval_50),
+            "shared_train_primary_destination": 30,
+            "shared_train_secondary_destination": 38,
+            "shared_eval_primary_destination": 18,
+            "shared_eval_secondary_destination": 29,
             "free_flow_time_source": "tntp_public_network",
             "cost_mean_source": "ddp_public_cost_column_aligned_with_fma_and_ge_ddrl",
             "cost_var_source": "ddp_public_sigma_squared",
@@ -406,9 +408,11 @@ def build_dataset() -> None:
             "Topology, length, capacity, free_flow_time, and full public demand are derived from the public TNTP Anaheim assets.",
             "Canonical cost_mean is aligned to the public DDP/FMA/GE_DDRL Anaheim cost surface, while canonical cost_std and traversal_probability come from the maintained DDP public edge sheet.",
             "Maintained runtime projects should read canonical cost_mean, cost_var, cost_std, and traversal_probability directly from data/datasets/anaheim/edges.csv instead of rebuilding Anaheim edge semantics locally.",
-            "Maintained Anaheim OD organization now follows one all-to-one contract on destination 30.",
-            "Generalization-capable methods should use shared_all_to_one_train_18 for training and shared_all_to_one_eval_19 for evaluation.",
-            "Methods without destination generalization should use shared_all_to_one_eval_19 for both training and evaluation.",
+            "Maintained Anaheim OD organization now follows one near-all-to-one 50+50 contract.",
+            "shared_train_50 is anchored on destination 30 with a small spillover block on 38.",
+            "shared_eval_50 is anchored on destination 18 with a small spillover block on 29.",
+            "Generalization-capable methods should use shared_train_50 for training and shared_eval_50 for evaluation.",
+            "Methods without destination generalization should use shared_eval_50 for both training and evaluation.",
             "Anaheim remains an expansion-tier benchmark family in the current repository phase; the current goal is stable root-data access and smoke-path compatibility, not immediate comparison admission.",
         ],
     }

@@ -1,12 +1,12 @@
 mode: batch
-run_name: anaheim_all_to_one_batch
+run_name: anaheim_shared_50x50_batch
 scenario: ../scenarios/anaheim_shared_50x50_v1.yaml
 preset: ../presets/gp3_default.yaml
 od_mode: multi
-output_path: ../../artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch/result.json
+output_path: ../../artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch/result.json
 benchmark:
-  name: anaheim_all_to_one_v1
-  family: anaheim_all_to_one
+  name: anaheim_shared_50x50_v1
+  family: anaheim_shared_50x50
   metric_name: empirical_mean_std_objective
 output:
-  log_dir: ../../artifacts/official/benchmarks/anaheim_all_to_one_v1/anaheim_all_to_one_batch/logs
+  log_dir: ../../artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch/logs

@@ -10,38 +10,25 @@ Read first:
 
 | Project | Positioning | Current Rating | Formal Entry | Config Format | Scientific Placement | Legacy Boundary |
 | --- | --- | --- | --- | --- | --- | --- |
-| `DDP_R` | Main Python replication directory for DDP | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `observation_only`; Mean-Std CTP row, not strict Mean-Std RSP | maintained `chengdu` public paths now read root canonical scenario tables while shared `SiouxFalls` follows the maintained CTP benchmark-report path |
-| `CTD_R` | Lightweight shared-dataset CTD sample project | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered JSON | `strict_mean_std_rsp` | Project-local legacy/demo paths have been removed from the maintained surface |
-| `FMA_R` | Shared-dataset FMA/RFMA comparison workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `observation_only`; lower-bound row, not strict SOTA | Project-local simple/legacy paths have been removed from the maintained surface |
-| `GP3_R` | Main GP3 Python replication and dual-source audit directory | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `strict_mean_std_rsp`; planning-style `a_priori_path` row | Shared `SiouxFalls` now follows the maintained benchmark-report path while `chengdu` remains an approximate public path over root canonical scenario tables |
-| `SEGAC_R` | Templated replication directory for SE-GAC | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `shared_on_time_view`; paper claims unseen-destination support but current public reproduction keeps that capability gap explicit | Root `algo/` and `utils/` still support the migrated code path; flat root entrypoints and flat root configs have been removed |
-| `GP4_R` | Gaussian GP4 shared-benchmark sample workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `shared_on_time_view` | `GP4/` is a read-only upstream audit asset |
-| `GE_DDRL_R` | Shared-benchmark GE-DDRL training-core sample workspace | `Partially Implemented` | `scripts/run_single.py`, `run_batch.py`, `run_matrix.py` | Layered YAML | `shared_on_time_view` with explicit `Universal` primary-task emphasis in the portrait layer | `GE_DDRL/` is a read-only upstream audit asset |
+| `DDP_R` | Main Python replication directory for DDP | `Partially Implemented` | `scripts/run_batch.py` | Layered YAML | `observation_only`; Mean-Std CTP row, not strict Mean-Std RSP | `configs/legacy/` holds smoke, matrix, and supplementary Chengdu paths |
+| `CTD_R` | Lightweight shared-dataset CTD sample project | `Partially Implemented` | `scripts/run_batch.py` | Layered YAML | `strict_mean_std_rsp` | `configs/legacy/` holds smoke, matrix, and supplementary Chengdu paths |
+| `FMA_R` | Shared-dataset FMA/RFMA comparison workspace | `Partially Implemented` | `scripts/run_batch.py` | Layered YAML | `observation_only`; lower-bound row, not strict SOTA | `configs/legacy/` holds smoke, matrix, and supplementary Chengdu paths |
+| `GP3_R` | Main GP3 Python replication and dual-source audit directory | `Partially Implemented` | `scripts/run_batch.py` | Layered YAML | `strict_mean_std_rsp`; planning-style `a_priori_path` row | `configs/legacy/` holds simple/public smoke plus supplementary Chengdu paths |
+| `SEGAC_R` | Templated replication directory for SE-GAC | `Partially Implemented` | `scripts/run_batch.py` | Layered YAML | `shared_on_time_view`; paper claims unseen-destination support but current public reproduction keeps that capability gap explicit | `configs/legacy/` holds smoke, matrix, and supplementary Chengdu paths |
+| `GP4_R` | Gaussian GP4 shared-benchmark sample workspace | `Partially Implemented` | `scripts/run_batch.py` | Layered YAML | `shared_on_time_view` | `configs/legacy/` holds smoke, matrix, and supplementary Chengdu paths; `GP4/` stays read-only |
+| `GE_DDRL_R` | Shared-benchmark GE-DDRL training-core sample workspace | `Partially Implemented` | `scripts/run_batch.py` | Layered YAML | `shared_on_time_view` with explicit `Universal` primary-task emphasis in the portrait layer | `configs/legacy/` holds smoke, matrix, supplementary Chengdu paths, and the old shared preset |
 
 ## Current Progress Snapshot
 
-- All seven `*_R` projects now expose formal `scripts/run_single.py`, `run_batch.py`, and `run_matrix.py`.
+- All seven `*_R` projects now keep only `SiouxFalls` and `Anaheim` batch configs in top-level `configs/`.
+- Smoke, matrix, Chengdu, and historical compatibility configs have been moved into per-project `configs/legacy/`.
 - All maintained projects can emit project-side benchmark reports for repository-level aggregation.
-- `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now act as the cleaned shared-benchmark sample projects for this repository phase.
-- `CTD_R` maintained formal configs are now YAML-first and its maintained training core now uses a torch-backed edge-value update path that can request `cuda`.
-- `CTD_R` and `SEGAC_R` now share the same cleaned default `SiouxFalls` teaching contract: canonical root data, shared root OD lists, `od_mode + train_ods_ref + eval_ods_ref`, and evaluation budget `alpha = 1.05`.
-- `FMA_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths, shares the same public comparison metric, and preserves its own fourth-moment / budgeted probability evaluation semantics in native fields.
-- `GP4_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths and keeps `canonical_edge_var` as the only maintained formal variance path.
-- `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now expose one shared batch benchmark report each over the tuned five-OD `shared_eval` set, which defines the current repository-level default comparison surface.
-- All seven `*_R` projects now also expose a maintained public `Chengdu weekday_peak single_slot` formal path.
-- Those seven public Chengdu single-slot paths now write project-side reports under `artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_v1/`.
-- All seven `*_R` projects now also expose a maintained `Chengdu weekday_peak multi_od` formal config surface under `chengdu_weekday_peak_multi_od_v1`, using `shared_eval_100 -> shared_eval_100` as the current cross-project official OD contract.
-- All seven `*_R` projects now also expose a root-canonical `Anaheim` smoke path for loader and runtime validation.
-- All seven `*_R` projects now also expose a maintained Anaheim all-to-one batch config surface on destination `30`; `SEGAC_R` and `GE_DDRL_R` use split `shared_all_to_one_train_18 -> shared_all_to_one_eval_19`, while the other maintained projects use `shared_all_to_one_eval_19 -> shared_all_to_one_eval_19`.
-- The maintained shared comparison surface is now explicitly layered rather than read as one mixed total ranking: `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and one all-project capability portrait.
-- `DDP_R` now uses that batch surface as the admitted `CTP` sample row: public primary metric `empirical_mean_std_objective`, single public project-specific metric `competitive_ratio`, and `ddp_mean_policy_iterations` retained only inside `native_metrics`.
-- `GP3_R` now uses that batch surface as the admitted planning-style `Mean-Std` row: public primary metric `empirical_mean_std_objective`, visible `mean_std_objective_source`, and one public `max_relative_gap` companion metric.
-- `CTD_R` uses that batch surface as a shared-eval aggregate over repeated single-OD runs, `SEGAC_R` uses it as true multi-OD train/eval, and `FMA_R` uses it as non-learning multi-OD batch summarization.
-- `GP4_R` uses that batch surface as a shared-eval aggregate over repeated single-OD Gaussian GP4 rollouts.
-- `GE_DDRL_R` uses that batch surface as a shared-eval aggregate over repeated single-OD `training_core` runs.
-- `GP4_R` is now framework-aligned on that surface with `zeta: 1.05` and `backbone_sample_count: 2`, but its current public child traces still largely match shortest-path behavior.
-- `GE_DDRL_R` now follows the same shared root `SiouxFalls` OD contract for its formal public paths and keeps `training_core` as the only maintained formal backend.
-- Under that shared contract, `single` reads the first OD and `multi` reads the full list.
+- The formal `SiouxFalls` contract is now `shared_train_10 -> shared_eval_10` across all seven top-level batch scenarios.
+- The formal `Anaheim` contract is now `shared_train_50 -> shared_eval_50` across all seven top-level batch scenarios.
+- `DDP_R` and `GP3_R` materialize those split contracts as merged `20`-OD / `100`-OD public batch surfaces.
+- `CTD_R` aggregates the same split contracts through repeated single-OD child runs, `SEGAC_R` and `GE_DDRL_R` use split train/eval directly, and `FMA_R` plus `GP4_R` record the split contract while publishing eval-side aggregation only.
+- `Chengdu weekday_peak single_slot` and `multi_od` remain supplementary legacy surfaces rather than top-level maintained formal configs.
+- The maintained shared comparison surface remains explicitly layered as `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, plus one all-project capability portrait.
 - `SEGAC_R` matrix support is implemented rather than left as a placeholder path.
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now consume the repository-root shared dataset in their maintained runtime paths.
 - The latest generated shared batch snapshot reports one row per main sample project in `comparison/outputs/comparison_total_table.json`.

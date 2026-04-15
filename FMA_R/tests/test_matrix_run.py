@@ -109,7 +109,7 @@ def test_run_matrix_writes_summary(monkeypatch) -> None:
         }
 
     monkeypatch.setattr("fma_r.app.runner.run_batch", fake_run_batch)
-    result = run_matrix("FMA_R/configs/runs/sioux_shared_benchmark_matrix.yaml")
+    result = run_matrix("FMA_R/configs/legacy/runs/sioux_shared_benchmark_matrix.yaml")
     result_path = Path(result["result_path"])
     log_path = Path(result["log_path"])
 

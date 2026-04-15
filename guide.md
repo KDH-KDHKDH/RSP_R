@@ -10,7 +10,7 @@
 
 ## 1. 仓库定位
 
-- 仓库根目录：`/root/zhoujl/Project/zyy/RSPPaperReplication`
+- 仓库根目录：当前机器上的实际工作区根目录；本会话环境为 `/home/zhoujunlin/zyy/RSPPaperReplication`
 - 这是 7 个可靠导航 / Reliable Shortest Path 相关论文复现项目的统一工作区：
   - `CTD_R`
   - `DDP_R`
@@ -76,6 +76,8 @@
 - 分层来源应清晰落在：
   - `configs/scenarios/`
   - `configs/presets/`
+- 顶层 `configs/` 现在只保留 `SiouxFalls / Anaheim` 正式配置面
+- `smoke / matrix / Chengdu / 历史兼容` 配置统一放入 `configs/legacy/`
 
 正式产物：
 
@@ -106,11 +108,12 @@ comparison 约束：
 
 当前毕设主线目标是：
 
-1. 完成 7 个项目在 `Chengdu` 数据集上的统一运行、调参与审查
-2. 在调参收口后扩展到更多 OD 面，例如 `50 / 100 OD`
-3. 固化适合 `Sioux + Chengdu` 的最终正式参数
-4. 形成仓库级 `comparison`
-5. 输出可直接支撑论文结论的结果、图表、配置与说明
+1. 冻结 `SiouxFalls + Anaheim` 的双主 benchmark 论文主线
+2. 完成 7 个项目在 `SiouxFalls` 与 `Anaheim` 两个主 benchmark 面上的统一运行、审查与结果收口
+3. 将 `Chengdu` 保留为部分算法的补充 benchmark，只在具备可信公共路径的算法上继续补证
+4. 固化适合主 benchmark 的正式参数与结果合同
+5. 形成仓库级 `comparison`
+6. 输出可直接支撑论文结论的结果、图表、配置与说明
 
 默认原则：
 
@@ -125,12 +128,16 @@ comparison 约束：
 
 当前正式主阶段是：
 
-- `Chengdu weekday_peak + tuned5_to_multi_od_100`
+- `SiouxFalls + Anaheim` 主 benchmark，`Chengdu weekday_peak` 补充 benchmark
 
 当前阶段定义：
 
-- 主调参与科学比较面：`shared_eval_tuned5`
-- 正式多 OD 配置面：`shared_eval_100`
+- 主 benchmark：
+  - `SiouxFalls shared v1`
+  - `Anaheim shared_50x50 v1`
+- `Chengdu` 补充 benchmark 面：
+  - `shared_eval_tuned5`
+  - `shared_eval_100`
 - 单 OD `shared_smoke`：只做数据流和算法基本效果 sanity
 - `single_slot`：只保留为历史阶段产物与 sanity 参考，不再承担主 winner 选择
 
@@ -145,7 +152,7 @@ comparison 约束：
 - tuned5 调参面：
   - `train_ods_ref = shared_eval_tuned5`
   - `eval_ods_ref = shared_eval_tuned5`
-- 正式 multi-OD 面：
+- 补充 multi-OD 面：
   - `train_ods_ref = shared_eval_100`
   - `eval_ods_ref = shared_eval_100`
 
@@ -158,52 +165,92 @@ comparison 约束：
 
 ### 6.1 当前必须做
 
-1. 跑完 7 个项目的 `chengdu_weekday_peak_tuned5_official`
-2. 为 7 个项目补齐正式 `chengdu_weekday_peak_multi_od_official` 配置面，并固定到 `shared_eval_100 -> shared_eval_100`
-3. 确保每个项目产出完整：
+1. 先将毕业设计实验规划冻结到 `MyPaper/docs/experiment_plan.md`，明确：
+   - 研究问题
+   - 实验包
+   - 表图清单
+   - 时间窗
+   - 风险降级策略
+2. 构建统一论文阅读缓存：
+   - `docs/PAPER_NOTES.md`
+   - `MyPaper/docs/paper_zip_extracted/`
+   - `.paper/` 原始 PDF 的统一摘要
+3. 先稳定并审查 `SiouxFalls shared v1` 七项目共享基线
+4. 再稳定并审查 `Anaheim shared_50x50` 七项目中等规模验证面
+5. 仅对具备可信公共路径的算法继续推进 `Chengdu tuned5 / multi_od` 补充 benchmark
+6. 确保每个主 benchmark 项目产出完整：
    - `result.json`
    - `benchmark_report.json`
-4. 审查 Chengdu tuned5 结果是否合理，并对照论文定位判断异常
-5. 修正异常项：
+7. 审查 `SiouxFalls / Anaheim` 主 benchmark 结果是否合理，并对照论文定位判断异常
+8. 对 `Chengdu` 已完成的补充 benchmark 结果做边界审查，而不是强行追完整七算法主表
+9. 修正异常项：
    - 配置错误
    - 数据入口错误
    - 评测口径错误
    - 必要的算法代码问题
    - 当前新增：`CTD_R` 配置体系重构为 YAML-first，并实现真实 GPU 训练路径
-6. 统一训练型项目的设备契约：
+10. 统一训练型项目的设备契约：
    - `SEGAC_R`：当前维护中的 `SiouxFalls / Anaheim / Chengdu` 正式 batch 预设显式请求 `cuda`，加载后在线评测保留 CPU 指标
    - `GE_DDRL_R`：当前维护中的 `SiouxFalls / Anaheim / Chengdu` 正式 batch 预设显式请求 `cuda`，加载后在线评测保留 CPU 指标
    - `CTD_R`：当前维护中的 `SiouxFalls / Anaheim / Chengdu` 单跑和 batch 预设显式请求 `cuda`，在线评测保留 CPU 指标
    - `GP3_R`：当前维护中的 `SiouxFalls / Anaheim / Chengdu` 预设默认请求 `cuosqp`，优先走 OSQP CUDA backend；若 CUDA backend 不可用，则诚实回退 builtin OSQP，并保留 `solver_backend_resolved / requested_device / resolved_device`
    - `DDP_R / FMA_R / GP4_R`：当前仍保持 CPU 规划/评测路径，不伪造 GPU 支持
-7. 对具备泛化语义的方法，在正式主指标之外增加一套“未训练过 OD”的 supplementary evaluation，并将其写入结果与 comparison：
+11. 对具备泛化语义的方法，在正式主指标之外增加一套“未训练过 OD”的 supplementary evaluation，并将其写入结果与 comparison：
    - 当前已纳入 `SiouxFalls shared v1` supplementary unseen-OD audit 的方法：`SEGAC_R`、`GE_DDRL_R`
    - supplementary 指标不得覆盖主指标，只能作为补充解释字段
-8. 用 tuned5 结果继续扩展到更多 OD 面，并形成最终 `Sioux + Chengdu` 正式 comparison
-9. 形成论文可直接使用的最终结论与交付物
+12. 用必要的 Chengdu 补充结果支撑第 7 章，而不是反向挤压主 benchmark 收口
+13. 形成论文可直接使用的最终结论与交付物
 
-### 6.1.1 当前 SiouxFalls shared 合同
+### 6.1.1 当前主 benchmark OD 合同
 
-- 当前仓库正在把 `SiouxFalls shared v1` 从旧的五个 mixed-destination OD，切换到新的 `all-to-one` 合同。
-- 非泛化性方法：
-  - `train_ods_ref = shared_all_to_one_20`
-  - `eval_ods_ref = shared_all_to_one_20`
-- 具备泛化语义且当前 runner 原生支持分离训练/评估的路径：
-  - `train_ods_ref = shared_generalization_train_10`
-  - `eval_ods_ref = shared_generalization_eval_10`
-- 当前已正式切到该分离合同的 maintained path：
-  - `SEGAC_R`
-  - `GE_DDRL_R`
-8. 将 `anaheim` 从 scaffold 数据集整理为真实 canonical family，并补齐 7 个项目的最小 smoke 读取链路
+- `SiouxFalls` 正式合同现在只保留：
+  - `shared_train_10`
+  - `shared_eval_10`
+- `SiouxFalls` 继续尽量保持 all-to-one 形式，正式 destination 为 `22`。
+- `DDP_R` maintained batch path:
+  - `train_ods_ref = shared_train_10`
+  - `eval_ods_ref = shared_eval_10`
+  - `od_limit = 20`
+- `GP3_R` maintained batch path:
+  - `train_ods_ref = shared_train_10`
+  - `eval_ods_ref = shared_eval_10`
+  - `effective_od_pair_count = 20`
+- `CTD_R` maintained batch path:
+  - `train_ods_ref = shared_train_10`
+  - `eval_ods_ref = shared_eval_10`
+  - `effective_od_pair_count = 20`
+- 其余 4 个当前正式 batch 面也统一记录 split 合同：
+  - `SEGAC_R / GE_DDRL_R`：原生使用 `shared_train_10 -> shared_eval_10`
+  - `FMA_R / GP4_R`：formal scenario 同样记录 `shared_train_10 -> shared_eval_10`，但当前公开 batch 汇总仍只 materialize eval-side `10` 个 OD
+- `Anaheim` 正式合同现在只保留：
+  - `shared_train_50`
+  - `shared_eval_50`
+- `Anaheim` 在公开需求矩阵上无法凑成严格单 destination 的 `50 + 50`，因此当前 formal contract 采用“尽量 all-to-one”的分块方式：
+  - `shared_train_50`：以 destination `30` 为主，补少量 destination `38`
+  - `shared_eval_50`：以 destination `18` 为主，补少量 destination `29`
+- `DDP_R` maintained Anaheim batch path:
+  - `train_ods_ref = shared_train_50`
+  - `eval_ods_ref = shared_eval_50`
+  - `od_limit = 100`
+- `GP3_R` maintained Anaheim batch path:
+  - `train_ods_ref = shared_train_50`
+  - `eval_ods_ref = shared_eval_50`
+  - `effective_od_pair_count = 100`
+- `CTD_R` maintained Anaheim batch path:
+  - `train_ods_ref = shared_train_50`
+  - `eval_ods_ref = shared_eval_50`
+  - `effective_od_pair_count = 100`
+- `SEGAC_R / GE_DDRL_R` maintained Anaheim batch path:
+  - `train_ods_ref = shared_train_50`
+  - `eval_ods_ref = shared_eval_50`
+- `FMA_R / GP4_R` maintained Anaheim batch path:
+  - formal scenario 同样记录 `shared_train_50 -> shared_eval_50`
+  - 当前公开 batch 汇总仍只 materialize eval-side `50` 个 OD
 
 ### 6.2 当前应该做
 
 1. 对所有 official run config 先做 loader 校验，再做长跑
-2. 维护仓库级一键启动脚本，至少保留：
-   - `scripts/run_siouxfalls_official_pipeline.sh`
-   - `scripts/run_chengdu_official_pipeline.sh`
-   - `scripts/run_chengdu_multi_od_official_pipeline.sh`
-   - 当前默认调度策略：7 个项目全部并行启动，最后统一检查结果完整性
+2. 不再维护仓库级一键启动脚本；批量运行时直接使用本文件列出的项目级 `uv run python ...` 正式命令
 3. 对训练型项目结果统一记录：
    - `training_device_requested`
    - `training_device_resolved`
@@ -240,44 +287,59 @@ comparison 约束：
 2. 补充更多 CPU after-load 在线规划性能测试
 3. 提高 resume / checkpoint 恢复能力
 
-### 6.4 当前新增数据层任务
+### 6.4 当前 Anaheim 验证任务
 
-1. 审计 `Anaheim` 现有源资产，统一根级 canonical 语义
-2. 生成真实 `data/datasets/anaheim/edges.csv`、`demand.csv`、`odlists.yaml`、`meta.yaml`
-3. 更新 registry、adapter mapping、README 与数据索引，把 `anaheim` 从脚手架提升到可读数据家族
-4. 为 `DDP_R`、`CTD_R`、`FMA_R`、`GP3_R`、`SEGAC_R`、`GP4_R`、`GE_DDRL_R` 补齐最小 `Anaheim` smoke 场景与读取链路
-5. `Anaheim` OD 合同改为 all-to-one；当前维护目标 destination 固定为 `30`
-6. 具备泛化语义的方法使用：
-   - `train_ods_ref = shared_all_to_one_train_18`
-   - `eval_ods_ref = shared_all_to_one_eval_19`
-7. 不具备泛化语义的方法统一使用：
-   - `train_ods_ref = shared_all_to_one_eval_19`
-   - `eval_ods_ref = shared_all_to_one_eval_19`
-8. 为 7 个项目补齐 Anaheim all-to-one batch 正式运行配置，并提供仓库级一键启动脚本
-7. 先验证 loader / scenario / 数据结构正确，再决定是否把 `Anaheim` 提升到 comparison 正式面
+1. 以 `anaheim_shared_50x50_v1` 作为中等规模 formal verification surface
+2. 审查 7 个项目 `Anaheim` smoke 与 batch 结果是否完整
+3. 明确哪些项目已完成 batch，哪些项目当前只完成 smoke
+4. 在论文和 comparison 中把 `Anaheim` 写成双主 benchmark 的第二层，而不是附录降级面
+5. 在论文中把 `Anaheim` 写成双主 benchmark 的第二面，而不是附录降级面
 
 ## 7. 当前执行顺序
 
 严格按下面顺序推进：
 
-### 阶段 A0：Anaheim canonical 数据整理
+### 阶段 P0：毕业设计实验规划文档化
 
-1. 审计 `CTD_R`、`DDP`、`SEGAC_R`、`FMA_R`、`GE_DDRL` 中现有 `Anaheim` 源资产
-2. 在根级 `data/datasets/anaheim/` 生成真实 canonical 边表、demand 表和共享 OD 列表
-3. 更新 registry、adapter mapping、README 与数据索引
-4. `odlists.yaml` 固化为 `shared_smoke + shared_all_to_one_train_18 + shared_all_to_one_eval_19 + all_positive`
-5. `Anaheim` 当前正式面固定为 destination `30` 的 all-to-one 合同
-6. `SEGAC_R` 与 `GE_DDRL_R` 在 Anaheim 正式 batch 上使用 split train/eval；其余项目使用同一组 eval ODs 做 train/eval
-7. 新增仓库级 `Anaheim` 一键执行脚本，保持与 `SiouxFalls / Chengdu` 主脚本相同的并行调度和结果完整性检查风格
-8. 先验证 loader / scenario / 数据结构正确，再继续更大规模实验接入
+1. 基于当前工程状态冻结 `MyPaper/docs/experiment_plan.md`
+2. 将实验部分固定为：
+   - `EP0` 系统正确性验证
+   - `EP1` SiouxFalls 共享基线
+   - `EP2` Anaheim 中等规模验证
+   - `EP3` SiouxFalls supplementary audit
+   - `EP4` Chengdu single_slot 历史 checkpoint
+   - `EP5` Chengdu tuned5
+   - `EP6` Chengdu multi_od_100
+3. 把第 6 章与第 7 章的表图清单、章节顺序和风险降级策略一起固定下来
+4. 将论文结果叙事固定为 benchmark-first，而不是工程执行日志式写法
 
-### 阶段 A：配置与入口校验
+### 阶段 A：SiouxFalls 共享基线校验
+
+1. 重建并审查 7 项目 `SiouxFalls shared v1` 项目侧结果
+2. 固定 shared baseline、supplementary audit 和分层 comparison 口径
+3. 明确 `SiouxFalls` 作为默认共享 benchmark 的论文表述和结论边界
+
+### 阶段 B：Anaheim 中等规模验证
+
+1. 确认 `Anaheim` 当前正式面固定为尽量 all-to-one 的 `50 + 50` 合同
+2. 审查 7 项目 `anaheim_shared_50x50_v1` formal config 与结果目录
+3. 跑通并记录 7 项目 `Anaheim` 中等规模验证结果
+4. 明确哪些项目完成到 smoke，哪些完成到正式 batch
+
+### 阶段 C：论文缓存与阅读基线
+
+1. 统一读取 `.paper/` 中的 7 篇原始论文 PDF
+2. 解压 `MyPaper/docs/Paper.zip` 并将 7 份说明保留到仓库内固定目录
+3. 将以上信息统一写入 `docs/PAPER_NOTES.md`
+4. 记录 benchmark 组织参考论文 `SEVAC` 的章节写法与可借鉴实验结构
+
+### 阶段 D：Chengdu 配置与入口校验
 
 1. 检查 7 个 tuned5 official run config 是否能被各自 loader 正常解析
 2. 检查 run / scenario / preset 是否与 `shared_eval_tuned5` 一致
 3. 检查 output 路径、benchmark 元数据、日志目录是否正确
 
-### 阶段 B：跑通 Chengdu tuned5
+### 阶段 E：跑通 Chengdu supplementary surfaces
 
 1. 使用正式入口运行：
    - `DDP_R`
@@ -287,12 +349,14 @@ comparison 约束：
    - `FMA_R`
    - `GP4_R`
    - `GE_DDRL_R`
-2. 允许长跑，但必须保留可判断进度的日志
-3. 出现失败时优先修根因，不做无关重构
+2. 只把已经具备可信公共路径的项目作为第 7 章补充 benchmark 证据
+3. 允许长跑，但必须保留可判断进度的日志
+4. 出现失败时优先修根因，不做无关重构
 
-### 阶段 C：结果审查与修正
+### 阶段 F：结果审查与修正
 
-1. 对照 `docs/PAPER_NOTES.md` 审查每个项目的结果是否合理
+1. 对照 `docs/PAPER_NOTES.md` 审查 `SiouxFalls / Anaheim` 主 benchmark 结果是否合理
+2. 对照 `docs/PAPER_NOTES.md` 审查 `Chengdu` 已完成补充结果的边界是否写清楚
 2. 如结果明显异常，优先检查：
    - 预算定义
    - 训练轮数
@@ -301,25 +365,25 @@ comparison 约束：
    - surrogate/reference 口径
 3. 必要时允许小范围修改算法代码和数据适配
 
-### 阶段 D：设备与性能口径收口
+### 阶段 G：设备与性能口径收口
 
 1. 将 `SEGAC_R` / `GE_DDRL_R` 的训练设备和 CPU after-load 在线评测字段写入正式结果
 2. 将 `CTD_R` 的训练设备和 CPU 在线评测字段写入正式结果
 3. 将 `DDP_R / GP3_R / FMA_R / GP4_R` 明确标记为当前 CPU-only 规划路径
 4. 在 comparison 中明确设备使用差异
 
-### 阶段 E：扩展到更多 OD 与最终比较
+### 阶段 H：补充 benchmark 延展
 
 1. 从 tuned5 结果微调到 `50 / 100 OD`
-2. 固化最终参数
-3. 跑 `Sioux + Chengdu` 最终正式面
-4. 生成 comparison 与文字结论
+2. 只在补充 benchmark 角色明确后再固化 Chengdu 参数
+3. 生成主 benchmark comparison 与 `Chengdu` supplementary evidence summary
+4. 输出论文文字结论
 
 ## 8. comparison 职责
 
 comparison 的职责已经固定为：
 
-- 分别读取 `Sioux` 和 `Chengdu` 的训练面结果
+- 分别读取 `Sioux`、`Anaheim` 和 `Chengdu` 的正式结果
 - 按同项目、同任务族、同可比指标做比较
 - 不做一个混合总榜
 - 可以提供 notebook 调试查询入口，但 notebook 也必须保持只读：
@@ -347,6 +411,8 @@ comparison 的职责已经固定为：
 
 - [docs/PAPER_NOTES.md](docs/PAPER_NOTES.md)
 - [docs/chengdu_tuned5_status.md](docs/chengdu_tuned5_status.md)
+- [MyPaper/docs/experiment_plan.md](MyPaper/docs/experiment_plan.md)
+- [MyPaper/docs/paper_zip_extracted/README.md](MyPaper/docs/paper_zip_extracted/README.md)
 
 在最终四场景 comparison 阶段，还必须新增或更新：
 
@@ -381,37 +447,47 @@ comparison 的职责已经固定为：
 
 `Anaheim` 正式命令：
 
-- `uv run python DDP_R/scripts/run_batch.py DDP_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`CPU-only`, internal contract = `anaheim_all_to_one_v1`)
-- `uv run python GP3_R/scripts/run_batch.py GP3_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`cuOSQP requested; fallback to builtin OSQP if CUDA backend unavailable`, internal contract = `anaheim_all_to_one_v1`)
-- `uv run python CTD_R/scripts/run_batch.py CTD_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`GPU train + CPU online eval`, internal contract = `anaheim_all_to_one_v1`)
-- `uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`GPU train + CPU after-load eval`, internal contract = `anaheim_all_to_one_v1`)
-- `uv run python FMA_R/scripts/run_batch.py FMA_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`CPU-only`, internal contract = `anaheim_all_to_one_v1`)
-- `uv run python GP4_R/scripts/run_batch.py GP4_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`CPU-only`, internal contract = `anaheim_all_to_one_v1`)
-- `uv run python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`GPU train + CPU after-load eval`, internal contract = `anaheim_all_to_one_v1`)
+- `uv run python DDP_R/scripts/run_batch.py DDP_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`CPU-only`, internal contract = `anaheim_shared_50x50_v1`)
+- `uv run python GP3_R/scripts/run_batch.py GP3_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`cuOSQP requested; fallback to builtin OSQP if CUDA backend unavailable`, internal contract = `anaheim_shared_50x50_v1`)
+- `uv run python CTD_R/scripts/run_batch.py CTD_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`GPU train + CPU online eval`, internal contract = `anaheim_shared_50x50_v1`)
+- `uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`GPU train + CPU after-load eval`, internal contract = `anaheim_shared_50x50_v1`)
+- `uv run python FMA_R/scripts/run_batch.py FMA_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`CPU-only`, internal contract = `anaheim_shared_50x50_v1`)
+- `uv run python GP4_R/scripts/run_batch.py GP4_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`CPU-only`, internal contract = `anaheim_shared_50x50_v1`)
+- `uv run python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/runs/anaheim_shared_50x50_batch.yaml` (`GPU train + CPU after-load eval`, internal contract = `anaheim_shared_50x50_v1`)
 
-`Chengdu tuned5` 调参命令：
+当前 `GP4_R` 的 Anaheim 正式入口已经从 shared default 分离，固定使用 `configs/presets/gp4_anaheim_default.yaml`：
+
+- `sampling_count = 4`
+- `backbone_sample_count = 2`
+- `evaluation_samples = 4`
+- `max_rollout_steps = 64`
+
+原因：
+
+- 原 shared default `64 / 16 / 128 / 128` 在 Anaheim 上过重
+- `anaheim_shared_smoke` 旧参数下第 `1/128` 个 episode 就耗时约 `307s`
+- 切到 Anaheim 专用 preset 后，同一 smoke 已先收敛到约 `42.8s`，随后进一步把 `evaluation_samples` 减到 `4` 后收敛到约 `29.7s`
+- 首个正式 batch OD `19 -> 30` 单跑约 `18.7s`
+
+`Chengdu tuned5` 补充调参命令（统一使用 `configs/legacy/runs/`）：
 
 - `uv run python DDP_R/scripts/run_batch.py DDP_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml` (`CPU-only`)
-- `uv run python GP3_R/scripts/run_batch.py GP3_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml` (`cuOSQP requested; fallback to builtin OSQP if CUDA backend unavailable`)
-- `uv run python CTD_R/scripts/run_batch.py CTD_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml` (`GPU train + CPU online eval`)
-- `uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml` (`GPU train + CPU after-load eval`)
-- `uv run python FMA_R/scripts/run_batch.py FMA_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml` (`CPU-only`)
-- `uv run python GP4_R/scripts/run_batch.py GP4_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml` (`CPU-only`)
-- `uv run python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml` (`GPU train + CPU after-load eval`)
+- `uv run python GP3_R/scripts/run_batch.py GP3_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml` (`cuOSQP requested; fallback to builtin OSQP if CUDA backend unavailable`)
+- `uv run python CTD_R/scripts/run_batch.py CTD_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml` (`GPU train + CPU online eval`)
+- `uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml` (`GPU train + CPU after-load eval`)
+- `uv run python FMA_R/scripts/run_batch.py FMA_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml` (`CPU-only`)
+- `uv run python GP4_R/scripts/run_batch.py GP4_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml` (`CPU-only`)
+- `uv run python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml` (`GPU train + CPU after-load eval`)
 
-`Chengdu` 正式 multi-OD 命令：
+`Chengdu` 补充 multi-OD 命令（统一使用 `configs/legacy/runs/`）：
 
 - `uv run python DDP_R/scripts/run_batch.py DDP_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml` (`CPU-only`)
-- `uv run python GP3_R/scripts/run_batch.py GP3_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml` (`cuOSQP requested; fallback to builtin OSQP if CUDA backend unavailable`)
-- `uv run python CTD_R/scripts/run_batch.py CTD_R/configs/runs/chengdu_weekday_peak_multi_od_official.json` (`CPU-only`)
-- `uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml` (`GPU train + CPU after-load eval`)
-- `uv run python FMA_R/scripts/run_batch.py FMA_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml` (`CPU-only`)
-- `uv run python GP4_R/scripts/run_batch.py GP4_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml` (`CPU-only`)
-- `uv run python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml` (`GPU train + CPU after-load eval`)
-
-`Chengdu` 正式 multi-OD 一键命令：
-
-- `./scripts/run_chengdu_multi_od_official_pipeline.sh`
+- `uv run python GP3_R/scripts/run_batch.py GP3_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml` (`cuOSQP requested; fallback to builtin OSQP if CUDA backend unavailable`)
+- `uv run python CTD_R/scripts/run_batch.py CTD_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.json` (`CPU-only`)
+- `uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml` (`GPU train + CPU after-load eval`)
+- `uv run python FMA_R/scripts/run_batch.py FMA_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml` (`CPU-only`)
+- `uv run python GP4_R/scripts/run_batch.py GP4_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml` (`CPU-only`)
+- `uv run python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml` (`GPU train + CPU after-load eval`)
 
 ## 10. 当前注意事项
 
@@ -426,9 +502,26 @@ comparison 的职责已经固定为：
 
 当前最近一步任务是：
 
-1. 保持 `chengdu_weekday_peak_tuned5_official` 作为调参面
-2. 将 7 个项目的正式 `chengdu_weekday_peak_multi_od_official` 配置固定到 `shared_eval_100 -> shared_eval_100`
-3. 新正式面稳定后，再收集项目侧结果并进入 comparison 阶段
+1. 先冻结毕业设计实验规划文档，明确 `SiouxFalls + Anaheim` 双主 benchmark 与 `Chengdu` 补充 benchmark 的论文口径
+2. 构建并维护 `docs/PAPER_NOTES.md` 统一论文阅读缓存
+3. 先稳定 `SiouxFalls shared v1` 七项目共享基线
+4. 再稳定 `Anaheim shared_50x50` 七项目中等规模验证面
+5. 最后按补充 benchmark 角色推进 `Chengdu tuned5 / multi_od`
+
+## 11.1 用户执行命令
+
+本轮 `SiouxFalls 10+10 / Anaheim 50+50` 数据合同收口后，需要由用户手动执行以下验证命令。
+
+数据与配置层断言：
+
+- `uv run python -m pytest -q test_canonical_anaheim_data.py test_canonical_siouxfalls_data.py test_replication_layout.py`
+- `uv run python -m pytest -q DDP_R/tests/test_phase1_skeleton.py GP3_R/tests/test_phase0_scaffold.py GP3_R/tests/test_source_alignment.py`
+- `uv run python -m pytest -q CTD_R/tests/test_single_run.py CTD_R/tests/test_batch_run.py`
+- `uv run python -m pytest -q SEGAC_R/tests/test_template_entrypoints.py FMA_R/tests/test_phase1_single_run.py GP4_R/tests/test_phase0_scaffold.py GE_DDRL_R/tests/test_phase0_scaffold.py`
+
+正式批量算法运行：
+
+- 按本文件前述 `SiouxFalls` / `Anaheim` 项目级正式命令逐项执行
 
 ## 12. 执行要求
 

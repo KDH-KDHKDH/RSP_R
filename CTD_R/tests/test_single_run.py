@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 
 import pytest
+import yaml
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -27,16 +28,18 @@ def _make_local_tmp_dir() -> Path:
 
 
 def test_load_single_run_config_reads_shared_sioux_default_contract() -> None:
-    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "sioux_smoke.yaml")
+    config = load_single_run_config(PROJECT_ROOT / "configs" / "legacy" / "runs" / "sioux_smoke.yaml")
     assert config.kind == "sioux_tntp"
     assert config.od_mode == "single"
-    assert config.train_ods_ref == "shared_eval"
-    assert config.eval_ods_ref == "shared_eval"
+    assert config.train_ods_ref == "shared_smoke"
+    assert config.eval_ods_ref == "shared_smoke"
     assert len(config.train_ods) == 1
     assert len(config.eval_ods) == 1
     assert config.train_ods == config.eval_ods
     assert config.origin == config.train_ods[0][0]
     assert config.destination == config.train_ods[0][1]
+    assert config.origin == 2
+    assert config.destination == 13
     assert config.max_steps == 24
     assert config.nu is None
     assert config.seed == 0
@@ -66,7 +69,7 @@ def test_canonical_sioux_csv_loaders_match_public_contract() -> None:
 
 
 def test_load_single_run_config_reads_chengdu_public_contract() -> None:
-    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "chengdu_weekday_peak_single_slot_official.yaml")
+    config = load_single_run_config(PROJECT_ROOT / "configs" / "legacy" / "runs" / "chengdu_weekday_peak_single_slot_official.yaml")
     assert config.kind == "sioux_tntp"
     assert config.od_mode == "single"
     assert config.train_ods_ref == "shared_smoke"
@@ -96,7 +99,7 @@ def test_canonical_chengdu_csv_loaders_match_public_contract() -> None:
 
 
 def test_load_single_run_config_reads_anaheim_public_contract() -> None:
-    config = load_single_run_config(PROJECT_ROOT / "configs" / "runs" / "anaheim_smoke.yaml")
+    config = load_single_run_config(PROJECT_ROOT / "configs" / "legacy" / "runs" / "anaheim_smoke.yaml")
     assert config.kind == "sioux_tntp"
     assert config.od_mode == "single"
     assert config.train_ods_ref == "shared_smoke"
@@ -105,10 +108,11 @@ def test_load_single_run_config_reads_anaheim_public_contract() -> None:
     assert config.eval_ods == ((4, 2),)
     assert config.origin == 4
     assert config.destination == 2
+    assert config.reference_mode == "let_path_surrogate"
     assert config.network_path.as_posix().endswith("data/datasets/anaheim/edges.csv")
     assert config.trips_path.as_posix().endswith("data/datasets/anaheim/demand.csv")
     assert config.benchmark.name == "anaheim_shared_v1"
-    assert config.device == "cuda"
+    assert config.device == "cpu"
     assert config.online_eval_device == "cpu"
 
 
@@ -133,15 +137,78 @@ def test_load_batch_run_config_reads_anaheim_50x50_contract() -> None:
     config = load_batch_run_config(PROJECT_ROOT / "configs" / "runs" / "anaheim_shared_50x50_batch.yaml")
     assert config.kind == "sioux_tntp"
     assert config.od_mode == "multi"
-    assert config.train_ods_ref == "shared_eval_50"
+    assert config.run_name == "anaheim_shared_50x50_batch"
+    assert config.train_ods_ref == "shared_train_50"
     assert config.eval_ods_ref == "shared_eval_50"
+    assert config.reference_mode == "let_path_surrogate"
     assert len(config.train_ods) == 50
     assert len(config.eval_ods) == 50
     assert config.network_path.as_posix().endswith("data/datasets/anaheim/edges.csv")
     assert config.trips_path.as_posix().endswith("data/datasets/anaheim/demand.csv")
     assert config.benchmark.name == "anaheim_shared_50x50_v1"
-    assert config.device == "cuda"
+    assert config.device == "cpu"
     assert config.online_eval_device == "cpu"
+
+
+def test_run_single_executes_short_anaheim_override() -> None:
+    tmp_dir = _make_local_tmp_dir()
+    config_path = tmp_dir / "anaheim_single.json"
+    odlist_path = tmp_dir / "anaheim_odlists.yaml"
+    odlist_path.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": "odlists.v1",
+                "dataset": "anaheim_test",
+                "od_lists": {
+                    "shared_train_50": [[4, 30]],
+                    "shared_eval_50": [[4, 30]],
+                },
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+    config_path.write_text(
+        json.dumps(
+            {
+                "mode": "single",
+                "run_name": "anaheim_single_test",
+                "scenario": str((PROJECT_ROOT / "configs" / "legacy" / "scenarios" / "anaheim_smoke.yaml").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "legacy" / "presets" / "sioux_default.yaml").resolve()),
+                "episodes": 60,
+                "average_runs": 1,
+                "interval": 20,
+                "algorithms": ["ctd_lambda"],
+                "seed": 0,
+                "od_path": str(odlist_path.resolve()),
+                "od_mode": "single",
+                "train_ods_ref": "shared_train_50",
+                "eval_ods_ref": "shared_eval_50",
+                "reference_mode": "let_path_surrogate",
+                "comparison_eval": {
+                    "enabled": True,
+                    "evaluation_episodes": 16,
+                    "budget_alpha": 1.05,
+                    "seed_offset": 321
+                },
+                "output_path": str((tmp_dir / "anaheim_single.json").resolve()),
+                "output": {
+                    "log_dir": str((tmp_dir / "logs").resolve()),
+                    "ckpt_dir": str((tmp_dir / "checkpoints").resolve())
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    summary = run_single(config_path)
+    assert summary["mode"] == "single"
+    assert summary["origin"] == 4
+    assert summary["destination"] == 30
+    assert summary["dataset_mode"] == "root_anaheim_canonical_tables"
+    assert summary["benchmark_name"] == "anaheim_shared_v1"
+    assert summary["algorithms"]["ctd_lambda"]["comparison_eval"]["metric_name"] == "success_rate"
+    assert 0.0 <= summary["algorithms"]["ctd_lambda"]["comparison_eval"]["metric_value"] <= 1.0
+    shutil.rmtree(tmp_dir)
 
 
 def test_run_single_executes_short_sioux_override() -> None:
@@ -152,8 +219,8 @@ def test_run_single_executes_short_sioux_override() -> None:
             {
                 "mode": "single",
                 "run_name": "sioux_single_test",
-                "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
-                "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
+                "scenario": str((PROJECT_ROOT / "configs" / "legacy" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
+                "preset": str((PROJECT_ROOT / "configs" / "legacy" / "presets" / "sioux_default.yaml").resolve()),
                 "episodes": 100,
                 "average_runs": 1,
                 "interval": 25,
@@ -177,11 +244,11 @@ def test_run_single_executes_short_sioux_override() -> None:
     summary = run_single(config_path)
     assert summary["mode"] == "single"
     assert summary["scenario"] == "sioux_falls_smoke"
-    assert summary["origin"] == 8
-    assert summary["destination"] == 16
+    assert summary["origin"] == 2
+    assert summary["destination"] == 13
     assert summary["od_mode"] == "single"
-    assert summary["train_ods_ref"] == "shared_eval"
-    assert summary["eval_ods_ref"] == "shared_eval"
+    assert summary["train_ods_ref"] == "shared_smoke"
+    assert summary["eval_ods_ref"] == "shared_smoke"
     assert summary["seed"] == 0
     assert summary["dataset_mode"] == "root_siouxfalls_canonical_tables"
     assert summary["evaluation_contract"] == "single_od_empirical_mean_plus_zeta_std_from_post_train_policy_rollouts"
@@ -209,6 +276,16 @@ def test_run_single_executes_short_sioux_override() -> None:
     assert algorithm_summary["comparison_eval"]["metric_name"] == "success_rate"
     assert algorithm_summary["comparison_eval"]["budget_alpha"] == 1.05
     assert 0.0 <= algorithm_summary["comparison_eval"]["metric_value"] <= 1.0
+    assert algorithm_summary["final_path_from_mean_q"] is not None
+    assert (
+        algorithm_summary["comparison_eval"]["policy_path_edge_ids"]
+        == algorithm_summary["final_path_from_mean_q"]["edge_ids"]
+    )
+    assert (
+        algorithm_summary["comparison_eval"]["policy_path_node_path"]
+        == algorithm_summary["final_path_from_mean_q"]["node_path"]
+    )
+    assert algorithm_summary["comparison_eval"]["policy_path_source"] == algorithm_summary["final_path_extraction_mode"]
     assert Path(summary["log_path"]).is_file()
     assert Path(summary["benchmark_report_path"]).is_file()
     benchmark_report = json.loads(Path(summary["benchmark_report_path"]).read_text(encoding="utf-8"))

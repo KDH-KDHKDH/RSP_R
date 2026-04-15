@@ -13,11 +13,11 @@ shared_assets:
 shared_definitions:
   canonical_shared_odlists: data/datasets/siouxfalls/odlists.yaml
   maintained_smoke_ods_ref: shared_smoke
-  maintained_eval_ods_ref: shared_all_to_one_20
-  maintained_eval_ods_count: 20
-  maintained_eval_surface_note: all-to-one twenty-OD shared surface for non-generalization methods
-  maintained_generalization_train_ods_ref: shared_generalization_train_10
-  maintained_generalization_eval_ods_ref: shared_generalization_eval_10
+  maintained_eval_ods_ref: shared_eval_10
+  maintained_eval_ods_count: 10
+  maintained_eval_surface_note: all-to-one ten-OD shared surface for non-generalization methods
+  maintained_generalization_train_ods_ref: shared_train_10
+  maintained_generalization_eval_ods_ref: shared_eval_10
   maintained_generalization_eval_ods_count: 10
   maintained_generalization_surface_note: all-to-one ten-train plus ten-eval split for methods with generalization semantics
   public_capability_semantics:
@@ -51,20 +51,20 @@ project_adapters:
   CTD_R:
     scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_tables
-    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` and `data/datasets/siouxfalls/demand.csv` through the public CTD_R loader, consumes canonical `cost_std/cost_var` on the maintained shared path, and exposes one shared batch benchmark report over the all-to-one twenty-OD `shared_all_to_one_20` OD set.
+    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` and `data/datasets/siouxfalls/demand.csv` through the public CTD_R loader, records the maintained split contract `shared_train_10 -> shared_eval_10`, and exposes one shared batch benchmark report by aggregating repeated single-OD child runs over that public surface.
   SEGAC_R:
     scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` through the existing `MapInfo` CSV contract, trains on the all-to-one ten-OD `shared_generalization_train_10` set, evaluates on the disjoint all-to-one ten-OD `shared_generalization_eval_10` set, and keeps paper-versus-reproduction unseen-destination semantics explicit on the public row.
+    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` through the existing `MapInfo` CSV contract, trains on the all-to-one ten-OD `shared_train_10` set, evaluates on the disjoint all-to-one ten-OD `shared_eval_10` set, and keeps paper-versus-reproduction unseen-destination semantics explicit on the public row.
   FMA_R:
     scenario_family: sioux_shared_benchmark
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for the migrated RFMA reproduction path, uses the all-to-one twenty-OD `shared_all_to_one_20` OD set for its formal batch benchmark, now exposes `sota_lower_bound` as the public primary metric with `empirical_sota_at_T` as the supplementary empirical field, keeps the current row explicitly bound-focused rather than a dynamic-policy benchmark, and still keeps the baseline comparison reference on the upstream `FMA/Networks` assets.
+    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for the migrated RFMA reproduction path, records the maintained split contract `shared_train_10 -> shared_eval_10`, publishes an eval-side ten-OD batch summary on the public row, exposes `sota_lower_bound` as the primary metric with `empirical_sota_at_T` as the supplementary empirical field, and still keeps the baseline comparison reference on the upstream `FMA/Networks` assets.
   GP4_R:
     scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and canonical edge variance, runs one maintained Gaussian GP4 path over each OD in the all-to-one twenty-OD `shared_all_to_one_20` set, and exposes one shared batch benchmark report through project-side aggregation.
+    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` for topology and canonical edge variance, records the maintained split contract `shared_train_10 -> shared_eval_10`, and exposes one eval-side shared batch benchmark report through project-side aggregation.
   GE_DDRL_R:
     scenario_family: sioux_shared_benchmark_batch
     dataset_mode: root_siouxfalls_canonical_edges
-    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` directly through the maintained `training_core` path, trains one shared model on the all-to-one ten-OD `shared_generalization_train_10` set, evaluates that model on the disjoint all-to-one ten-OD `shared_generalization_eval_10` set, and keeps `task_family = Universal` on the shared public row.
+    adaptation: Acts as one of the seven current main sample projects. Reads repository-level canonical `data/datasets/siouxfalls/edges.csv` directly through the maintained `training_core` path, trains one shared model on the all-to-one ten-OD `shared_train_10` set, evaluates that model on the disjoint all-to-one ten-OD `shared_eval_10` set, and keeps `task_family = Universal` on the shared public row.

@@ -1,0 +1,9 @@
+run_name: sioux_shared_smoke
+mode: single
+scenario: ../legacy/scenarios/sioux_shared_smoke.yaml
+preset: sioux_shared_default.yaml
+seed: 808
+output:
+  result_path: FMA_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_smoke/result.json
+  log_dir: FMA_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_smoke/logs
+  log_name_pattern: "{run_name}_{mode}_{ts}.log"

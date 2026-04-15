@@ -1,15 +1,16 @@
 # GE_DDRL_R Scripts
 
-Public entrypoints:
+Available scripts:
 
 - `run_single.py`
 - `run_batch.py`
 - `run_matrix.py`
 
-Use in the verified environment:
+Maintained formal commands now point only at the top-level batch configs:
 
 ```bash
-uv run python GE_DDRL_R/scripts/run_single.py GE_DDRL_R/configs/runs/sioux_shared_smoke.yaml
+uv run python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/runs/sioux_shared_benchmark_batch.yaml
+uv run python GE_DDRL_R/scripts/run_batch.py GE_DDRL_R/configs/runs/anaheim_shared_50x50_batch.yaml
 ```
 
-Maintained scripts should point only at the shared `SiouxFalls` formal configs.
+Smoke, matrix, and Chengdu commands must use `GE_DDRL_R/configs/legacy/runs/`.

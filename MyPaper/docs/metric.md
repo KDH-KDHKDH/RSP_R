@@ -4,6 +4,8 @@
 
 Always 将本文指标体系写成“统一比较协议”，而不是“逐项目各写一套口径”。
 Always 先给一张总表，再按任务族拆分分表。
+Always 将结果章节组织成 benchmark-first 结构，而不是按工程执行包平铺叙述。
+Always 参考 `SEVAC` 一类论文的写法：先给 canonical benchmark 主对照，再给效率、补充审计和局部扩展场景。
 Always 将 `GE_DDRL_R` 作为 `Universal` 核心代表。
 Always 允许 `GE_DDRL_R` 以补报行进入 `SOTA`、`Mean-Std` 等其他分表，但不要把它改写成这些分表的主族项目。
 Always 允许一个项目在总表中出现一次、在分表中出现一次主位置，并在其他任务族中只做补报或引用，不做重复主排名。
@@ -15,7 +17,7 @@ Never 用一列总分把 `SOTA`、`Mean-Std`、`Bound`、`Universal`、`CTP` 强
 1. Always 先落地本文指标协议与结果展示模板。
 2. Always 先改已经纳入 `comparison` 的五个样板项目：`CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R`。
 3. Always 再把同一协议扩展到 `DDP_R` 与 `GP3_R`。
-4. Always 最后再把 `Chengdu` 结果表补齐。
+4. Always 最后再把 `Chengdu` 扩展结果表补齐。
 
 ---
 
@@ -232,8 +234,9 @@ Always 统一：
 - `alpha` 集合
 
 Always 先以 `Sioux Falls` 作为当前正式共享基线。
-Always 将 `Chengdu` 写成正式研究范围内的数据族。
-Never 在 `Chengdu` 未补齐前虚构结果表和结论。
+Always 以 `Anaheim` 作为当前正文第二主测试面。
+Always 将 `Chengdu` 视为部分算法的补充 benchmark 数据族。
+Never 在 `Chengdu` 未补齐前虚构完整七算法扩展结果表和结论。
 
 ## 5.2 时间字段口径
 
@@ -586,6 +589,7 @@ Always 按以下优先顺序实施项目侧改造：
 ## 8. `Chengdu` 的当前写法限制
 
 Always 在新指标体系里为 `Chengdu` 预留字段与分表结构。
+Always 将 `Chengdu` 结果写成“部分算法补充 benchmark”而不是“正文主测试面”。
 Always 只允许写：
 
 - `chengdu_scenario_name`
@@ -600,7 +604,7 @@ Always 将 `chengdu_scenario_name` 限制为：
 - `weekend_peak`
 - `weekend_offpeak`
 
-Never 在当前阶段写死 `Chengdu` 的正式结果表、统计图和跨数据集结论。
+Never 在当前阶段写死 `Chengdu` 的完整七算法扩展结果表、统计图和跨数据集结论。
 
 ---
 

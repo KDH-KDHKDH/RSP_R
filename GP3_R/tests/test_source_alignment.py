@@ -34,7 +34,7 @@ def test_chengdu_incidence_matrix_matches_source_shape() -> None:
 
 
 def test_chengdu_single_slot_official_config_loads_shared_smoke_contract() -> None:
-    run_config = load_single_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+    run_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml")
 
     assert run_config.run_name == "chengdu_weekday_peak_single_slot_official"
     assert run_config.scenario_name == "chengdu_weekday_peak"
@@ -69,7 +69,7 @@ def test_root_chengdu_dataset_builds_diagonal_covariance_from_edge_var() -> None
 
 
 def test_root_anaheim_dataset_builds_diagonal_covariance_from_edge_var() -> None:
-    run_config = load_single_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_smoke.yaml")
+    run_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/anaheim_shared_smoke.yaml")
     snapshot = load_source_snapshot(
         run_config.dataset_kind,
         run_config.dataset_options,
@@ -82,22 +82,22 @@ def test_root_anaheim_dataset_builds_diagonal_covariance_from_edge_var() -> None
     assert snapshot.incidence_matrix.shape == (416, 914)
     assert snapshot.mu.shape == (914,)
     assert snapshot.cov.shape == (914, 914)
-    assert snapshot.exact_fallback_allowed is True
+    assert snapshot.exact_fallback_allowed is False
     assert snapshot.cov[0, 1] == 0.0
     assert snapshot.cov[0, 0] > 0.0
 
 
-def test_anaheim_all_to_one_batch_config_loads_eval19_contract() -> None:
+def test_anaheim_shared_50x50_batch_config_loads_eval50_contract() -> None:
     run_config = load_batch_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_50x50_batch.yaml")
 
-    assert run_config.run_name == "anaheim_all_to_one_batch"
-    assert run_config.scenario_name == "anaheim_all_to_one_v1"
+    assert run_config.run_name == "anaheim_shared_50x50_batch"
+    assert run_config.scenario_name == "anaheim_shared_50x50_v1"
     assert run_config.dataset_kind == "root_anaheim_canonical_edges"
-    assert run_config.train_ods_ref == "shared_all_to_one_eval_19"
-    assert run_config.eval_ods_ref == "shared_all_to_one_eval_19"
-    assert len(run_config.od_pairs) == 19
+    assert run_config.train_ods_ref == "shared_train_50"
+    assert run_config.eval_ods_ref == "shared_eval_50"
+    assert len(run_config.od_pairs) == 50
     assert run_config.benchmark is not None
-    assert run_config.benchmark.name == "anaheim_all_to_one_v1"
+    assert run_config.benchmark.name == "anaheim_shared_50x50_v1"
 
 
 def test_resolve_osqp_algebra_accepts_builtin() -> None:
@@ -109,11 +109,23 @@ def test_resolve_osqp_algebra_requires_cuda_backend(monkeypatch: pytest.MonkeyPa
     assert gp3_module._resolve_osqp_algebra("cuosqp") == "builtin"
 
 
+def test_cuda_backend_probe_falls_back_when_setup_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeCudaSolver:
+        def setup(self, **kwargs) -> None:
+            raise ValueError("No GPU detected.")
+
+    monkeypatch.setattr(gp3_module.osqp, "algebra_available", lambda algebra: True if algebra == "cuda" else False)
+    monkeypatch.setattr(gp3_module.osqp, "OSQP", lambda algebra: FakeCudaSolver())
+
+    assert gp3_module._cuda_backend_usable() is False
+    assert gp3_module._resolve_osqp_algebra("cuosqp") == "builtin"
+
+
 def test_chengdu_approximate_run_succeeds() -> None:
     output_path = PROJECT_ROOT / "artifacts" / "tuning" / "test_chengdu_weekday_peak.json"
     if output_path.exists():
         output_path.unlink()
-    run_config = load_single_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak.yaml")
+    run_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/chengdu_weekday_peak.yaml")
     run_config = run_config.__class__(
         mode=run_config.mode,
         run_name=run_config.run_name,
@@ -161,7 +173,7 @@ def test_chengdu_run_path_entrypoint_succeeds() -> None:
     output_path = PROJECT_ROOT / "artifacts" / "tuning" / "test_chengdu_weekday_peak_path_entry.json"
     if output_path.exists():
         output_path.unlink()
-    run_config_path = PROJECT_ROOT / "configs" / "runs" / "chengdu_weekday_peak.yaml"
+    run_config_path = PROJECT_ROOT / "configs" / "legacy" / "runs" / "chengdu_weekday_peak.yaml"
     result = run_single(run_config_path)
 
     assert result["status"] in {"converged", "max_iterations_reached"}

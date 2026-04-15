@@ -1,4 +1,4 @@
-name: anaheim_all_to_one_v1
+name: anaheim_shared_50x50_v1
 dataset:
   kind: root_anaheim_canonical_edges
   edges_path: ../../../data/datasets/anaheim/edges.csv
@@ -6,8 +6,8 @@ dataset:
   covariance_strategy: diagonal_from_edge_cost_var
 od_path: ../../../data/datasets/anaheim/odlists.yaml
 od_mode: multi
-train_ods_ref: shared_all_to_one_eval_19
-eval_ods_ref: shared_all_to_one_eval_19
+train_ods_ref: shared_train_50
+eval_ods_ref: shared_eval_50
 od:
   origin: 4
   destination: 2

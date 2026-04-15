@@ -5,6 +5,7 @@ import io
 from pathlib import Path
 import random
 from time import perf_counter
+from typing import Any
 
 import numpy as np
 import torch
@@ -113,6 +114,7 @@ def run_training_core(
     train_origins: tuple[int, ...] = (),
     eval_origins: tuple[int, ...] = (),
     supplementary_eval_origins: tuple[int, ...] = (),
+    logger: Any | None = None,
 ) -> TrainingRunResult:
     if rsp_type != "LET":
         raise ValueError(f"training_core only supports rsp_type=LET, got {rsp_type}")
@@ -164,6 +166,34 @@ def run_training_core(
         if eval_origin not in reachable_origins:
             raise ValueError(f"eval origin cannot reach destination under current network: {eval_origin} -> {destination}")
 
+    if logger is not None:
+        logger.log(
+            "train_setup",
+            destination=destination,
+            train_origins=list(normalized_train_origins),
+            eval_origins=list(normalized_eval_origins),
+            supplementary_eval_origins=list(supplementary_eval_origins),
+            origin_selection_mode=origin_selection_mode,
+            candidate_origin_count=len(reachable_origins),
+            train_episodes=train_episodes,
+            eval_episodes=episodes,
+            embedding_dim=embedding_dim,
+            batch_size=batch_size,
+            layer_size=layer_size,
+            buffer_size=buffer_size,
+            learning_rate=learning_rate,
+            tau=tau,
+            gamma=gamma,
+            n_step=n_step,
+            num_quantiles=num_quantiles,
+            epsilon_episodes=epsilon_episodes,
+            min_epsilon=min_epsilon,
+            embedding_num_walks=embedding_num_walks,
+            embedding_walk_length=embedding_walk_length,
+            training_device=training_device,
+            online_eval_device=eval_device,
+        )
+
     embedding = Path2Vec(
         env=env,
         dimensions=embedding_dim,
@@ -174,6 +204,14 @@ def run_training_core(
         epsilon=0.01,
         seed=seed,
     )
+    if logger is not None:
+        logger.log(
+            "embedding_ready",
+            backend="upstream_path2vec",
+            dimensions=embedding_dim,
+            num_walks=embedding_num_walks,
+            walk_length=embedding_walk_length,
+        )
     agent = DQNAgent(
         input_size=embedding_dim * 3,
         layer_size=layer_size,
@@ -189,14 +227,26 @@ def run_training_core(
         num_quantiles=num_quantiles,
     )
     train_start = perf_counter()
+    if logger is not None:
+        logger.log("train_start", policy_backend="training_core", total_episodes=train_episodes)
     history = agent.all_train(
         env=env,
         episodes=train_episodes,
         origins=normalized_train_origins,
         epsilon_episodes=epsilon_episodes,
         min_epsilon=min_epsilon,
+        progress_callback=(lambda payload: logger.log("train_episode", **payload)) if logger is not None else None,
     )
     train_time_s = perf_counter() - train_start
+    if logger is not None:
+        logger.log(
+            "train_done",
+            history_length=len(history),
+            train_time_s=train_time_s,
+            last_fraction_loss=(None if not history else history[-1].fraction_loss),
+            last_quantile_loss=(None if not history else history[-1].quantile_loss),
+            last_average_score=(None if not history else history[-1].average_score),
+        )
 
     checkpoint_buffer = io.BytesIO()
     torch.save(
@@ -249,6 +299,18 @@ def run_training_core(
                 precomputed_walk=precomputed_walk,
             )
         )
+        if logger is not None:
+            logger.log(
+                "eval_origin",
+                eval_origin=eval_origin,
+                destination=destination,
+                success_rate=primary_eval_records[-1]["success_rate"],
+                empirical_mean_time=primary_eval_records[-1]["empirical_mean_time"],
+                empirical_std_time=primary_eval_records[-1]["empirical_std_time"],
+                empirical_t_alpha=primary_eval_records[-1]["empirical_t_alpha"],
+                time_budget=primary_eval_records[-1]["time_budget"],
+                selected_edge_ids=list(primary_eval_records[-1]["selected_edge_ids"]),
+            )
     decision_time_s = perf_counter() - decision_start
 
     primary_metric_value = float(
@@ -287,6 +349,17 @@ def run_training_core(
                 sample_seed=seed + int(supplementary_origin) * 1000 + int(destination),
             )
         )
+        if logger is not None:
+            logger.log(
+                "supplementary_eval_origin",
+                eval_origin=int(supplementary_origin),
+                destination=destination,
+                success_rate=supplementary_unseen_eval_records[-1]["success_rate"],
+                empirical_mean_time=supplementary_unseen_eval_records[-1]["empirical_mean_time"],
+                empirical_std_time=supplementary_unseen_eval_records[-1]["empirical_std_time"],
+                empirical_t_alpha=supplementary_unseen_eval_records[-1]["empirical_t_alpha"],
+                time_budget=supplementary_unseen_eval_records[-1]["time_budget"],
+            )
     supplementary_unseen_eval_time_s = perf_counter() - supplementary_started if supplementary_unseen_eval_records else 0.0
     supplementary_unseen_metric_value = (
         float(
@@ -298,6 +371,18 @@ def run_training_core(
     )
 
     training_last_loss = None if not history else float(history[-1].quantile_loss)
+    if logger is not None:
+        logger.log(
+            "eval_done",
+            primary_success_rate=primary_metric_value,
+            primary_empirical_mean=primary_empirical_mean,
+            primary_empirical_std=primary_empirical_std,
+            primary_empirical_t_alpha=primary_empirical_t_alpha,
+            decision_time_s=decision_time_s,
+            supplementary_unseen_metric_value=supplementary_unseen_metric_value,
+            supplementary_unseen_eval_time_s=supplementary_unseen_eval_time_s,
+            selected_origin=int(normalized_train_origins[0]),
+        )
     return TrainingRunResult(
         selected_origin=int(normalized_train_origins[0]),
         destination=int(destination),

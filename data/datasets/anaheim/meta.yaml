@@ -13,9 +13,12 @@ canonical_semantics:
   zone_count: 38
   non_zero_od_count: 1406
   total_od_flow: 104694.4
-  shared_all_to_one_train_18_count: 18
-  shared_all_to_one_eval_19_count: 19
-  shared_all_to_one_destination: 30
+  shared_train_50_count: 50
+  shared_eval_50_count: 50
+  shared_train_primary_destination: 30
+  shared_train_secondary_destination: 38
+  shared_eval_primary_destination: 18
+  shared_eval_secondary_destination: 29
   free_flow_time_source: tntp_public_network
   cost_mean_source: ddp_public_cost_column_aligned_with_fma_and_ge_ddrl
   cost_var_source: ddp_public_sigma_squared
@@ -41,11 +44,11 @@ migration_notes:
 - Maintained runtime projects should read canonical cost_mean, cost_var, cost_std,
   and traversal_probability directly from data/datasets/anaheim/edges.csv instead
   of rebuilding Anaheim edge semantics locally.
-- Maintained Anaheim OD organization now follows one all-to-one contract on destination `30`.
-- Generalization-capable methods should use `shared_all_to_one_train_18` for training and
-  `shared_all_to_one_eval_19` for evaluation.
-- Methods without destination generalization should use `shared_all_to_one_eval_19` for both
-  training and evaluation.
+- "Maintained Anaheim OD organization now follows one near-all-to-one 50 + 50 contract."
+- "shared_train_50 is anchored on destination 30 with a small spillover block on 38."
+- "shared_eval_50 is anchored on destination 18 with a small spillover block on 29."
+- "Generalization-capable methods should use shared_train_50 for training and shared_eval_50 for evaluation."
+- "Methods without destination generalization should use shared_eval_50 for both training and evaluation."
 - Anaheim remains an expansion-tier benchmark family in the current repository phase;
   the current goal is stable root-data access and smoke-path compatibility, not immediate
   comparison admission.

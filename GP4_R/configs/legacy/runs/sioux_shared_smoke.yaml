@@ -1,0 +1,8 @@
+run_name: sioux_shared_smoke
+mode: single
+scenario: ../legacy/scenarios/sioux_shared_smoke.yaml
+preset: gp4_shared_default.yaml
+seed: 0
+output:
+  result_path: GP4_R/artifacts/official/sioux_shared_smoke/result.json
+  log_dir: GP4_R/artifacts/official/sioux_shared_smoke/logs

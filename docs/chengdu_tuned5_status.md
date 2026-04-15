@@ -5,17 +5,17 @@
 - 主调参面：`data/datasets/chengdu/weekday_peak/odlists.yaml -> shared_eval_tuned5`
 - 评测 OD 数：`5`
 - 单 OD `shared_smoke`：只保留为数据流和算法基本效果 sanity
-- 当前仓库里真正面向后续 Chengdu 调参的入口：`*_R/configs/runs/chengdu_weekday_peak_tuned5_official.*`
+- 当前仓库里真正面向后续 Chengdu 补充调参的入口：`*_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.*`（`DDP_R` 仍保留顶层正式历史入口）
 
 ## 2. 已补齐的配置入口
 
 - `DDP_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml`
-- `GP3_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml`
-- `CTD_R/configs/runs/chengdu_weekday_peak_tuned5_official.json`
-- `SEGAC_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml`
-- `FMA_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml`
-- `GP4_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml`
-- `GE_DDRL_R/configs/runs/chengdu_weekday_peak_tuned5_official.yaml`
+- `GP3_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml`
+- `CTD_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.json`
+- `SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml`
+- `FMA_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml`
+- `GP4_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml`
+- `GE_DDRL_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml`
 
 仓库级 comparison scaffold：
 

@@ -5,9 +5,9 @@
 - Maintained formal path uses layered YAML plus the repository-root shared dataset.
 - Single, batch, and matrix entrypoints are in place.
 - Project-side benchmark reports are written under `artifacts/official/benchmarks/`.
-- The maintained shared comparison role is now `sioux_shared_benchmark_batch`, which serves as the project's multi-OD train/eval benchmark over `shared_eval`.
+- The maintained shared comparison role is now `sioux_shared_benchmark_batch`, which serves as the project's multi-OD train/eval benchmark over `shared_train_10 -> shared_eval_10`.
 - `src/segac_r/algo/` now owns the maintained trainer and learner implementation, while root `algo/` is kept only as a compatibility wrapper boundary.
-- The maintained shared-benchmark preset now uses the tuned CPU off-policy settings that improved the shared batch primary metric on `shared_eval`.
+- The maintained shared-benchmark preset now uses the tuned CPU off-policy settings that improved the shared batch primary metric on `shared_eval_10`.
 
 ## Goal
 

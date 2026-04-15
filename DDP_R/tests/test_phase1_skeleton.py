@@ -69,7 +69,7 @@ def test_load_run_config_merges_scenario_and_preset_layers() -> None:
                 "network_path: data/network.csv",
                 "od_path: data/odlists.yaml",
                 "dataset_mode: root_siouxfalls_canonical_edges",
-                "train_ods_ref: shared_eval",
+                "train_ods_ref: shared_train",
                 "eval_ods_ref: shared_eval",
             ]
         ),
@@ -96,7 +96,15 @@ def test_load_run_config_merges_scenario_and_preset_layers() -> None:
     )
     (tmp_path / "data").mkdir(parents=True, exist_ok=True)
     (tmp_path / "data" / "odlists.yaml").write_text(
-        "od_lists:\n  shared_eval:\n    - [1, 3]\n    - [2, 4]\n",
+        (
+            "od_lists:\n"
+            "  shared_train:\n"
+            "    - [1, 3]\n"
+            "    - [2, 4]\n"
+            "  shared_eval:\n"
+            "    - [5, 6]\n"
+            "    - [7, 8]\n"
+        ),
         encoding="utf-8",
     )
     config_path.write_text(
@@ -134,7 +142,7 @@ def test_load_run_config_merges_scenario_and_preset_layers() -> None:
     assert config.scenario_name == "demo"
     assert config.dataset_mode == "root_siouxfalls_canonical_edges"
     assert config.od_mode == "multi"
-    assert config.od_pairs == ((1, 3), (2, 4))
+    assert config.od_pairs == ((1, 3), (2, 4), (5, 6), (7, 8))
     assert config.benchmark is not None
     assert config.benchmark.name == "siouxfalls_shared_v1"
     shutil.rmtree(tmp_path)
@@ -188,21 +196,36 @@ def test_load_network_table_reads_root_anaheim_edges_csv() -> None:
 
 
 def test_load_run_config_reads_shared_siouxfalls_root_contract() -> None:
-    config = load_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_smoke.yaml")
+    config = load_run_config(PROJECT_ROOT / "configs/legacy/runs/siouxfalls_shared_smoke.yaml")
     assert config.scenario_name == "siouxfalls_shared_v1"
     assert config.network_path.name == "edges.csv"
     assert config.od_path.name == "odlists.yaml"
     assert config.dataset_mode == "root_siouxfalls_canonical_edges"
     assert config.od_mode == "single"
-    assert config.train_ods_ref == "shared_all_to_one_20"
-    assert config.eval_ods_ref == "shared_all_to_one_20"
-    assert config.od_pairs == ((14, 22),)
+    assert config.train_ods_ref == "shared_train_10"
+    assert config.eval_ods_ref == "shared_eval_10"
+    assert config.od_pairs == ((18, 22),)
     assert config.benchmark is not None
     assert config.benchmark.metric_name == "empirical_mean_std_objective"
 
 
+def test_load_run_config_reads_maintained_siouxfalls_batch_contract() -> None:
+    config = load_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_batch.yaml")
+    assert config.scenario_name == "siouxfalls_shared_v1"
+    assert config.dataset_mode == "root_siouxfalls_canonical_edges"
+    assert config.od_mode == "multi"
+    assert config.train_ods_ref == "shared_train_10"
+    assert config.eval_ods_ref == "shared_eval_10"
+    assert config.od_pairs is not None
+    assert len(config.od_pairs) == 20
+    assert config.od_pairs[0] == (4, 22)
+    assert config.od_pairs[-1] == (16, 22)
+    assert config.benchmark is not None
+    assert config.benchmark.name == "siouxfalls_shared_v1"
+
+
 def test_load_run_config_reads_root_chengdu_contract() -> None:
-    config = load_run_config(PROJECT_ROOT / "configs/runs/chengdu_smoke.yaml")
+    config = load_run_config(PROJECT_ROOT / "configs/legacy/runs/chengdu_smoke.yaml")
     assert config.scenario_name == "chengdu_weekend_offpeak"
     assert config.network_path.name == "edges.csv"
     assert config.network_path.parent.name == "weekend_offpeak"
@@ -212,7 +235,7 @@ def test_load_run_config_reads_root_chengdu_contract() -> None:
 
 
 def test_load_run_config_reads_root_anaheim_contract() -> None:
-    config = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_smoke.yaml")
+    config = load_run_config(PROJECT_ROOT / "configs/legacy/runs/anaheim_shared_smoke.yaml")
     assert config.scenario_name == "anaheim_shared_v1"
     assert config.network_path.name == "edges.csv"
     assert config.network_path.parent.name == "anaheim"
@@ -226,21 +249,23 @@ def test_load_run_config_reads_root_anaheim_contract() -> None:
     assert config.benchmark.name == "anaheim_shared_v1"
 
 
-def test_load_run_config_reads_root_anaheim_all_to_one_batch_contract() -> None:
+def test_load_run_config_reads_root_anaheim_shared_50x50_batch_contract() -> None:
     config = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_50x50_batch.yaml")
-    assert config.scenario_name == "anaheim_all_to_one_v1"
+    assert config.scenario_name == "anaheim_shared_50x50_v1"
     assert config.dataset_mode == "root_anaheim_canonical_edges"
     assert config.od_mode == "multi"
-    assert config.train_ods_ref == "shared_all_to_one_eval_19"
-    assert config.eval_ods_ref == "shared_all_to_one_eval_19"
+    assert config.train_ods_ref == "shared_train_50"
+    assert config.eval_ods_ref == "shared_eval_50"
     assert config.od_pairs is not None
-    assert len(config.od_pairs) == 19
+    assert len(config.od_pairs) == 100
+    assert config.od_pairs[0] == (1, 30)
+    assert config.od_pairs[-1] == (13, 29)
     assert config.benchmark is not None
-    assert config.benchmark.name == "anaheim_all_to_one_v1"
+    assert config.benchmark.name == "anaheim_shared_50x50_v1"
 
 
 def test_load_run_config_reads_chengdu_single_slot_official_contract() -> None:
-    config = load_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+    config = load_run_config(PROJECT_ROOT / "configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml")
     assert config.scenario_name == "chengdu_weekday_peak_single_slot_official"
     assert config.network_path.name == "edges.csv"
     assert config.od_mode == "single"
@@ -377,7 +402,7 @@ def test_run_monte_carlo_keeps_failure_penalty_out_of_formal_metrics() -> None:
 def test_runner_writes_benchmark_report_for_shared_single() -> None:
     tmp_path = _make_local_tmp_dir()
     try:
-        base_config = load_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_smoke.yaml")
+        base_config = load_run_config(PROJECT_ROOT / "configs/legacy/runs/siouxfalls_shared_smoke.yaml")
         result_root = tmp_path / "benchmarks" / "siouxfalls_shared_v1" / "sioux_shared_smoke"
         config = replace(
             base_config,
@@ -389,7 +414,7 @@ def test_runner_writes_benchmark_report_for_shared_single() -> None:
         assert result["scenario"] == "siouxfalls_shared_v1"
         assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
         assert result["metric_name"] == "empirical_mean_std_objective"
-        assert result["origin"] == 14
+        assert result["origin"] == 18
         assert result["destination"] == 22
         assert result["empirical_mean_std_objective"] == pytest.approx(result["empirical_mean"] + result["zeta"] * result["empirical_std"])
         assert result["mean_std_objective_source"] == "successful_rollout_mean_plus_zeta_std"
@@ -569,7 +594,7 @@ def test_fit_policy_requires_both_value_and_policy_thresholds(monkeypatch: pytes
 
 
 def test_load_matrix_config_resolves_shared_scenario_refs() -> None:
-    matrix_config = load_matrix_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_matrix.yaml")
+    matrix_config = load_matrix_config(PROJECT_ROOT / "configs/legacy/runs/siouxfalls_shared_matrix.yaml")
     assert matrix_config.matrix_name == "sioux_shared_benchmark_matrix"
     assert matrix_config.output_root.name == "sioux_shared_benchmark_matrix"
     assert matrix_config.scenarios[0].dataset_mode == "root_siouxfalls_canonical_edges"

@@ -1,0 +1,12 @@
+run_name: sioux_single_smoke
+execution_mode: single
+scenario: ../legacy/scenarios/sioux_single_smoke.yaml
+preset: ../legacy/presets/segac_single_smoke.yaml
+seed: 0
+output:
+  result_path: SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_single_smoke/result.json
+  log_dir: SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_single_smoke/logs
+  ckpt_dir: SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_single_smoke/checkpoints
+  log_name_pattern: "{run_name}_{mode}_{ts}.log"
+  ckpt_name_pattern: "{run_name}_{mode}.pt"
+  tee_stderr: true

@@ -40,6 +40,7 @@ Never assume the current shell is already on the correct interpreter.
 Always run projects from `scripts/` with layered configs in `configs/runs/`.
 Always keep formal outputs in `artifacts/official/` and tuning outputs in `artifacts/tuning/`.
 Never introduce new formal output paths outside those directories.
+Never add or restore repository-root one-click batch launchers; root `scripts/` is for repository utilities, not formal experiment orchestration.
 Always admit new shared-benchmark projects through maintained comparison track configs and the repository-wide total table in the same update.
 Always keep shared-benchmark cross-project metadata explicit through stable track metadata such as `benchmark_name` and `benchmark_family`.
 
@@ -150,6 +151,7 @@ User-specific collaboration habits:
 - The user prefers final deliverables over frequent partial handoffs, unless a blocking issue appears.
 - The user wants repository-level tasks, goals, and next-step execution order written into `guide.md`.
 - The user wants personal habits, project rules, and collaboration constraints written into `AGENTS.md`.
+- When reading papers, cache the merged result in `docs/PAPER_NOTES.md` and keep unpacked auxiliary notes in `MyPaper/docs/paper_zip_extracted/` so the same PDFs do not need to be reopened repeatedly.
 - When those rules change, you must update the related repository docs in the same batch rather than leaving the change local to one file.
 - Unless the user explicitly asks for intermediate artifacts, prefer progressing quietly and only presenting the final deliverable.
 
@@ -185,10 +187,10 @@ Current completed state:
 Current next goal:
 
 1. Keep `SiouxFalls` as the default shared benchmark surface and current audited source of truth.
-2. Use the existing `Chengdu weekday_peak single_slot` delivery as the launch point for the next broader Chengdu run, tuning, and scientific comparison phase.
+2. Keep `Anaheim` as the thesis-side second main benchmark and treat `Chengdu` only as a supplementary benchmark surface for algorithms with credible public paths.
 3. Keep all benchmark metadata, docs, and validation commands aligned to the root `uv` environment instead of machine-local conda names.
 4. Continue reducing project-specific comparison glue by making project outputs clearer instead of adding comparison-side patches.
-5. Keep the shared-benchmark total table and the default shared batch comparison surface maintained as new Chengdu evidence is added.
+5. Keep the shared-benchmark total table and the default shared batch comparison surface maintained while supplementary Chengdu evidence is added selectively.
 
 ## Handoff Rules
 

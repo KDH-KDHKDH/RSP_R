@@ -12,7 +12,7 @@ reproduction before admitting a project into the repository baseline.
 
 The repository has already completed these milestones on the current baseline:
 
-- All seven `*_R` projects expose formal `single / batch / matrix` entrypoints.
+- All seven `*_R` projects now keep only `SiouxFalls / Anaheim` batch configs at top-level, while `single / matrix / Chengdu` fall back to `configs/legacy/`.
 - `SEGAC_R` matrix support is implemented and no longer a placeholder step.
 - `GP4_R` and `GE_DDRL_R` are admitted into formal repository comparison.
 - `comparison/` now writes both per-track outputs and repository-wide total-table outputs.

@@ -1,0 +1,7 @@
+algorithm: GP4
+mode_variant: gaussian_gp4
+zeta: 1.05
+sampling_count: 4
+backbone_sample_count: 2
+evaluation_samples: 8
+max_rollout_steps: 64

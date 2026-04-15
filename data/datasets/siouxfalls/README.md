@@ -15,17 +15,19 @@ Current canonical summary:
 - directed edge count: `76`
 - non-zero OD rows: `528`
 - total OD flow: `360600.0`
-- canonical OD lists: `shared_smoke`, `shared_eval`, `learning_single_od`, `fma_public`
+- canonical OD lists: `shared_smoke`, `shared_train_10`, `shared_eval_10`
 
 Current teaching-default sample:
 
 - `shared_smoke` is retained for smoke validation only.
-- `shared_eval` is the current tuned shared-default train/eval list for the maintained seven-project comparison surface and now keeps five ODs: `1->24`, `2->13`, `6->20`, `8->16`, and `10->22`.
-- `siouxfalls_shared_v1` now uses this tuned five-OD surface as the maintained comparison baseline.
-- `CTD_R` now reads the first OD in `single` mode and aggregates the full shared-eval list in its maintained batch benchmark path.
-- `SEGAC_R` reads the first OD in `single` mode and the full list in `multi` mode.
-- `FMA_R` reads the first OD in `single` mode and summarizes the full shared-eval list in its maintained batch benchmark path.
-- `GP4_R` reads the first OD in `single` mode and aggregates the full shared-eval list in its maintained batch benchmark path.
+- `shared_train_10` and `shared_eval_10` now define the only maintained formal Sioux OD contract.
+- The formal contract remains as all-to-one on destination `22`.
+- All seven top-level maintained batch scenarios now record `shared_train_10 -> shared_eval_10`.
+- Different runners materialize that split contract differently:
+  - `DDP_R / GP3_R`: merged `20`-OD batch surface
+  - `CTD_R`: repeated single-OD child runs over the same split surface
+  - `SEGAC_R / GE_DDRL_R`: split train/eval directly
+  - `FMA_R / GP4_R`: public batch summaries still materialize the eval-side `10` ODs only
 - The current shared-default evaluation budget is `LET mean cost * 1.05`.
 
 Current migration sources:

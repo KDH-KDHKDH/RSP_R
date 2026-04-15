@@ -2,7 +2,7 @@
 
 ## Current Status
 
-- Maintained formal path keeps `single / batch / matrix` entrypoints for root-canonical `chengdu` and shared `SiouxFalls`.
+- Maintained top-level formal configs now keep `SiouxFalls` and `Anaheim` batch entrypoints only; `single / matrix / Chengdu` live under `configs/legacy/`.
 - The maintained shared `SiouxFalls` path now reads repository-root canonical `data/datasets/siouxfalls/edges.csv` plus shared OD definitions from `data/datasets/siouxfalls/odlists.yaml`.
 - Formal shared benchmark outputs are written under `artifacts/official/benchmarks/siouxfalls_shared_v1/`.
 - `DDP_R` now exposes one project-side shared batch benchmark report for the default repository comparison surface with `task_family = CTP`, `primary_metric_name = empirical_mean_std_objective`, and `competitive_ratio` as the single public DDP-specific companion metric.

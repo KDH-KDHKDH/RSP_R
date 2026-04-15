@@ -95,13 +95,13 @@
 已执行并通过的关键验证：
 
 ```bash
-uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
-uv run python FMA_R/scripts/run_single.py FMA_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
-uv run python GP4_R/scripts/run_single.py GP4_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
-uv run python GE_DDRL_R/scripts/run_single.py GE_DDRL_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
-uv run python CTD_R/scripts/run_single.py CTD_R/configs/runs/chengdu_weekday_peak_single_slot_official.json
+uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python FMA_R/scripts/run_single.py FMA_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python GP4_R/scripts/run_single.py GP4_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python GE_DDRL_R/scripts/run_single.py GE_DDRL_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python CTD_R/scripts/run_single.py CTD_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.json
 uv run python DDP_R/scripts/run_single.py DDP_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
-uv run python GP3_R/scripts/run_single.py GP3_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python GP3_R/scripts/run_single.py GP3_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml
 uv run python -m pytest -q test_replication_layout.py
 uv run python -m pytest -q comparison/tests/test_runner.py comparison/tests/test_run_all_tracks.py
 ```
@@ -110,7 +110,7 @@ uv run python -m pytest -q comparison/tests/test_runner.py comparison/tests/test
 
 当前仓库已经从“只有 2 个项目能跑 Chengdu 单时段”推进到：
 
-- 7 个项目全部具备 `Chengdu weekday_peak single_slot official` 正式入口
+- 7 个项目全部保留 `Chengdu weekday_peak single_slot official` 补充入口；除 `DDP_R` 外，其余项目当前统一放在 `configs/legacy/`
 - 7 个项目全部成功写出项目侧正式结果
 - comparison 已具备对应的只读聚合 track
 

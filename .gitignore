@@ -5,6 +5,7 @@ Thumbs.db
 .idea/
 
 # Local tool state
+.codex
 .paper/
 .trae/
 .venv/

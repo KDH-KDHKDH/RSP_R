@@ -1,0 +1,11 @@
+run_name: chengdu_weekday_peak_single_slot_tuned_official
+mode: single
+scenario: ../legacy/scenarios/chengdu_weekday_peak_single_slot_official.yaml
+preset: ../legacy/presets/ge_ddrl_chengdu_single_tuning_candidate_a.yaml
+benchmark:
+  name: chengdu_weekday_peak_single_slot_tuned_v1
+  family: chengdu_single_slot
+  metric_name: empirical_sota_at_T
+output:
+  result_path: GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/result.json
+  log_dir: GE_DDRL_R/artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_tuned_v1/chengdu_weekday_peak_single_slot_tuned_official/logs

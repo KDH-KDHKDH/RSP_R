@@ -47,3 +47,5 @@ def test_canonical_anaheim_demand_and_odlists_match_50_plus_50_contract() -> Non
     train_destinations = {pair[1] for pair in od_payload["od_lists"]["shared_train_50"]}
     eval_destinations = {pair[1] for pair in od_payload["od_lists"]["shared_eval_50"]}
     assert train_destinations.isdisjoint(eval_destinations)
+    assert train_destinations == {30, 38}
+    assert eval_destinations == {18, 29}

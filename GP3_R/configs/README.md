@@ -33,8 +33,9 @@ Shared formal `SiouxFalls` contract:
 - `graph source = ../../../data/datasets/siouxfalls/edges.csv`
 - `od source = ../../../data/datasets/siouxfalls/odlists.yaml`
 - `od_mode = single | multi`
-- `train_ods_ref = shared_all_to_one_20`
-- `eval_ods_ref = shared_all_to_one_20`
+- `train_ods_ref = shared_train_10`
+- `eval_ods_ref = shared_eval_10`
+- maintained `multi` runs now resolve `train_ods_ref + eval_ods_ref` directly, so the Sioux batch surface runs `20` ODs and the Anaheim batch surface runs `100` ODs
 - shared benchmark outputs now write to `artifacts/official/benchmarks/siouxfalls_shared_v1/<run_name>/`
 - shared benchmark reports keep `metric_name = empirical_mean_std_objective`
 - shared benchmark reports keep `mean_std_objective_source` visible on the public row

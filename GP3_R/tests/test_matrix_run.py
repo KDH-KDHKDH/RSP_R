@@ -37,7 +37,7 @@ def _test_output_config(name_token: str) -> OutputConfig:
 
 
 def test_run_matrix_smoke_writes_summary_and_batch_outputs() -> None:
-    base_config = load_matrix_run_config(PROJECT_ROOT / "configs/runs/template_matrix_smoke.yaml")
+    base_config = load_matrix_run_config(PROJECT_ROOT / "configs/legacy/runs/template_matrix_smoke.yaml")
     run_config = replace(
         base_config,
         output_root=_prepare_output_root("test_matrix"),
@@ -53,7 +53,7 @@ def test_run_matrix_smoke_writes_summary_and_batch_outputs() -> None:
     assert sioux_row["source_dataset_name"] == "SiouxFalls"
     assert result["runtime"]["event_log_path"].endswith(".jsonl")
     assert all(Path(row["batch_json"]).is_file() for row in result["rows"])
-    shared_summary = load_matrix_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_matrix.yaml")
+    shared_summary = load_matrix_run_config(PROJECT_ROOT / "configs/legacy/runs/siouxfalls_shared_matrix.yaml")
     shared_run_config = replace(
         shared_summary,
         output_root=_prepare_output_root("test_shared_matrix"),
@@ -67,7 +67,7 @@ def test_run_matrix_smoke_writes_summary_and_batch_outputs() -> None:
 
 
 def test_run_matrix_rejects_resume_runtime() -> None:
-    base_config = load_matrix_run_config(PROJECT_ROOT / "configs/runs/template_matrix_smoke.yaml")
+    base_config = load_matrix_run_config(PROJECT_ROOT / "configs/legacy/runs/template_matrix_smoke.yaml")
     run_config = replace(
         base_config,
         output_root=_prepare_output_root("test_matrix_invalid"),

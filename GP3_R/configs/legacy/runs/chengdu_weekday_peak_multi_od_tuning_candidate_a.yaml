@@ -1,0 +1,10 @@
+mode: batch
+run_name: chengdu_weekday_peak_multi_od_tuning_candidate_a
+scenario: ../scenarios/chengdu_weekday_peak_multi_od_eval100.yaml
+preset: ../../presets/gp3_default.yaml
+od_mode: multi
+gap_tolerance: 0.02
+max_iterations: 60
+output_path: ../../artifacts/tuning/chengdu_weekday_peak_multi_od/gp3_candidate_a.json
+output:
+  log_dir: ../../artifacts/tuning/chengdu_weekday_peak_multi_od/logs

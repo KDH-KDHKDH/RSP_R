@@ -121,6 +121,29 @@ def extract_policy_path(
     return None, "dead_end"
 
 
+def export_policy_path_from_q(
+    graph: DirectedGraph,
+    q_table: dict[int, float],
+    zeta: float,
+    max_steps: int,
+) -> tuple[PathMetrics | None, str]:
+    greedy_path, _ = extract_policy_path(
+        graph=graph,
+        q_table=q_table,
+        zeta=zeta,
+        max_steps=max_steps,
+    )
+    if greedy_path is not None:
+        return greedy_path, "greedy_policy_on_mean_q"
+    try:
+        shortest_path = shortest_path_by_edge_cost(graph=graph, edge_costs=q_table, zeta=zeta)
+    except ValueError:
+        shortest_path = None
+    if shortest_path is not None:
+        return shortest_path, "shortest_path_on_mean_q_fallback_after_dead_end"
+    return None, "dead_end"
+
+
 def diagnostic_fallback_path(
     graph: DirectedGraph,
     q_table: dict[int, float],
@@ -601,7 +624,7 @@ def run_algorithm_suite(
             edge_id: mean_final_q["mean"][index] + zeta * _safe_sqrt(variance_final_q["mean"][index])
             for index, edge_id in enumerate(mean_final_q["edge_ids"])
         }
-        mean_policy_path, mean_policy_path_mode = extract_policy_path(
+        diagnostic_mean_greedy_path, _ = extract_policy_path(
             graph=graph,
             q_table=mean_q_table,
             zeta=zeta,
@@ -611,6 +634,12 @@ def run_algorithm_suite(
             graph=graph,
             q_table=mean_q_table,
             zeta=zeta,
+        )
+        mean_policy_path, mean_policy_path_mode = export_policy_path_from_q(
+            graph=graph,
+            q_table=mean_q_table,
+            zeta=zeta,
+            max_steps=max_steps,
         )
         final_policy_objective = (
             mean_policy_path.objective_value
@@ -627,6 +656,7 @@ def run_algorithm_suite(
             "final_path_extraction_mode": mean_policy_path_mode,
             "final_path_from_mean_q": path_to_dict(mean_policy_path),
             "diagnostic_shortest_path_on_mean_q": path_to_dict(diagnostic_mean_fallback_path),
+            "diagnostic_greedy_policy_on_mean_q": path_to_dict(diagnostic_mean_greedy_path),
             "final_policy_objective": final_policy_objective,
             "final_policy_is_valid": mean_policy_path is not None,
             "final_q_mean": mean_final_q,

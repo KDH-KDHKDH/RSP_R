@@ -277,6 +277,7 @@ class DQNAgent:
         origins: tuple[int, ...],
         epsilon_episodes: int,
         min_epsilon: float,
+        progress_callback=None,
     ) -> list[TrainingHistoryEntry]:
         if not origins:
             raise ValueError("origins must be non-empty")
@@ -286,7 +287,8 @@ class DQNAgent:
         eps = 1.0
         i_episode = 1
         origin_index = 0
-        state = env.reset(state=origins[origin_index])
+        current_origin = int(origins[origin_index])
+        state = env.reset(state=current_origin)
         score = 0.0
 
         while i_episode <= episodes:
@@ -313,11 +315,25 @@ class DQNAgent:
                             average_score=float(np.mean(scores_window)),
                         )
                     )
+                if progress_callback is not None:
+                    progress_callback(
+                        {
+                            "episode": int(i_episode),
+                            "origin": current_origin,
+                            "score": float(score),
+                            "average_score": float(np.mean(scores_window)),
+                            "epsilon": float(eps),
+                            "fraction_loss": None if frac_loss is None else float(frac_loss),
+                            "quantile_loss": None if loss is None else float(loss),
+                            "replay_size": len(self.memory),
+                        }
+                    )
                 if i_episode % 100 == 0:
                     self.embedding_model.soft_update(tau=0.01)
                 i_episode += 1
                 origin_index = (origin_index + 1) % len(origins)
-                state = env.reset(state=origins[origin_index])
+                current_origin = int(origins[origin_index])
+                state = env.reset(state=current_origin)
                 score = 0.0
         return history
 

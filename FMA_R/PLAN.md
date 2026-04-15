@@ -2,19 +2,17 @@
 
 ## Current Status
 
-- Maintained formal path uses shared-dataset `SiouxFalls` configs only.
-- Single, batch, and matrix entrypoints are in place.
-- Project-side benchmark reports are written under `artifacts/official/benchmarks/`.
-- The maintained shared comparison role is now `sioux_shared_benchmark_batch`, which summarizes the shared-eval reference-plus-reproduction flow into one public batch row.
+- Top-level `configs/` now keeps only the formal `SiouxFalls` and `Anaheim` batch entrypoints.
+- Smoke, matrix, and Chengdu configs now live under `configs/legacy/`.
+- The maintained benchmark contract is `shared_train_10 -> shared_eval_10` for `SiouxFalls` and `shared_train_50 -> shared_eval_50` for `Anaheim`.
+- `FMA_R` remains a non-learning reference/reproduction comparison path; published batch rows still summarize the eval-side OD set.
 
 ## Goal
 
-- Keep `FMA_R` as the reference-style non-learning sample that still plugs into the shared benchmark surface.
+- Keep `FMA_R` as the reference-style non-learning sample on the shared benchmark surface.
 - Keep the paper's reference-versus-reproduction structure explicit while standardizing outputs and shared-data loading.
-- Keep comparison integration read-only and benchmark-report driven.
 
 ## Next Steps
 
-- Continue trimming obsolete local configs and artifacts when they fall out of the maintained path.
-- Keep only the integration tests needed for single, batch, and matrix formal entrypoints.
-- Keep documentation aligned with the shared root dataset and the simplified formal contract.
+- Keep docs and scaffold tests aligned with the `formal top-level / legacy fallback` layout.
+- Preserve the small audit surface and avoid adding new formal wrappers.

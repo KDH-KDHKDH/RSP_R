@@ -1,0 +1,12 @@
+run_name: chengdu_weekday_peak_multi_od_official
+execution_mode: batch
+scenario: ../legacy/scenarios/chengdu_weekday_peak_multi_od_official.yaml
+preset: ../legacy/presets/segac_chengdu_multi_od_default.yaml
+seed: 0
+output:
+  result_path: SEGAC_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/result.json
+  log_dir: SEGAC_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/logs
+  ckpt_dir: SEGAC_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/checkpoints
+  log_name_pattern: "{run_name}_{mode}_{ts}.log"
+  ckpt_name_pattern: "{run_name}_{mode}.pt"
+  tee_stderr: true

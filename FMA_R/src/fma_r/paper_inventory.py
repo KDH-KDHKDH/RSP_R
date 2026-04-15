@@ -11,9 +11,8 @@ PAPER_INVENTORY = {
         "src/fma_r/algo/fma.py",
     ],
     "maintained_runs": [
-        "configs/runs/sioux_shared_smoke.yaml",
         "configs/runs/sioux_shared_benchmark_batch.yaml",
-        "configs/runs/sioux_shared_benchmark_matrix.yaml",
+        "configs/runs/anaheim_shared_50x50_batch.yaml",
     ],
     "baseline_modules": [
         "fma.py",

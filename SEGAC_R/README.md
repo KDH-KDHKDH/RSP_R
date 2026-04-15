@@ -25,14 +25,23 @@
 ## Formal Entrypoints
 
 ```bash
-uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/runs/sioux_single_smoke.yaml
-uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
 uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml
-uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/sioux_batch_smoke.yaml
-uv run python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/runs/sioux_shared_benchmark_matrix.yaml
+uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/anaheim_shared_50x50_batch.yaml
 ```
 
-The formal shared comparison entry is `sioux_shared_benchmark_batch`, which trains and evaluates on the shared `shared_eval` OD set and writes one batch benchmark report for repository-level comparison.
+Legacy entrypoints:
+
+```bash
+uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/legacy/runs/sioux_single_smoke.yaml
+uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/legacy/runs/anaheim_single_smoke.yaml
+uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/legacy/runs/sioux_batch_smoke.yaml
+uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml
+uv run python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/legacy/runs/sioux_shared_benchmark_matrix.yaml
+uv run python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/legacy/runs/template_matrix_smoke.yaml
+```
+
+The formal shared comparison entry is `sioux_shared_benchmark_batch`, which trains on `shared_train_10`, evaluates on `shared_eval_10`, and writes one batch benchmark report for repository-level comparison.
 The maintained Chengdu public path is `chengdu_weekday_peak_single_slot_official`, which now reads the scenario-flat `data/datasets/chengdu/weekday_peak/edges.csv` plus sibling `odlists.yaml`.
 This batch path is the maintained multi-OD learning benchmark for the current repository comparison surface.
 The maintained shared-benchmark preset now uses one warm-start epoch, stronger off-policy updates, and enabled early stop after the tuning pass that improved the project-side shared batch metric.

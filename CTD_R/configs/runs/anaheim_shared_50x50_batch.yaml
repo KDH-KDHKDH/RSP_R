@@ -1,7 +1,7 @@
 mode: batch
 run_name: anaheim_shared_50x50_batch
 scenario: ../scenarios/anaheim_shared_50x50_batch.yaml
-preset: ../presets/sioux_compare_medium.yaml
+preset: ../presets/anaheim_default.yaml
 output_path: ../../artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch/result.json
 output:
   log_dir: ../../artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch/logs

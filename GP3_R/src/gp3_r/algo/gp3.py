@@ -5,6 +5,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 import osqp
+from osqp.interface import OSQPException
 from scipy import sparse
 
 from gp3_r.eval.network import NetworkData, PathMetrics, edge_vector_array, enumerate_simple_paths, path_metrics_from_edge_ids, shortest_path, shortest_path_between
@@ -350,7 +351,7 @@ def _resolve_solver_runtime(solver_backend: str) -> SolverRuntime:
             osqp_algebra="builtin",
         )
     if solver_backend == "cuosqp":
-        if not osqp.algebra_available("cuda"):
+        if not _cuda_backend_usable():
             return SolverRuntime(
                 requested_backend="cuosqp",
                 resolved_backend="osqp",
@@ -366,6 +367,24 @@ def _resolve_solver_runtime(solver_backend: str) -> SolverRuntime:
             osqp_algebra="cuda",
         )
     raise ValueError(f"unsupported solver_backend: {solver_backend}")
+
+
+def _cuda_backend_usable() -> bool:
+    if not osqp.algebra_available("cuda"):
+        return False
+    probe_solver = osqp.OSQP(algebra="cuda")
+    try:
+        probe_solver.setup(
+            P=sparse.csc_matrix([[1.0]]),
+            q=np.asarray([0.0], dtype=float),
+            A=sparse.csc_matrix([[1.0]]),
+            l=np.asarray([0.0], dtype=float),
+            u=np.asarray([1.0], dtype=float),
+            verbose=False,
+        )
+    except (OSQPException, ValueError):
+        return False
+    return True
 
 
 def _decompose_relaxed_solution(network: NetworkData, relaxed_solution: np.ndarray, threshold: float = 0.01) -> List[PathMetrics]:

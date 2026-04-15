@@ -1,0 +1,12 @@
+run_name: chengdu_weekday_peak_single_slot_tuning_candidate_b
+execution_mode: single
+scenario: ../legacy/scenarios/chengdu_weekday_peak_single_slot_official.yaml
+preset: ../legacy/presets/segac_chengdu_single_tuning_candidate_b.yaml
+seed: 0
+output:
+  result_path: SEGAC_R/artifacts/tuning/chengdu_weekday_peak_single_slot/segac_candidate_b.json
+  log_dir: SEGAC_R/artifacts/tuning/chengdu_weekday_peak_single_slot/logs
+  ckpt_dir: SEGAC_R/artifacts/tuning/chengdu_weekday_peak_single_slot/checkpoints
+  log_name_pattern: "{run_name}_{mode}_{ts}.log"
+  ckpt_name_pattern: "{run_name}_{mode}.pt"
+  tee_stderr: true

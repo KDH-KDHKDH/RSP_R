@@ -163,7 +163,7 @@ def _load_root_anaheim_dataset(options: Mapping[str, object]) -> DatasetSnapshot
         incidence_matrix=incidence_matrix,
         mu=mu,
         cov=np.diag(np.asarray(variances, dtype=float)),
-        exact_fallback_allowed=True,
+        exact_fallback_allowed=False,
     )
 
 

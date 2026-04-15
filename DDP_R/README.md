@@ -12,7 +12,7 @@
 ## Current Status
 
 - Current rating: `Partial Reproduction`
-- Formal entrypoints: `single / batch / matrix`
+- Formal entrypoints: top-level `batch` only; `single / matrix / Chengdu` live under `configs/legacy/`
 - Comparison status: admitted on the default repository-level shared `siouxfalls_shared_v1` surface through one project-side shared batch benchmark report
 - Current Chengdu comparison contract:
   - `dataset_mode = root_chengdu_canonical_edges`
@@ -36,33 +36,34 @@ uv run python -V
 ## Formal Entrypoints
 
 ```bash
-uv run python DDP_R/scripts/run_single.py DDP_R/configs/runs/chengdu_smoke.yaml
-uv run python DDP_R/scripts/run_single.py DDP_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
-uv run python DDP_R/scripts/run_batch.py DDP_R/configs/runs/chengdu_batch.yaml
-uv run python DDP_R/scripts/run_matrix.py DDP_R/configs/runs/chengdu_matrix.yaml
-uv run python DDP_R/scripts/run_single.py DDP_R/configs/runs/siouxfalls_shared_smoke.yaml
 uv run python DDP_R/scripts/run_batch.py DDP_R/configs/runs/siouxfalls_shared_batch.yaml
-uv run python DDP_R/scripts/run_matrix.py DDP_R/configs/runs/siouxfalls_shared_matrix.yaml
+uv run python DDP_R/scripts/run_batch.py DDP_R/configs/runs/anaheim_shared_50x50_batch.yaml
 ```
 
-The formal shared comparison entry is `sioux_shared_benchmark_batch`, which runs the shared `shared_eval` OD set on the maintained DDP batch path, writes one project-side benchmark report, and keeps the DDP `Mean-Std CTP` contract.
+The formal shared comparison entry is `sioux_shared_benchmark_batch`, which now runs the maintained merged `shared_train_10 + shared_eval_10` OD surface on the DDP batch path for a total of `20` ODs, writes one project-side benchmark report, and keeps the DDP `Mean-Std CTP` contract.
+The maintained Anaheim batch path now likewise merges `shared_train_50 + shared_eval_50` for a total of `100` ODs.
 Its formal primary metric is `empirical_mean_std_objective`, computed per OD from successful rollout `mean + zeta * std` and then averaged equally across the shared OD set.
 `competitive_ratio` remains public as the single DDP-specific companion metric.
 Failure trajectories are now decoupled from the formal cost metric: `failure_rate` plus penalized-failure audit statistics stay in audit fields, while the public `empirical_mean/std/objective` fields only aggregate successful trajectories.
 The pooled all-rollout diagnostic is retained only in `native_metrics`; it is an audit field, not a formal primary metric.
 
-Retained Chengdu comparison runs:
+Legacy runs:
 
 ```bash
-uv run python DDP_R/scripts/run_single.py DDP_R/configs/runs/chengdu_compare_zeta_1.yaml
-uv run python DDP_R/scripts/run_single.py DDP_R/configs/runs/chengdu_compare_zeta_5.yaml
-uv run python DDP_R/scripts/run_single.py DDP_R/configs/runs/chengdu_compare_zeta_10.yaml
+uv run python DDP_R/scripts/run_single.py DDP_R/configs/legacy/runs/chengdu_smoke.yaml
+uv run python DDP_R/scripts/run_single.py DDP_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python DDP_R/scripts/run_batch.py DDP_R/configs/legacy/runs/chengdu_batch.yaml
+uv run python DDP_R/scripts/run_matrix.py DDP_R/configs/legacy/runs/chengdu_matrix.yaml
+uv run python DDP_R/scripts/run_single.py DDP_R/configs/legacy/runs/siouxfalls_shared_smoke.yaml
+uv run python DDP_R/scripts/run_matrix.py DDP_R/configs/legacy/runs/siouxfalls_shared_matrix.yaml
+uv run python DDP_R/scripts/run_single.py DDP_R/configs/legacy/runs/chengdu_compare_zeta_1.yaml
+uv run python DDP_R/scripts/run_single.py DDP_R/configs/legacy/runs/chengdu_compare_zeta_5.yaml
+uv run python DDP_R/scripts/run_single.py DDP_R/configs/legacy/runs/chengdu_compare_zeta_10.yaml
 ```
 
 ## Data And Outputs
 
-- Chengdu formal public runs now read [`../data/datasets/chengdu/`](../data/datasets/chengdu/), with the maintained weekday-peak public surface standardized at [`weekday_peak/edges.csv`](../data/datasets/chengdu/weekday_peak/edges.csv) plus [`weekday_peak/odlists.yaml`](../data/datasets/chengdu/weekday_peak/odlists.yaml).
-- `chengdu_weekday_peak_single_slot_official` is the maintained public single-slot benchmark path under `artifacts/official/benchmarks/chengdu_weekday_peak_single_slot_v1/`.
+- Chengdu configs are now retained under `configs/legacy/` rather than the top-level maintained formal surface.
 - Retained Chengdu source lineage still comes from [`../DDP/experiment`](../DDP/experiment).
 - Shared formal `SiouxFalls` runs read [`../data/datasets/siouxfalls/edges.csv`](../data/datasets/siouxfalls/edges.csv) and [`../data/datasets/siouxfalls/odlists.yaml`](../data/datasets/siouxfalls/odlists.yaml).
 - Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.

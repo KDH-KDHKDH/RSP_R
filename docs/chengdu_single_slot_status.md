@@ -24,12 +24,12 @@ tuned benchmark：`chengdu_weekday_peak_single_slot_tuned_v1`
 | 项目 | official 配置 | official 主指标 | official 总耗时 | 状态 | 关键边界 |
 | --- | --- | ---: | ---: | --- | --- |
 | `DDP_R` | `DDP_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml` | `557.4949254781661` | `27.201598599999897s` | 成功 | `CTP` |
-| `GP3_R` | `GP3_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml` | `490.44548910704765` | `22.806711799999903s` | 成功 | approximate public path |
-| `CTD_R` | `CTD_R/configs/runs/chengdu_weekday_peak_single_slot_official.json` | `734.6885479678049` | `3.82086460000005s` | 成功 | sparse demand + `let_path_surrogate` |
-| `SEGAC_R` | `SEGAC_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml` | `0.3333333432674408` | `36.79657239999983s` | 成功 | 当前 public reproduction 不验证 unseen destination |
-| `FMA_R` | `FMA_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml` | `0.23250636835923832` | `65.57976380000014s` | 成功 | public LET surrogate baseline |
-| `GP4_R` | `GP4_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml` | `0.625` | `128.50971689999983s` | 成功 | Gaussian single-slot public path |
-| `GE_DDRL_R` | `GE_DDRL_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml` | `0.25` | `12.380891599999813s` | 成功 | `Universal` |
+| `GP3_R` | `GP3_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml` | `490.44548910704765` | `22.806711799999903s` | 成功 | approximate public path |
+| `CTD_R` | `CTD_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.json` | `734.6885479678049` | `3.82086460000005s` | 成功 | sparse demand + `let_path_surrogate` |
+| `SEGAC_R` | `SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml` | `0.3333333432674408` | `36.79657239999983s` | 成功 | 当前 public reproduction 不验证 unseen destination |
+| `FMA_R` | `FMA_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml` | `0.23250636835923832` | `65.57976380000014s` | 成功 | public LET surrogate baseline |
+| `GP4_R` | `GP4_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml` | `0.625` | `128.50971689999983s` | 成功 | Gaussian single-slot public path |
+| `GE_DDRL_R` | `GE_DDRL_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml` | `0.25` | `12.380891599999813s` | 成功 | `Universal` |
 
 ## 7 项目 tuned winner
 

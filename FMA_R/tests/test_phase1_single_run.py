@@ -87,18 +87,18 @@ def fake_run_rfma_reproduction(project_root, map_name, origin, destination, budg
 
 
 def test_load_run_config_merges_layers() -> None:
-    config = load_run_config("FMA_R/configs/runs/sioux_shared_smoke.yaml")
+    config = load_run_config("FMA_R/configs/legacy/runs/sioux_shared_smoke.yaml")
     assert config["run_name"] == "sioux_shared_smoke"
     assert config["scenario_name"] == "sioux_shared_smoke"
     assert config["map_name"] == "SiouxFalls"
-    assert config["origin"] == 8
-    assert config["destination"] == 16
+    assert config["origin"] == 2
+    assert config["destination"] == 13
     assert config["kappa"] == 0.3
     assert config["tf"] == 1.35
     assert config["K"] == 180
     assert config["seed"] == 808
-    assert config["train_ods_ref"] == "shared_eval"
-    assert config["eval_ods_ref"] == "shared_eval"
+    assert config["train_ods_ref"] == "shared_smoke"
+    assert config["eval_ods_ref"] == "shared_smoke"
     assert config["network_csv_path"] == "data/datasets/siouxfalls/edges.csv"
     assert config["output"]["result_path"].endswith(
         "FMA_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_smoke/result.json"
@@ -106,7 +106,7 @@ def test_load_run_config_merges_layers() -> None:
 
 
 def test_load_run_config_reads_chengdu_single_slot_contract() -> None:
-    config = load_run_config("FMA_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+    config = load_run_config("FMA_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml")
     assert config["run_name"] == "chengdu_weekday_peak_single_slot_official"
     assert config["scenario_name"] == "chengdu_weekday_peak_single_slot_official"
     assert config["map_name"] == "Chengdu"
@@ -117,7 +117,7 @@ def test_load_run_config_reads_chengdu_single_slot_contract() -> None:
 
 
 def test_load_run_config_reads_anaheim_single_smoke_contract() -> None:
-    config = load_run_config("FMA_R/configs/runs/anaheim_shared_smoke.yaml")
+    config = load_run_config("FMA_R/configs/legacy/runs/anaheim_shared_smoke.yaml")
     assert config["run_name"] == "anaheim_shared_smoke"
     assert config["scenario_name"] == "anaheim_shared_smoke"
     assert config["map_name"] == "Anaheim"
@@ -129,14 +129,14 @@ def test_load_run_config_reads_anaheim_single_smoke_contract() -> None:
 
 def test_load_run_config_reads_anaheim_50x50_batch_contract() -> None:
     config = load_run_config("FMA_R/configs/runs/anaheim_shared_50x50_batch.yaml")
-    assert config["run_name"] == "anaheim_all_to_one_batch"
-    assert config["scenario_name"] == "anaheim_all_to_one_v1"
+    assert config["run_name"] == "anaheim_shared_50x50_batch"
+    assert config["scenario_name"] == "anaheim_shared_50x50_v1"
     assert config["map_name"] == "Anaheim"
-    assert config["train_ods_ref"] == "shared_all_to_one_eval_19"
-    assert config["eval_ods_ref"] == "shared_all_to_one_eval_19"
+    assert config["train_ods_ref"] == "shared_train_50"
+    assert config["eval_ods_ref"] == "shared_eval_50"
     assert config["od_path"].endswith("data/datasets/anaheim/odlists.yaml")
     assert config["network_csv_path"] == "data/datasets/anaheim/edges.csv"
-    assert len(config["od_pairs"]) == 19
+    assert len(config["od_pairs"]) == 50
 
 
 def test_public_surrogate_baseline_runs_on_canonical_csv() -> None:
@@ -172,7 +172,7 @@ def test_public_surrogate_baseline_runs_on_canonical_csv() -> None:
 def test_run_single_writes_result_and_log(monkeypatch) -> None:
     monkeypatch.setattr("fma_r.app.runner.run_rfma_reproduction", fake_run_rfma_reproduction)
     result = run_single(
-        "FMA_R/configs/runs/sioux_shared_smoke.yaml",
+        "FMA_R/configs/legacy/runs/sioux_shared_smoke.yaml",
         baseline_module=FakeBaselineModule(),
         rng=FixedChoiceRng(),
     )
@@ -232,7 +232,7 @@ def test_run_single_writes_result_and_log(monkeypatch) -> None:
 
     saved = json.loads(result_path.read_text(encoding="utf-8"))
     assert saved["run_name"] == "sioux_shared_smoke"
-    assert saved["train_ods_ref"] == "shared_eval"
+    assert saved["train_ods_ref"] == "shared_smoke"
     assert saved["baseline"]["node_path"] == [8, 9, 10, 16]
     assert saved["reproduction"]["metrics"]["g_delay_bound"] == 0.44
     assert saved["reproduction"]["profile"]["policy_evaluation_time_s"] == pytest.approx(0.05)

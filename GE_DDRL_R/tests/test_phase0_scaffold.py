@@ -69,12 +69,13 @@ def test_phase0_scaffold_exists() -> None:
         "src/ge_ddrl_r/app/config.py",
         "src/ge_ddrl_r/app/runlog.py",
         "src/ge_ddrl_r/app/runner.py",
-        "configs/scenarios/sioux_shared_smoke.yaml",
+        "configs/legacy/scenarios/sioux_shared_smoke.yaml",
         "configs/scenarios/sioux_shared_benchmark_batch.yaml",
-        "configs/presets/ge_ddrl_shared_default.yaml",
-        "configs/runs/sioux_shared_smoke.yaml",
+        "configs/presets/ge_ddrl_sioux_default.yaml",
+        "configs/legacy/presets/ge_ddrl_shared_default.yaml",
+        "configs/legacy/runs/sioux_shared_smoke.yaml",
         "configs/runs/sioux_shared_benchmark_batch.yaml",
-        "configs/runs/sioux_shared_benchmark_matrix.yaml",
+        "configs/legacy/runs/sioux_shared_benchmark_matrix.yaml",
         "tests/test_phase0_scaffold.py",
     ]
     for relative_path in expected_paths:
@@ -82,7 +83,7 @@ def test_phase0_scaffold_exists() -> None:
 
 
 def test_loaders_parse_shared_defaults() -> None:
-    single = load_run_config(PROJECT_ROOT / "configs/runs/sioux_shared_smoke.yaml")
+    single = load_run_config(PROJECT_ROOT / "configs/legacy/runs/sioux_shared_smoke.yaml")
     assert single["mode"] == "single"
     assert single["run_name"] == "sioux_shared_smoke"
     assert single["policy_backend"] == "training_core"
@@ -95,6 +96,7 @@ def test_loaders_parse_shared_defaults() -> None:
     assert single["destination"] == 13
     assert single["device"] == "cuda"
     assert single["online_eval_device"] == "cpu"
+    assert Path(single["preset_path"]).name == "ge_ddrl_sioux_default.yaml"
 
     batch = load_run_config(PROJECT_ROOT / "configs/runs/sioux_shared_benchmark_batch.yaml")
     assert batch["mode"] == "batch"
@@ -106,8 +108,9 @@ def test_loaders_parse_shared_defaults() -> None:
     assert batch["destination"] is None
     assert batch["device"] == "cuda"
     assert batch["online_eval_device"] == "cpu"
+    assert Path(batch["preset_path"]).name == "ge_ddrl_sioux_default.yaml"
 
-    matrix = load_matrix_config(PROJECT_ROOT / "configs/runs/sioux_shared_benchmark_matrix.yaml")
+    matrix = load_matrix_config(PROJECT_ROOT / "configs/legacy/runs/sioux_shared_benchmark_matrix.yaml")
     assert matrix["mode"] == "matrix"
     assert matrix["benchmark"]["name"] == "siouxfalls_shared_v1"
     assert len(matrix["run_paths"]) == 1
@@ -132,7 +135,7 @@ def test_root_canonical_network_loader_reads_canonical_variance() -> None:
 
 
 def test_loaders_parse_anaheim_smoke_defaults() -> None:
-    single = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_smoke.yaml")
+    single = load_run_config(PROJECT_ROOT / "configs/legacy/runs/anaheim_shared_smoke.yaml")
     assert single["mode"] == "single"
     assert single["run_name"] == "anaheim_shared_smoke"
     assert single["benchmark"]["name"] == "anaheim_shared_v1"
@@ -140,18 +143,20 @@ def test_loaders_parse_anaheim_smoke_defaults() -> None:
     assert single["od_pairs"] == [[4, 2]]
     assert single["origin"] == 4
     assert single["destination"] == 2
+    assert Path(single["preset_path"]).name == "ge_ddrl_anaheim_default.yaml"
 
 
-def test_loaders_parse_anaheim_all_to_one_batch_defaults() -> None:
+def test_loaders_parse_anaheim_shared_50x50_batch_defaults() -> None:
     batch = load_run_config(PROJECT_ROOT / "configs/runs/anaheim_shared_50x50_batch.yaml")
     assert batch["mode"] == "batch"
-    assert batch["run_name"] == "anaheim_all_to_one_batch"
-    assert batch["benchmark"]["name"] == "anaheim_all_to_one_v1"
+    assert batch["run_name"] == "anaheim_shared_50x50_batch"
+    assert batch["benchmark"]["name"] == "anaheim_shared_50x50_v1"
     assert batch["dataset_mode"] == "root_anaheim_canonical_edges"
-    assert batch["train_ods_ref"] == "shared_all_to_one_train_18"
-    assert batch["eval_ods_ref"] == "shared_all_to_one_eval_19"
-    assert len(batch["train_od_pairs"]) == 18
-    assert len(batch["eval_od_pairs"]) == 19
+    assert batch["train_ods_ref"] == "shared_train_50"
+    assert batch["eval_ods_ref"] == "shared_eval_50"
+    assert len(batch["train_od_pairs"]) == 50
+    assert len(batch["eval_od_pairs"]) == 50
+    assert Path(batch["preset_path"]).name == "ge_ddrl_anaheim_default.yaml"
 
 
 def test_root_anaheim_network_loader_reads_canonical_variance() -> None:
@@ -181,8 +186,8 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
             {
                 "run_name": "single_test",
                 "mode": "single",
-                "scenario": (PROJECT_ROOT / "configs/scenarios/sioux_shared_smoke.yaml").as_posix(),
-                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_shared_default.yaml").as_posix(),
+                "scenario": (PROJECT_ROOT / "configs/legacy/scenarios/sioux_shared_smoke.yaml").as_posix(),
+                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_sioux_default.yaml").as_posix(),
                 "train_episodes": 1,
                 "batch_size": 16,
                 "buffer_size": 32,
@@ -222,6 +227,12 @@ def test_single_run_writes_formal_result_and_benchmark_report() -> None:
         assert result["timing"]["total_time_s"] >= result["timing"]["offline_time_s"]
         assert result_path.is_file()
         assert benchmark_report_path.is_file()
+        assert Path(result["log_path"]).is_file()
+        log_text = Path(result["log_path"]).read_text(encoding="utf-8")
+        assert "train_setup" in log_text
+        assert "train_episode" in log_text
+        assert "eval_origin" in log_text
+        assert "result_written" in log_text
 
         benchmark_report = json.loads(benchmark_report_path.read_text(encoding="utf-8"))
         assert benchmark_report["project"] == "GE_DDRL_R"
@@ -246,7 +257,7 @@ def test_batch_run_aggregates_single_od_reports() -> None:
                 "run_name": "batch_test",
                 "mode": "batch",
                 "scenario": (PROJECT_ROOT / "configs/scenarios/sioux_shared_benchmark_batch.yaml").as_posix(),
-                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_shared_default.yaml").as_posix(),
+                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_sioux_default.yaml").as_posix(),
                 "train_episodes": 1,
                 "batch_size": 16,
                 "buffer_size": 32,
@@ -273,8 +284,8 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert result["eval_od_count"] == 10
         assert result["record_count"] == 10
         assert result["od_pair_count"] == 10
-        assert result["train_ods_ref"] == "shared_generalization_train_10"
-        assert result["eval_ods_ref"] == "shared_generalization_eval_10"
+        assert result["train_ods_ref"] == "shared_train_10"
+        assert result["eval_ods_ref"] == "shared_eval_10"
         assert result["supplementary_unseen_eval_ods_ref"] is None
         assert result["supplementary_unseen_od_count"] == 0
         assert result["supplementary_unseen_metric_name"] is None
@@ -284,6 +295,12 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert result["time_contract"] == "shared_training_plus_eval_wall_time"
         assert result_path.is_file()
         assert benchmark_report_path.is_file()
+        assert Path(result["log_path"]).is_file()
+        log_text = Path(result["log_path"]).read_text(encoding="utf-8")
+        assert "train_setup" in log_text
+        assert "train_episode" in log_text
+        assert "eval_origin" in log_text
+        assert "result_written" in log_text
         assert all(record["destination"] == 22 for record in result["records"])
         assert all("success_rate" in record for record in result["records"])
 
@@ -311,7 +328,7 @@ def test_matrix_run_wraps_formal_batch_report() -> None:
                 "run_name": "batch_for_matrix",
                 "mode": "batch",
                 "scenario": (PROJECT_ROOT / "configs/scenarios/sioux_shared_benchmark_batch.yaml").as_posix(),
-                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_shared_default.yaml").as_posix(),
+                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_sioux_default.yaml").as_posix(),
                 "train_episodes": 1,
                 "batch_size": 16,
                 "buffer_size": 32,
@@ -371,8 +388,8 @@ def test_invalid_dataset_mode_fails_loud() -> None:
             {
                 "run_name": "invalid_dataset_mode",
                 "mode": "single",
-                "scenario": (PROJECT_ROOT / "configs/scenarios/sioux_shared_smoke.yaml").as_posix(),
-                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_shared_default.yaml").as_posix(),
+                "scenario": (PROJECT_ROOT / "configs/legacy/scenarios/sioux_shared_smoke.yaml").as_posix(),
+                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_sioux_default.yaml").as_posix(),
                 "dataset_mode": "unsupported_mode",
             },
         )
@@ -383,7 +400,7 @@ def test_invalid_dataset_mode_fails_loud() -> None:
 
 
 def test_chengdu_single_contract_loads_root_canonical_edges() -> None:
-    config = load_run_config(PROJECT_ROOT / "configs/runs/chengdu_weekday_peak_single_slot_official.yaml")
+    config = load_run_config(PROJECT_ROOT / "configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml")
     network = load_network_data(
         network_path=config["network_path"],
         dataset_mode=config["dataset_mode"],
@@ -409,8 +426,8 @@ def test_legacy_backend_fails_loud() -> None:
             {
                 "run_name": "legacy_backend",
                 "mode": "single",
-                "scenario": (PROJECT_ROOT / "configs/scenarios/sioux_shared_smoke.yaml").as_posix(),
-                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_shared_default.yaml").as_posix(),
+                "scenario": (PROJECT_ROOT / "configs/legacy/scenarios/sioux_shared_smoke.yaml").as_posix(),
+                "preset": (PROJECT_ROOT / "configs/presets/ge_ddrl_sioux_default.yaml").as_posix(),
                 "policy_backend": "shortest_path_surrogate",
             },
         )

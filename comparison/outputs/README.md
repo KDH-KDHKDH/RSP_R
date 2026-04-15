@@ -24,7 +24,7 @@ Current default run writes:
 Current maintained default meaning:
 
 - `comparison_total_table.json` currently holds exactly seven repository-level shared batch rows, one for each main sample project `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R`.
-- Those rows are generated from project-side batch benchmark reports over the shared `shared_eval` OD set.
+- Those rows are generated from project-side batch benchmark reports over the maintained formal Sioux OD contract in effect when the snapshot was built.
 - Those rows now keep `task_family`, `primary_metric_name`, `primary_metric_value`, and unified timing fields directly in the generated public surface.
 - Those rows now also keep scientific layering fields so generated outputs can distinguish `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, and the shared capability portrait instead of implying one mixed seven-project total ranking.
 - Those rows now keep paper-versus-reproduction capability split fields when needed, so `supports_unseen_destination` stays a public reproduction fact instead of silently standing in for a paper claim.

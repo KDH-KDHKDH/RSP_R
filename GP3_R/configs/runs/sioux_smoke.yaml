@@ -1,7 +1,0 @@
-mode: single
-run_name: sioux_smoke
-scenario: ../scenarios/sioux_public_smoke.yaml
-preset: ../presets/gp3_default.yaml
-output_path: ../../artifacts/official/sioux_smoke.json
-output:
-  log_dir: ../../artifacts/logs

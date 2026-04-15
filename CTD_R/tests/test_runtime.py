@@ -16,6 +16,8 @@ if str(SRC_ROOT) not in sys.path:
 from ctd_r.app.config import load_early_stop_config
 from ctd_r.app.runlog import EarlyStopController
 from ctd_r.app.runner import run_single
+from ctd_r.algo.td_learning import export_policy_path_from_q
+from ctd_r.eval.graph import build_graph
 
 
 def _make_local_tmp_dir() -> Path:
@@ -50,8 +52,8 @@ def test_resume_roundtrip_works_for_short_sioux_run() -> None:
     base_config = {
         "mode": "single",
         "run_name": "template_resume_case",
-        "scenario": str((PROJECT_ROOT / "configs" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
-        "preset": str((PROJECT_ROOT / "configs" / "presets" / "sioux_default.yaml").resolve()),
+        "scenario": str((PROJECT_ROOT / "configs" / "legacy" / "scenarios" / "sioux_falls_smoke.yaml").resolve()),
+        "preset": str((PROJECT_ROOT / "configs" / "legacy" / "presets" / "sioux_default.yaml").resolve()),
         "episodes": 100,
         "average_runs": 1,
         "interval": 25,
@@ -101,3 +103,34 @@ def test_resume_roundtrip_works_for_short_sioux_run() -> None:
     assert resumed_summary["resume_enabled"] is True
     assert resumed_summary["resume_loaded_count"] == 3
     shutil.rmtree(tmp_dir)
+
+
+def test_export_policy_path_from_q_uses_shortest_path_not_local_greedy() -> None:
+    graph = build_graph(
+        (
+            {"edge_id": 1, "start": 1, "end": 2, "mean": 1.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 2, "start": 1, "end": 3, "mean": 2.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 3, "start": 2, "end": 4, "mean": 100.0, "std": 0.1, "distribution": "deterministic"},
+            {"edge_id": 4, "start": 3, "end": 4, "mean": 2.0, "std": 0.1, "distribution": "deterministic"},
+        ),
+        origin=1,
+        destination=4,
+    )
+    q_table = {
+        1: 1.0,
+        2: 2.0,
+        3: 100.0,
+        4: 2.0,
+    }
+
+    exported_path, extraction_mode = export_policy_path_from_q(
+        graph=graph,
+        q_table=q_table,
+        zeta=1.0,
+        max_steps=8,
+    )
+
+    assert extraction_mode == "shortest_path_on_mean_q"
+    assert exported_path is not None
+    assert exported_path.edge_ids == (2, 4)
+    assert exported_path.node_path == (1, 3, 4)

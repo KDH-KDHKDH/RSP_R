@@ -1,22 +1,20 @@
 # GE_DDRL_R Configs
 
-Run configs follow layered precedence:
+Layer precedence is still:
 
 `scenario < preset < run`
 
-- `scenarios/`: data and task boundary
-- `presets/`: training defaults
-- `runs/`: execution mode and output paths
+Current layout:
 
-Current maintained assumptions:
+- `configs/scenarios/`: formal `SiouxFalls / Anaheim` batch scenarios only
+- `configs/presets/`: formal `SiouxFalls / Anaheim` training presets only
+- `configs/runs/`: formal `SiouxFalls / Anaheim` batch runs only
+- `configs/legacy/`: smoke, matrix, Chengdu, and historical compatibility configs
 
-- `dataset_mode` must be `root_siouxfalls_canonical_edges`
-- `network_path` must point to `data/datasets/siouxfalls/edges.csv`
-- `rsp_type` must be `LET`
-- `training_core` is the only maintained formal backend
-- `embedding_backend` is fixed to `upstream_path2vec`
-- maintained single and batch configs resolve OD pairs from repository-root `data/datasets/siouxfalls/odlists.yaml`
-- canonical root edges must provide `cost_mean`, `cost_std`, and `cost_var`
-- `num_quantiles` controls quantile approximation points for the maintained training core and must be greater than `1`
-- unsupported legacy backend requests must fail loudly
+Maintained assumptions:
 
+- `training_core` is the only maintained backend.
+- Formal top-level configs use repository-root canonical datasets.
+- Formal `SiouxFalls` uses `shared_train_10 -> shared_eval_10`.
+- Formal `Anaheim` uses `shared_train_50 -> shared_eval_50`.
+- Loaded-model online evaluation remains on CPU.

@@ -1,7 +1,0 @@
-run_name: chengdu_weekday_peak_single_slot_tuning_candidate_a
-mode: single
-scenario: chengdu_weekday_peak_single_slot_official.yaml
-preset: ge_ddrl_chengdu_single_tuning_candidate_a.yaml
-output:
-  result_path: GE_DDRL_R/artifacts/tuning/chengdu_weekday_peak_single_slot/ge_ddrl_candidate_a.json
-  log_dir: GE_DDRL_R/artifacts/tuning/chengdu_weekday_peak_single_slot/logs

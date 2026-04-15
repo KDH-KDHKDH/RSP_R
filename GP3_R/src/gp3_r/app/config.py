@@ -505,17 +505,45 @@ def _read_od_pairs(raw_mapping: Mapping[str, Any]) -> Tuple[Tuple[int, int], ...
         return tuple(parsed_pairs)
     od_path = raw_mapping.get("od_path")
     od_mode = _optional_str(raw_mapping.get("od_mode"))
-    od_ref = _optional_str(raw_mapping.get("eval_ods_ref")) or _optional_str(raw_mapping.get("train_ods_ref"))
-    if od_path is None or od_mode is None or od_ref is None:
+    train_ods_ref = _optional_str(raw_mapping.get("train_ods_ref"))
+    eval_ods_ref = _optional_str(raw_mapping.get("eval_ods_ref"))
+    if od_path is None or od_mode is None or (train_ods_ref is None and eval_ods_ref is None):
         raise ValueError("scenario or run must provide explicit od_pairs or shared od_path + od_mode + train/eval refs")
     od_payload = _load_yaml_mapping(Path(str(od_path)), "shared od list")
     raw_od_lists = od_payload.get("od_lists")
     if not isinstance(raw_od_lists, Mapping):
         raise ValueError("shared od list file must provide an od_lists mapping: %s" % od_path)
+    if od_mode == "single":
+        od_ref = eval_ods_ref or train_ods_ref
+        if od_ref is None:
+            raise ValueError("scenario or run must provide explicit od_pairs or shared od_path + od_mode + train/eval refs")
+        parsed_pairs = _read_shared_od_ref(raw_od_lists=raw_od_lists, od_ref=od_ref, od_path=Path(str(od_path)))
+        return (parsed_pairs[0],)
+    if od_mode == "multi":
+        parsed_pairs: List[Tuple[int, int]] = []
+        seen_pairs = set()
+        for od_ref in (train_ods_ref, eval_ods_ref):
+            if od_ref is None:
+                continue
+            for pair in _read_shared_od_ref(raw_od_lists=raw_od_lists, od_ref=od_ref, od_path=Path(str(od_path))):
+                if pair in seen_pairs:
+                    continue
+                seen_pairs.add(pair)
+                parsed_pairs.append(pair)
+        return tuple(parsed_pairs)
+    raise ValueError("unsupported od_mode: %s" % od_mode)
+
+
+def _read_shared_od_ref(
+    *,
+    raw_od_lists: Mapping[str, Any],
+    od_ref: str,
+    od_path: Path,
+) -> List[Tuple[int, int]]:
     raw_shared_pairs = raw_od_lists.get(od_ref)
     if not isinstance(raw_shared_pairs, Sequence) or not raw_shared_pairs:
         raise ValueError("shared od reference %s is missing or empty in %s" % (od_ref, od_path))
-    parsed_pairs = []
+    parsed_pairs: List[Tuple[int, int]] = []
     for pair in raw_shared_pairs:
         if not isinstance(pair, Sequence) or len(pair) != 2:
             raise ValueError("each shared od pair must contain exactly two node ids")
@@ -524,11 +552,7 @@ def _read_od_pairs(raw_mapping: Mapping[str, Any]) -> Tuple[Tuple[int, int], ...
         if origin <= 0 or destination <= 0:
             raise ValueError("od pair node ids must be positive")
         parsed_pairs.append((origin, destination))
-    if od_mode == "single":
-        return (parsed_pairs[0],)
-    if od_mode == "multi":
-        return tuple(parsed_pairs)
-    raise ValueError("unsupported od_mode: %s" % od_mode)
+    return parsed_pairs
 
 
 def _load_benchmark_config(raw_benchmark: Optional[Mapping[str, Any]]) -> Optional[BenchmarkConfig]:

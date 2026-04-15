@@ -1,0 +1,13 @@
+preset_name: ddp_anaheim_smoke
+output:
+  log_dir: logs
+  ckpt_dir: checkpoints
+  log_name_pattern: "{csv}_{mode}_{ts}.log"
+  ckpt_name_pattern: "{csv}_{mode}.pt"
+ddp:
+  delta_z: 0.0001
+  delta_pi: 1.0e-4
+  max_policy_iterations: 20
+  max_value_iterations: 100
+  no_action_penalty_q: 300.0
+  no_action_penalty_j: 300.0

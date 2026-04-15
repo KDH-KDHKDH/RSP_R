@@ -1,0 +1,8 @@
+scenario: ../scenarios/chengdu_weekday_peak_single_slot_official.yaml
+preset: ../presets/ddp_chengdu_tuning_candidate_b.yaml
+run_name: chengdu_weekday_peak_single_slot_tuning_candidate_b
+output_path: ../../artifacts/tuning/chengdu_weekday_peak_single_slot/ddp_candidate_b.json
+zeta: 1.0
+max_times: 50
+seed: 0
+od_pair_index: 0

@@ -1,3 +1,508 @@
+## 2026-04-15 - 完成 6 个子项目 formal/legacy 配置面收口并同步文档
+
+- 按当前用户要求，继续将 `CTD_R / GP3_R / SEGAC_R / FMA_R / GP4_R / GE_DDRL_R` 的顶层 `configs/` 收口为只保留：
+  - `SiouxFalls` 正式 batch
+  - `Anaheim` 正式 batch
+- 将 smoke / matrix / Chengdu / 历史兼容配置统一放入各项目 `configs/legacy/`。
+- 新完成的实迁项目：
+  - `GP4_R`
+  - `GE_DDRL_R`
+- 同步收尾并修正 legacy 引用面的项目：
+  - `FMA_R`
+  - `CTD_R`
+  - `GP3_R`
+  - `SEGAC_R`
+- `FMA_R`、`GP4_R`、`CTD_R` 的顶层正式 scenario 现统一记录 split 合同：
+  - `SiouxFalls`: `shared_train_10 -> shared_eval_10`
+  - `Anaheim`: `shared_train_50 -> shared_eval_50`
+- 其中运行语义现在明确分成三类：
+  - `DDP_R / GP3_R`: 直接合并成 `20 / 100` OD 的正式 batch 面
+  - `CTD_R`: 通过 repeated single-OD child run 聚合相同 split 合同
+  - `SEGAC_R / GE_DDRL_R`: 原生 split train/eval
+  - `FMA_R / GP4_R`: formal scenario 保留 split 合同，但当前公开 batch 汇总仍只 materialize eval-side OD 集
+- 同步修正各项目 legacy run 对 moved scenario / preset 的引用规则，避免继续出现“README 已迁移但 legacy run 实际不可解析”的半迁移状态。
+- 同步更新项目级文档：
+  - `GP4_R/README.md`
+  - `GP4_R/PLAN.md`
+  - `GE_DDRL_R/README.md`
+  - `GE_DDRL_R/PLAN.md`
+  - `GE_DDRL_R/scripts/README.md`
+  - `GE_DDRL_R/configs/README.md`
+  - `FMA_R/README.md`
+  - `FMA_R/PLAN.md`
+  - `GP3_R/README.md`
+  - `GP3_R/PLAN.md`
+  - `DDP_R/README.md`
+- 同步更新仓库级文档与索引：
+  - `README.md`
+  - `PLAN.md`
+  - `guide.md`
+  - `docs/R_PROJECTS_INDEX.md`
+  - `docs/UV_ENVIRONMENT.md`
+  - `docs/chengdu_*`
+  - `data/datasets/siouxfalls/README.md`
+- `guide.md` 中的用户执行命令现明确区分：
+  - 顶层正式 `SiouxFalls / Anaheim` batch 命令
+  - `configs/legacy/` 下的 Chengdu 补充命令
+- 按用户要求，本轮未执行测试；只同步写入了用户后续自行执行所需的命令与路径。
+
+## 2026-04-15 - 收口 Sioux 10+10 与 Anaheim 50+50 正式 OD 合同
+
+- 根据用户最新要求，将当前主 benchmark 的正式 OD 合同收口为：
+  - `SiouxFalls`: `shared_train_10 + shared_eval_10`
+  - `Anaheim`: `shared_train_50 + shared_eval_50`
+- `SiouxFalls` 继续保持 all-to-one 形式，正式 destination 固定为 `22`。
+- `Anaheim` 因公开正需求矩阵无法凑成严格单 destination 的 `50 + 50`，现改为“尽量 all-to-one”的分块合同：
+  - `shared_train_50` 以 destination `30` 为主，补 destination `38`
+  - `shared_eval_50` 以 destination `18` 为主，补 destination `29`
+- `data/datasets/siouxfalls/odlists.yaml` 删除旧的：
+  - `shared_eval`
+  - `shared_eval_unseen`
+  - `shared_all_to_one_20`
+  - `shared_generalization_train_10`
+  - `shared_generalization_eval_10`
+  - 以及若干旧单 OD / teaching-only 列表
+- `data/datasets/anaheim/odlists.yaml` 删除旧的：
+  - `shared_all_to_one_train_18`
+  - `shared_all_to_one_eval_19`
+  - `shared_all_to_one_train_eval_37`
+- 同步更新 7 个项目的 `SiouxFalls / Anaheim` 正式 scenario 与 batch run：
+  - 非泛化方法在 `SiouxFalls` 上统一改为 `shared_eval_10 -> shared_eval_10`
+  - 泛化方法在 `SiouxFalls` 上统一改为 `shared_train_10 -> shared_eval_10`
+  - 非泛化方法在 `Anaheim` 上统一改为 `shared_eval_50 -> shared_eval_50`
+  - 泛化方法在 `Anaheim` 上统一改为 `shared_train_50 -> shared_eval_50`
+- `Anaheim` 正式 batch 的内部 benchmark 与输出目录同步从旧 `anaheim_all_to_one_v1 / anaheim_all_to_one_batch` 改回：
+  - `anaheim_shared_50x50_v1`
+  - `anaheim_shared_50x50_batch`
+- 删除 `SEGAC_R` 先前的 Anaheim `37-OD` exploratory 配置残留：
+  - `configs/presets/segac_anaheim_train_eval_37_quick.yaml`
+  - `configs/scenarios/anaheim_all_to_one_train_eval_37.yaml`
+  - `configs/runs/anaheim_all_to_one_train_eval_37.yaml`
+  - `configs/runs/anaheim_all_to_one_train_eval_37_quick.yaml`
+- 同步更新：
+  - `test_replication_layout.py`
+  - 受影响项目的 loader / scaffold / config 断言
+  - `data/README.md`
+  - `data/datasets/*/README.md`
+  - `data/datasets/anaheim/meta.yaml`
+  - `data/registry/datasets.yaml`
+  - `docs/R_DATASET_INDEX.md`
+  - `docs/R_PROJECTS_INDEX.md`
+  - `README.md`
+  - `PLAN.md`
+  - `guide.md`
+  - `comparison/configs/benchmarks/siouxfalls_shared_v1.yaml`
+  - `comparison/README.md`
+  - `comparison/outputs/README.md`
+  - `MyPaper/docs/experiment_plan.md`
+  - `MyPaper/docs/thesis_detailed_plan.md`
+- 本轮只进行了数据层与结构层断言，不运行正式算法；用户手动执行命令已补入 `guide.md`。
+
+## 2026-04-15 - CTD_R 最终策略提取改为 policy-consistent selection
+
+- 修正 `CTD_R` 最终策略提取逻辑，不再把 `shortest_path_on_mean_q` 直接当作正式最终路径。
+- `CTD_R/src/ctd_r/algo/td_learning.py` 中 `export_policy_path_from_q` 现改为：
+  - 优先导出与 learned greedy policy 一致的 `greedy_policy_on_mean_q`
+  - 只有 greedy policy 无法形成有效路径时，才回退到 `shortest_path_on_mean_q_fallback_after_dead_end`
+- `CTD_R/src/ctd_r/app/runner.py` 的 `comparison_eval` 现新增 policy-consistent 选路校验：
+  - 当 `diagnostic_greedy_policy_on_mean_q` 与 `diagnostic_shortest_path_on_mean_q` 冲突时，同时校验两者的
+    - `mean_cost`
+    - `std_cost`
+    - `objective_value`
+    - success eval 的 `sample_mean_cost / sample_std_cost / success_rate`
+  - 按以下顺序自动选优：
+    1. 更小的 empirical `mean + zeta * std`
+    2. 更高的 success rate
+    3. 更小的 deterministic objective
+    4. 更小的 mean
+    5. 更小的 std
+    6. 若仍相同则优先保留 greedy policy
+- 最终选中的路径现在会直接回写：
+  - `final_path_from_mean_q`
+  - `final_path_extraction_mode`
+  - `final_policy_objective`
+- 同时新增 `final_path_selection_audit` 与 `comparison_eval.candidate_paths`，保留 greedy 与 shortest 两条候选路径的自动比对结果，便于后续审查。
+
+## 2026-04-15 - 修正 CTD_R shared batch 合并后残留的变量名与元数据错误
+
+- 修正 `CTD_R/src/ctd_r/app/experiment.py` 中 `shared_od_benchmark` 路径在 `eval_pairs -> benchmark_pairs` 改名后的残留引用：
+  - `run_done` 日志现在不再访问未定义的 `eval_pairs`
+  - 本次直接修复用户实际跑批时触发的 `NameError`
+- 同步修正 shared batch 聚合行的元数据来源：
+  - 批量 summary row 的 `dataset_mode` 不再硬编码为 `root_siouxfalls_canonical_tables`
+  - 现在改为从 child single-run 结果汇总，并要求所有 child run 保持同一 `dataset_mode`
+- 修正 `CTD_R/src/ctd_r/app/runner.py` 中 canonical root 数据集的 `edge_variance_source` 标注：
+  - `root_anaheim_canonical_tables` 不再误记为 `legacy_nu_seed_sigma`
+  - 当前所有 `root_*` canonical 表路径统一标为 `canonical_cost_std`
+
+## 2026-04-15 - DDP_R 正式 batch 合同直接改为 train+eval 合并 OD 集
+
+- 按用户要求，直接修改 `DDP_R` 现有 maintained multi-OD 合同，不新增兼容模式或补丁开关。
+- `DDP_R/src/ddp_r/app/config.py` 现在在现有 `od_mode = multi` 下直接合并 `train_ods_ref + eval_ods_ref`，并对重复 OD 做去重，保持单跑 `single` 仍优先沿用 `eval_ods_ref` 的当前语义。
+- `DDP_R/configs/scenarios/siouxfalls_shared_v1.yaml` 现改为：
+  - `train_ods_ref = shared_train_10`
+  - `eval_ods_ref = shared_eval_10`
+- `DDP_R/configs/scenarios/anaheim_shared_50x50_v1.yaml` 现改为：
+  - `train_ods_ref = shared_train_50`
+  - `eval_ods_ref = shared_eval_50`
+- `DDP_R/configs/runs/anaheim_shared_50x50_batch.yaml` 的 `od_limit` 现从 `50` 直接改为 `100`；`SiouxFalls` maintained batch 继续保持 `od_limit = 20`，并且现在与 `10 + 10` 合同真实一致。
+- 同步更新 `DDP_R/tests/test_phase1_skeleton.py`，新增和修正：
+  - multi 模式下 `train + eval` 合并解析断言
+  - maintained `SiouxFalls` batch 为 `20` 个 OD
+  - maintained `Anaheim` batch 为 `100` 个 OD
+- 同步更新 `DDP_R/README.md`、`DDP_R/configs/README.md`、根 `README.md`、`PLAN.md`、`guide.md`、`docs/R_PROJECTS_INDEX.md` 与 `docs/R_DATASET_INDEX.md`，把 `DDP_R` 从“eval-only 非泛化方法”改为“在 maintained batch 面上直接合并 train+eval OD 集”的正式口径。
+
+## 2026-04-15 - GP3_R 正式 batch 合同直接改为 train+eval 合并 OD 集
+
+- 按与 `DDP_R` 相同的规则，直接修改 `GP3_R` 现有 maintained multi-OD 合同，不新增兼容模式或补丁开关。
+- `GP3_R/src/gp3_r/app/config.py` 现在在现有 `od_mode = multi` 下直接合并 `train_ods_ref + eval_ods_ref`，并对重复 OD 做去重，保持 `single` 仍优先沿用 `eval_ods_ref` 的当前语义。
+- `GP3_R/configs/scenarios/siouxfalls_shared_v1.yaml` 现改为：
+  - `train_ods_ref = shared_train_10`
+  - `eval_ods_ref = shared_eval_10`
+- `GP3_R/configs/scenarios/anaheim_shared_50x50_v1.yaml` 现改为：
+  - `train_ods_ref = shared_train_50`
+  - `eval_ods_ref = shared_eval_50`
+- 因为 `GP3_R` batch 直接由解析后的 `od_pairs` 决定批量规模，不单独维护 `od_limit` 字段，所以当前 maintained batch 规模现直接变为：
+  - `SiouxFalls = 20`
+  - `Anaheim = 100`
+- 同步更新 `GP3_R/README.md`、`GP3_R/configs/README.md`、根 `README.md`、`PLAN.md`、`guide.md`、`docs/R_PROJECTS_INDEX.md` 与 `docs/R_DATASET_INDEX.md`，把 `GP3_R` 也从“eval-only 非泛化方法”收口为“在 maintained batch 面上直接合并 train+eval OD 集”的正式口径。
+
+## 2026-04-15 - CTD_R 正式 shared batch 合同直接改为 train+eval 合并 OD 集
+
+- 按与 `DDP_R`、`GP3_R` 相同的规则，直接修改 `CTD_R` 现有 maintained `shared_od_benchmark` 合同，不新增兼容模式或补丁开关。
+- `CTD_R/configs/scenarios/sioux_shared_benchmark_batch.yaml` 现改为：
+  - `train_ods_ref = shared_train_10`
+  - `eval_ods_ref = shared_eval_10`
+- `CTD_R/configs/scenarios/anaheim_shared_50x50_batch.yaml` 现改为：
+  - `train_ods_ref = shared_train_50`
+  - `eval_ods_ref = shared_eval_50`
+- 对应 legacy 场景镜像：
+  - `configs/legacy/scenarios/sioux_shared_benchmark_batch.json`
+  - `configs/legacy/scenarios/anaheim_shared_50x50_batch.json`
+  也同步改为同一套 `train+eval` 合同，避免同名 shared batch 场景出现两套冲突口径。
+- `CTD_R/src/ctd_r/app/experiment.py` 的 `shared_od_benchmark` 现在直接合并 `train_ods + eval_ods` 后执行，并对重复 OD 去重；因此 maintained batch 实际执行面现直接变为：
+  - `SiouxFalls = 20`
+  - `Anaheim = 100`
+- `CTD_R` 仍保持“重复单 OD child run 后再聚合”的 batch 结构，没有改成 joint multi-OD learner；本次只改变 shared batch 实际覆盖的 OD 集。
+- 同步更新 `CTD_R/README.md`、`CTD_R/PLAN.md`、根 `README.md`、`PLAN.md`、`guide.md`、`docs/R_PROJECTS_INDEX.md` 与 `docs/R_DATASET_INDEX.md`，将 `CTD_R` 的 maintained batch 口径同步为“聚合 merged train+eval shared surface”。
+
+## 2026-04-14 - 删除根级一键 pipeline 脚本并收口正式入口边界
+
+- 根据用户最新要求，删除仓库根级一键批量脚本：
+  - `scripts/run_siouxfalls_official_pipeline.sh`
+  - `scripts/run_anaheim_official_pipeline.sh`
+  - `scripts/run_chengdu_official_pipeline.sh`
+  - `scripts/run_chengdu_multi_od_official_pipeline.sh`
+  - `scripts/run_chengdu_tuned5_pipeline.sh`
+- 将根级正式入口口径统一收口为：
+  - 正式运行只通过各子项目 `scripts/run_single.py`、`run_batch.py`、`run_matrix.py`
+  - 根级 `scripts/` 只保留数据准备等仓库级工具脚本
+- 同步更新 `README.md`、`PLAN.md`、`guide.md`、`AGENTS.md`、`MyPaper/docs/experiment_plan.md` 与 `test_replication_layout.py`，移除“仓库级一键启动器”相关表述和结构断言。
+
+## 2026-04-15 - 收口 Sioux 10+10 与 Anaheim 50+50 正式 OD 合同，并删除根级批量训练脚本
+
+- 根据用户最新要求，将当前论文主 benchmark 数据合同进一步收口为：
+  - `SiouxFalls`：只保留正式 `10 + 10` 合同
+  - `Anaheim`：只保留正式 `50 + 50` 合同
+  - `Chengdu` 暂不处理
+- `data/datasets/siouxfalls/odlists.yaml` 现已删去旧的 `shared_eval / shared_eval_unseen / shared_all_to_one_20 / shared_generalization_* / learning_single_od / fma_public` 等历史列表，只保留：
+  - `shared_smoke`
+  - `shared_train_10`
+  - `shared_eval_10`
+- `SiouxFalls` 正式合同继续保持 all-to-one 形式，固定到 destination `22`：
+  - 泛化方法：`shared_train_10 -> shared_eval_10`
+  - 非泛化方法：`shared_eval_10 -> shared_eval_10`
+- `data/datasets/anaheim/odlists.yaml` 现已删去旧的 `shared_all_to_one_train_18 / shared_all_to_one_eval_19 / shared_all_to_one_train_eval_37`，只保留：
+  - `shared_smoke`
+  - `shared_train_50`
+  - `shared_eval_50`
+  - `all_positive`
+- 由于 Anaheim 当前公开需求矩阵无法凑成严格单 destination 的 `50 + 50`，因此新正式合同改为“尽量 all-to-one”的近似分块：
+  - `shared_train_50`：destination `30` 为主，辅以 `38`
+  - `shared_eval_50`：destination `18` 为主，辅以 `29`
+- 同步修改 7 个项目当前 `SiouxFalls / Anaheim` 正式场景与 batch 运行入口：
+  - `SiouxFalls` 正式 batch 全部切到 `shared_train_10 / shared_eval_10`
+  - `Anaheim` 正式 batch 全部切到 `shared_train_50 / shared_eval_50`
+  - Anaheim 正式 benchmark / run 输出目录统一改回：
+    - `benchmark_name = anaheim_shared_50x50_v1`
+    - `run_name = anaheim_shared_50x50_batch`
+- `CTD_R` 的 legacy JSON scenarios 也同步改到新合同，避免 YAML 和 JSON 两套口径继续分叉。
+- 同步删除 `SEGAC_R` 的 Anaheim `37-OD` exploratory 配置文件，避免工作树里继续保留当前不需要的正式外变体。
+- 按用户要求删除仓库根级批量训练/一键并行脚本：
+  - `scripts/run_siouxfalls_official_pipeline.sh`
+  - `scripts/run_anaheim_official_pipeline.sh`
+  - `scripts/run_chengdu_official_pipeline.sh`
+  - `scripts/run_chengdu_multi_od_official_pipeline.sh`
+  - `scripts/run_chengdu_tuned5_pipeline.sh`
+- 根级文档与 `MyPaper` 文档现改为只保留项目级直接命令索引，不再要求通过根级批量脚本运行。
+- 同步更新的数据、项目、比较与论文文档包括：
+  - `README.md`
+  - `PLAN.md`
+  - `guide.md`
+  - `data/README.md`
+  - `data/datasets/siouxfalls/README.md`
+  - `data/datasets/anaheim/README.md`
+  - `data/datasets/anaheim/meta.yaml`
+  - `data/registry/datasets.yaml`
+  - `docs/R_DATASET_INDEX.md`
+  - `docs/R_PROJECTS_INDEX.md`
+  - `comparison/configs/benchmarks/siouxfalls_shared_v1.yaml`
+  - `MyPaper/docs/experiment_plan.md`
+  - `MyPaper/docs/thesis_detailed_plan.md`
+- 本轮已完成的最小断言验证：
+  - `uv run python -m pytest -q test_canonical_siouxfalls_data.py test_canonical_anaheim_data.py test_replication_layout.py`
+  - 结果：`49 passed`
+
+## 2026-04-15 - DDP_R 将算法参数职责彻底收口到 presets
+
+- 根据用户最新确认，`DDP_R` 现在采用：
+  - `configs/presets/ddp_*.yaml` 负责 `ddp:` 算法参数
+  - `configs/scenarios/*.yaml` 只负责数据、OD、dataset_mode、benchmark 场景信息
+  - `configs/runs/*.yaml` 只负责运行名、输出、seed、zeta、od_limit 等运行层信息
+- 为了把残留的 run 层 `ddp:` 重复配置彻底移除，新增 preset：
+  - `ddp_sioux_smoke.yaml`
+  - `ddp_anaheim_smoke.yaml`
+  - `ddp_sioux_matrix.yaml`
+  - `ddp_chengdu_tuning_candidate_a.yaml`
+  - `ddp_chengdu_tuning_candidate_b.yaml`
+- 同步改写以下 run，使其只引用 preset 而不再内联 `ddp:`：
+  - `siouxfalls_shared_smoke.yaml`
+  - `anaheim_shared_smoke.yaml`
+  - `siouxfalls_shared_batch.yaml`
+  - `anaheim_shared_50x50_batch.yaml`
+  - `siouxfalls_shared_matrix.yaml`
+  - `chengdu_weekday_peak_single_slot_tuning_candidate_a.yaml`
+  - `chengdu_weekday_peak_single_slot_tuning_candidate_b.yaml`
+  - `chengdu_weekday_peak_multi_od_tuning_candidate_a.yaml`
+  - `chengdu_weekday_peak_multi_od_tuning_candidate_b.yaml`
+- 同步更新 `DDP_R/configs/README.md`，明确：
+  - `runs/` 不应再重复写 `ddp:` 参数块
+  - 算法参数应全部落在 `presets/ddp_*.yaml`
+
+## 2026-04-15 - DDP_R 只保留 Sioux / Anaheim 顶层正式配置，其余下沉到 configs/legacy
+
+- 根据用户最新要求，`DDP_R/configs/` 顶层现在只保留主正式面：
+  - `presets/ddp_sioux.yaml`
+  - `presets/ddp_anaheim.yaml`
+  - `runs/siouxfalls_shared_batch.yaml`
+  - `runs/anaheim_shared_50x50_batch.yaml`
+  - `scenarios/siouxfalls_shared_v1.yaml`
+  - `scenarios/anaheim_shared_50x50_v1.yaml`
+- 其余非主正式配置已统一下沉到 `DDP_R/configs/legacy/`，包括：
+  - smoke
+  - matrix
+  - compare_zeta
+  - Chengdu official / tuned / tuning candidate
+  - 对应的 legacy scenario 与 preset
+- 同步修正 `DDP_R/configs/legacy/runs/*.yaml` 的相对引用路径，保证：
+  - legacy run 继续能找到 legacy scenario / preset
+  - `siouxfalls_shared_smoke.yaml` 与 `siouxfalls_shared_matrix.yaml` 这类仍依赖顶层 `siouxfalls_shared_v1.yaml` 的 legacy run，已经改成回指顶层 scenario
+- 同步更新：
+  - `DDP_R/README.md`
+  - `DDP_R/scripts/README.md`
+  - `DDP_R/configs/README.md`
+  - `DDP_R/tests/test_phase1_skeleton.py`
+- 当前语义：
+  - 顶层 `configs/` = 当前主正式配置
+  - `configs/legacy/` = 历史 / audit / compatibility 配置
+
+## 2026-04-15 - CTD_R 只保留 Sioux / Anaheim 顶层正式配置，其余下沉到 configs/legacy
+
+- `CTD_R/configs/` 顶层现只保留主正式面：
+  - `presets/sioux_compare_medium.yaml`
+  - `presets/anaheim_default.yaml`
+  - `runs/sioux_shared_benchmark_batch.yaml`
+  - `runs/anaheim_shared_50x50_batch.yaml`
+  - `scenarios/sioux_shared_benchmark_batch.yaml`
+  - `scenarios/anaheim_shared_50x50_batch.yaml`
+- 其余 smoke / matrix / Chengdu / JSON compatibility 文件已统一下沉到 `CTD_R/configs/legacy/`。
+- 同步修正：
+  - `CTD_R/README.md` 的 formal vs legacy 入口说明
+  - `CTD_R/tests/test_single_run.py`
+  - `CTD_R/tests/test_batch_run.py`
+  - `CTD_R/configs/legacy/runs/` 中需要继续引用 legacy scenario 的相对路径
+
+## 2026-04-15 - GP3_R 只保留 Sioux / Anaheim 顶层正式配置，其余下沉到 configs/legacy
+
+- `GP3_R/configs/` 顶层现只保留主正式面：
+  - `presets/gp3_default.yaml`
+  - `runs/siouxfalls_shared_batch.yaml`
+  - `runs/anaheim_shared_50x50_batch.yaml`
+  - `scenarios/siouxfalls_shared_v1.yaml`
+  - `scenarios/anaheim_shared_50x50_v1.yaml`
+- 其余 smoke / template / matrix / Chengdu / compare / tuning 文件已统一下沉到 `GP3_R/configs/legacy/`。
+- 同步修正：
+  - `GP3_R/README.md` 的 formal vs legacy 入口说明
+  - `GP3_R/scripts/README.md`
+  - `GP3_R/tests/test_phase0_scaffold.py`
+  - `GP3_R/tests/test_single_run.py`
+  - `GP3_R/tests/test_batch_run.py`
+  - `GP3_R/tests/test_matrix_run.py`
+  - `GP3_R/tests/test_source_alignment.py`
+- `GP3_R/configs/legacy/runs/*.yaml` 的 scenario / preset 相对路径已同步改成回指 legacy 或顶层正式文件。
+
+## 2026-04-14 - 根级文档同步到双主 benchmark 主线并建立统一论文缓存
+
+- 根据用户最新要求，将仓库与论文的关系重新收口为：
+  - `SiouxFalls` + `Anaheim` 是论文双主 benchmark
+  - `Chengdu` 只作为部分算法的补充 benchmark
+- 同步更新根级 `README.md`、`PLAN.md`、`guide.md` 与 `AGENTS.md`，不再把论文当前主线写成“`SiouxFalls -> Anaheim -> Chengdu` 三数据集同权主链”。
+- 在 `guide.md` 中补入新的当前任务与执行顺序：
+  - 先维护 `docs/PAPER_NOTES.md`
+  - 先收口 `SiouxFalls` 与 `Anaheim`
+  - 再按补充 benchmark 角色推进 `Chengdu`
+- 在 `AGENTS.md` 中新增用户论文协作习惯：
+  - 阅读论文后必须缓存到 `docs/PAPER_NOTES.md`
+  - `Paper.zip` 解压说明固定保存到 `MyPaper/docs/paper_zip_extracted/`
+- 将 `MyPaper/docs/Paper.zip` 解压到仓库内固定目录 `MyPaper/docs/paper_zip_extracted/`，并新增目录内 `README.md` 说明其只作辅助阅读源。
+- 重写 `docs/PAPER_NOTES.md`，统一保存：
+  - `.paper/` 中 7 篇原始论文的核心问题、方法、指标与 benchmark 线索
+  - `Paper.zip` 解压出的 7 份说明中的可用信息
+  - `SEVAC` 论文可借鉴的 benchmark-first 写法
+- 同步修正文档与草稿中的术语残留，统一将 `Chengdu` 从“可选扩展测试面”收口为“部分算法补充 benchmark 面”，避免 `MyPaper` 正式规划文档与草稿正文继续使用两套说法。
+
+## 2026-04-14 - SEGAC_R 增加 Anaheim 37-OD train=evaluate exploratory 面
+
+- 在 `data/datasets/anaheim/odlists.yaml` 中新增 `shared_all_to_one_train_eval_37`，把 `shared_all_to_one_train_18` 与 `shared_all_to_one_eval_19` 合并成一个 `37` 个 OD 的 all-to-one 列表，统一指向 destination `30`。
+- 同步修正 `shared_all_to_one_eval_19` 的列表长度，确保它仍保持 `19` 个 OD。
+- 为 `SEGAC_R` 新增一条不覆盖 maintained official 的 exploratory 场景与运行入口：
+  - `SEGAC_R/configs/scenarios/anaheim_all_to_one_train_eval_37.yaml`
+  - `SEGAC_R/configs/runs/anaheim_all_to_one_train_eval_37.yaml`
+- 另外新增一条 quick 版 exploratory 入口，便于先看方向性效果：
+  - `SEGAC_R/configs/presets/segac_anaheim_train_eval_37_quick.yaml`
+  - `SEGAC_R/configs/runs/anaheim_all_to_one_train_eval_37_quick.yaml`
+- quick 版保持同一 `37 train + 37 eval` 合同，只把训练预算压轻，用于快速观察变化趋势。
+- `SEGAC_R/tests/test_template_entrypoints.py` 新增 `37-OD` loader 回归，确保：
+  - `train_ods_ref = shared_all_to_one_train_eval_37`
+  - `eval_ods_ref = shared_all_to_one_train_eval_37`
+  - `len(train) = len(eval) = 37`
+- 实际 exploratory quick 运行结果：
+  - 输出：`SEGAC_R/artifacts/tuning/anaheim_all_to_one_train_eval_37_quick/result.json`
+  - `train_od_count = 37`
+  - `eval_od_count = 37`
+  - `mean_score = 0.006306306924670935`
+  - `std_score = 0.013055295046823094`
+  - `episodes_ran = 8`
+  - `stopped_early = true`
+- 与当前 official `18 train + 19 eval` Anaheim 结果对比：
+  - official `anaheim_all_to_one_batch`: `mean_score = 0.03614034876227379`
+  - quick `37/37` exploratory: `mean_score = 0.006306306924670935`
+- 当前观察结论：在不额外增大训练预算的前提下，直接把 `SEGAC_R` 的 train/eval 都扩到 `37` 个 OD，会明显拉低 Anaheim 面的 early-stop 表现。
+
+## 2026-04-14 - 修正 CTD_R Anaheim maintained YAML 入口仍指向旧 50x50 合同
+
+- 审查确认 `CTD_R` 当前“`Anaheim` 还是跑不动”的直接原因不是训练核心接口缺失，而是 maintained YAML 入口没有跟上仓库已切换的 `all-to-one` 合同。
+- 旧的 YAML maintained 面仍然写着：
+  - `scenario_name = anaheim_shared_50x50_batch`
+  - `benchmark_name = anaheim_shared_50x50_v1`
+  - `train_ods_ref = shared_eval_50`
+  - `eval_ods_ref = shared_eval_50`
+- 但同目录下的 JSON maintained 面已经切到：
+  - `anaheim_all_to_one_v1`
+  - `shared_all_to_one_eval_19 -> shared_all_to_one_eval_19`
+- 现已将 YAML maintained 入口同步修正到当前仓库 Anaheim 合同：
+  - `CTD_R/configs/scenarios/anaheim_shared_50x50_batch.yaml`
+  - `CTD_R/configs/runs/anaheim_shared_50x50_batch.yaml`
+ 现在内部语义分别变为：
+  - `scenario_name = anaheim_all_to_one_v1`
+  - `run_name = anaheim_all_to_one_batch`
+  - `benchmark_name = anaheim_all_to_one_v1`
+  - `train_ods_ref = shared_all_to_one_eval_19`
+  - `eval_ods_ref = shared_all_to_one_eval_19`
+- 同步更新 `CTD_R/tests/test_single_run.py` 的 Anaheim loader 断言，确保 YAML maintained 面不再回退到旧 `shared_eval_50`。
+- 额外补了一条 Anaheim all-to-one 短 batch 回归用例，使用临时 odlists 将 batch 收缩到单个 `4 -> 30` OD，避免后续只改 loader 名称而没有真正覆盖 batch 执行链。
+
+## 2026-04-14 - GE_DDRL_R 日志改为可读文本并拆分 Sioux / Anaheim 预设
+
+- 将 `GE_DDRL_R/src/ge_ddrl_r/app/runlog.py` 从“`.log` 文件里写 JSON 行”的形式改为真正的人可读文本日志，并恢复终端实时打印。
+- `GE_DDRL_R/src/ge_ddrl_r/app/runner.py` 的 `single / batch / matrix` 入口现在统一输出：
+  - `run_start`
+  - `setup`
+  - `setup_done`
+  - `result`
+  - `result_written`
+  - `run_done`
+- 将 `GE_DDRL_R/src/ge_ddrl_r/algo/training_core.py` 接入 logger，补充训练与评测过程中的关键状态：
+  - `train_setup`
+  - `embedding_ready`
+  - `train_start`
+  - `train_episode`
+  - `train_done`
+  - `eval_origin`
+  - `supplementary_eval_origin`
+  - `eval_done`
+- `GE_DDRL_R/src/ge_ddrl_r/algo/agent.py` 现在在每个训练 episode 结束后向上汇报：
+  - 当前 origin
+  - score
+  - average_score
+  - epsilon
+  - fraction_loss
+  - quantile_loss
+  - replay_size
+- 为 `GE_DDRL_R` 新增数据集拆分预设：
+  - `configs/presets/ge_ddrl_sioux_default.yaml`
+  - `configs/presets/ge_ddrl_anaheim_default.yaml`
+- 将 `SiouxFalls` 与 `Anaheim` 的 maintained `single / batch` 运行入口切到对应独立 preset，避免后续两条数据集面继续共用一份 `shared_default`。
+- 当前 `Sioux / Anaheim` 两份独立 preset 都先按用户给定的推荐参数对齐：
+  - `seed = 7`
+  - `device = cuda`
+  - `online_eval_device = cpu`
+  - `rsp_parameter = 1.05`
+  - `episodes = 200`
+  - `train_episodes = 8`
+  - `embedding_dim = 4`
+  - `batch_size = 16`
+  - `layer_size = 64`
+  - `buffer_size = 512`
+  - `learning_rate = 0.001`
+  - `tau = 0.01`
+  - `gamma = 1.0`
+  - `n_step = 1`
+  - `num_quantiles = 32`
+  - `embedding_num_walks = 12`
+  - `embedding_walk_length = 12`
+  - `epsilon_episodes = 8`
+  - `min_epsilon = 0.05`
+- 同步更新 `GE_DDRL_R/README.md` 与 `GE_DDRL_R/tests/test_phase0_scaffold.py`，为 split preset 和可读训练日志补回归断言。
+- 验证通过：
+  - `uv run python -m pytest -q GE_DDRL_R/tests/test_phase0_scaffold.py`
+
+## 2026-04-14 - 修正 CTD_R final_path_from_mean_q 与 comparison_eval 路径分叉
+
+- 修正 `CTD_R/src/ctd_r/algo/td_learning.py` 中 `final_path_from_mean_q` 的导出逻辑：
+  - 旧行为使用 `greedy_policy_path`
+  - 新行为改为优先使用 `shortest_path_by_edge_cost(mean_q_table)`，仅在其失败时才回退到 greedy policy
+- 这样 `final_path_from_mean_q` 现在表示“mean-Q 下的最终导出路径”，不再因为局部贪心而落到明显劣于全局最短 mean-Q path 的路线。
+- 保留并新增双诊断字段，便于后续审计：
+  - `diagnostic_shortest_path_on_mean_q`
+  - `diagnostic_greedy_policy_on_mean_q`
+- 修正 `CTD_R/src/ctd_r/app/runner.py` 中 `comparison_eval` 的记录字段，显式写出：
+  - `policy_path_source`
+  - `policy_path_edge_ids`
+  - `policy_path_node_path`
+- 现在 `comparison_eval` 的实际评测路径与 `final_path_from_mean_q` 严格一致，不再出现“最终导出路径、rollout 执行路径、评估指标”三者分叉。
+- 使用现有 `siouxfalls_shared_v1` 官方产物中的 mean-Q 直接复核：
+  - `3 -> 22`：导出路径从 `[7, 37, 39, 76, 72]` 修正为 `[7, 37, 39, 75, 65]`，success rate 从 `0.43896484375` 提升到 `0.74853515625`
+  - `19 -> 22`：导出路径从 `[59, 63]` 修正为 `[57, 46]`，success rate 从 `0.00048828125` 提升到 `0.76220703125`
+- 新增回归测试：
+  - `export_policy_path_from_q` 必须优先导出 shortest path on mean-Q，而不是局部 greedy path
+  - `comparison_eval.policy_path_edge_ids / node_path / source` 必须与 `final_path_from_mean_q / final_path_extraction_mode` 严格一致
+
+## 2026-04-14 - 修正毕业设计实验链路为 SiouxFalls -> Anaheim -> Chengdu
+
+- 根据当前用户最新要求，将毕业设计实验规划从“`SiouxFalls + Chengdu` 主面、`Anaheim` 附录验证”修正为三数据集渐进验证主线：
+  - `SiouxFalls`
+  - `Anaheim`
+  - `Chengdu`
+- 新增并重写 `MyPaper/docs/experiment_plan.md`，将实验规划固定为：
+  - 研究问题
+  - 实验包
+  - 表图清单
+  - 执行时间窗
+  - 风险与降级策略
+- 同步更新 `MyPaper/README.md` 与 `MyPaper/PLAN.md`，使论文侧不再把 `Anaheim` 写成附录降级面，而是明确为中等规模 formal verification surface。
+- 同步更新 `guide.md`、`PLAN.md` 与 `README.md`，将仓库级当前执行主线、阶段目标和下一步统一改为 `SiouxFalls -> Anaheim -> Chengdu` 的论文实验链路。
+
 ## 2026-04-13 - GP4_R 日志改为普通 .log，并补进度 ETA 与 result 摘要
 
 - 将 `GP4_R/src/gp4_r/app/runlog.py` 从逐行 `jsonl` 改为人可读的普通 `.log` 文本格式，并恢复与其他项目一致的终端实时打印行为。
@@ -226,6 +731,33 @@
 - 将 `GP3_R/src/gp3_r/app/runner.py` 与 `comparison/mappers.py` 同步到真实设备字段，不再把 `cuosqp` 简单硬编码成必然 `cuda` 成功。
 - 更新 `GP3_R/tests/test_phase0_scaffold.py`、`GP3_R/tests/test_batch_run.py`、`GP3_R/tests/test_source_alignment.py`，同时把 SiouxFalls shared 契约断言切到当前 `shared_all_to_one_20`。
 - 实测验证：`uv run python GP3_R/scripts/run_single.py GP3_R/configs/runs/siouxfalls_shared_smoke.yaml` 已在当前机器跑通，产物记录为 `solver_backend = cuosqp`、`solver_backend_resolved = cuosqp`、`requested_device = cuda`、`resolved_device = cuda`。
+
+## 2026-04-14 - GP3_R Anaheim 大图回退链路修正
+
+- 审计 `GP3_R` 的 Anaheim batch 卡住问题，确认根因不是 `max_iterations` 或 `evaluation_samples`，而是 `root_anaheim_canonical_edges` 仍错误开启了 `exact_fallback_allowed=True`。
+- 该配置会在 QP 求解失败或 relaxed-solution 分解失败时，把 Anaheim 这种 `416 nodes / 914 edges` 的大图送入 `enumerate_simple_paths()` 精确枚举回退，导致首个 OD 长时间卡死。
+- 现已将 `GP3_R/src/gp3_r/eval/io.py` 中的 root Anaheim loader 改为 `exact_fallback_allowed=False`，让大图只保留 `previous_path_only` 风险受控回退。
+- 同时补上 `cuosqp` 的真实可用性探测：不再只检查 `osqp.algebra_available("cuda")`，而是通过一次最小 setup probe 判断当前会话是否真的能用 GPU；若不能，则在运行开始前就回退 builtin OSQP。
+- 回归验证：
+  - `uv run python -m pytest -q GP3_R/tests/test_source_alignment.py -k 'anaheim or cuda_backend_probe or resolve_osqp_algebra'`
+  - `uv run python GP3_R/scripts/run_single.py GP3_R/configs/runs/anaheim_shared_smoke.yaml`
+  - `uv run python GP3_R/scripts/run_single.py /tmp/gp3_anaheim_19_30.yaml`
+- 其中 Anaheim 首个正式 batch OD `19 -> 30` 已能在单 OD smoke 下正常结束，并写出 `solver_backend = cuosqp`、`solver_backend_resolved = osqp`、`requested_device = cuda`、`resolved_device = cpu`。
+
+## 2026-04-14 - GP4_R Anaheim 专用低采样 preset
+
+- 审计 `GP4_R` 在 Anaheim 上的正式运行时间，确认当前 shared default `sampling_count = 64`、`backbone_sample_count = 16`、`evaluation_samples = 128`、`max_rollout_steps = 128` 对 `914` 边 Anaheim 图明显过重。
+- 复现实测表明：旧 `anaheim_shared_smoke` 下第 `1 / 128` 个 episode 就耗时约 `307s`，日志 ETA 约 `38993s`，已不适合作为 maintained Anaheim formal 参数面。
+- 新增 [`GP4_R/configs/presets/gp4_anaheim_default.yaml`](GP4_R/configs/presets/gp4_anaheim_default.yaml)，将 Anaheim 专用正式参数收口为：
+  - `sampling_count = 4`
+  - `backbone_sample_count = 2`
+  - `evaluation_samples = 4`
+  - `max_rollout_steps = 64`
+- 将 `GP4_R/configs/runs/anaheim_shared_smoke.yaml` 与 `GP4_R/configs/runs/anaheim_shared_50x50_batch.yaml` 切到新的 `gp4_anaheim_default.yaml`，避免继续误用 shared default。
+- 同步更新 `GP4_R/tests/test_phase0_scaffold.py`，明确 Anaheim `single` 与 `batch` 入口现在必须加载专用低采样参数。
+- 复测结果：
+  - `anaheim_shared_smoke` 新参数下总时间先降到约 `42.8s`，随后再把 `evaluation_samples` 收到 `4` 后降到约 `29.7s`
+  - 正式 batch 首个 OD `19 -> 30` 单跑约 `18.7s`
 - 在 `data/datasets/siouxfalls/odlists.yaml` 中新增 `shared_eval_unseen`，作为 maintained `SiouxFalls shared v1` 的 supplementary unseen-OD 审计集合。
 - 将 `SEGAC_R` 与 `GE_DDRL_R` 的 `SiouxFalls shared benchmark batch` 场景扩展为：主指标继续使用 `shared_eval`，同时额外评估 `shared_eval_unseen` 并把结果写入 project-side report 与 comparison 输出。
 - 重跑 `GP3_R`、`SEGAC_R`、`GE_DDRL_R` 的 `SiouxFalls shared official batch`，并重建 `comparison/outputs/siouxfalls_shared_v1.*`。
@@ -827,3 +1359,23 @@
 - 采用 `candidate_e` 作为新的正式 shared benchmark CPU preset：保留 `alpha = 1.05` 和共享 `shared_eval` 不变，将 `warm_start.epochs` 收紧到 `1`，把 `lr` 调为 `0.00035`，把 `update_batch_size` 调为 `96`，把 `offpolicy_updates_per_od` 调为 `3`，并启用 `early_stop`。
 - 重新运行 `SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml`，新的正式主指标提升到 `empirical_sota_at_T = 0.5453333258628845`，对应 `best_metric = 0.5639999508857727`，`episodes_ran = 35`。
 - 同步更新 `SEGAC_R/README.md`、`SEGAC_R/PLAN.md`、根 `README.md` 与根 `PLAN.md`，并重新运行 `comparison/scripts/run_all_tracks.py` 刷新仓库级只读汇总输出。
+## 2026-04-14 - 收口 MyPaper 的双主 benchmark 主线与 Chengdu 补充 benchmark 口径
+
+- 根据用户最新确认，重新明确论文侧主线：
+  - `SiouxFalls` + `Anaheim` 是正文双主 benchmark
+  - `Chengdu` 不是正文第三主面，而是部分算法的补充 benchmark 面
+- 在 `MyPaper/README.md` 中新增“仓库工程主线 vs 论文写作主线”的区分，避免再把仓库工程推进顺序直接写成论文叙事顺序。
+- 将 `MyPaper/PLAN.md` 的结果叙事改为 benchmark-first，明确参考 `SEVAC` 一类论文的组织方式：
+  - 主 benchmark 对照
+  - 效率 / 能力边界 / supplementary audit
+  - 部分扩展场景补充
+- 将 `MyPaper/docs/experiment_plan.md` 从“工程执行包直写论文”改为“执行包到 benchmark 章节”的映射口径：
+  - `EP1 + EP2` -> 正文主 benchmark
+  - `EP0 + EP3` -> 合法性说明与补充审计
+  - `EP4 + EP5 + EP6` -> `Chengdu` 补充 benchmark
+- 将 `MyPaper/docs/thesis_detailed_plan.md` 的第 5 章到第 7 章写作目标改成 benchmark-first：
+  - 第 5 章固定 benchmark 协议
+  - 第 6 章承接 `SiouxFalls` 与 `Anaheim` 主 benchmark
+  - 第 7 章只承接 `Chengdu` 部分算法补充 benchmark
+- 将 `MyPaper/docs/metric.md` 中 `Chengdu` 的口径从“可选扩展测试”收紧为“部分算法补充 benchmark”，并明确禁止提前写死完整七算法扩展表。
+- 同步收口 `MyPaper/draft.md`、`MyPaper/draft/README.md`、`MyPaper/draft/01_绪论.md`、`MyPaper/draft/05_测试方案与评价指标.md`、`MyPaper/draft/08_总结与展望.md` 与 `MyPaper/draft/论文总草稿_非实验部分.md` 中遗留的旧口径，避免草稿继续把 `Chengdu` 写成与正文主 benchmark 同层级的“可选扩展测试面”。

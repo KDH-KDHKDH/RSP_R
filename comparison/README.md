@@ -34,9 +34,9 @@ Repository-level comparison rows keep these stable fields:
 
 - Shared benchmark config: [`configs/siouxfalls_shared_v1.yaml`](configs/siouxfalls_shared_v1.yaml)
 - Shared benchmark metadata: [`configs/benchmarks/siouxfalls_shared_v1.yaml`](configs/benchmarks/siouxfalls_shared_v1.yaml)
-- `siouxfalls_shared_v1` is the tuned five-OD shared comparison surface for the current repository baseline.
+- `siouxfalls_shared_v1` is the maintained Sioux `10 + 10` shared comparison surface for the current repository baseline.
 - Current main sample projects for this path: `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, `GE_DDRL_R`
-- The formal comparison surface reads seven explicit shared batch benchmark reports, one from each main sample project over the tuned five-OD `shared_eval` OD set where applicable.
+- The formal comparison surface reads seven explicit shared batch benchmark reports, one from each main sample project over the maintained formal Sioux OD contract where applicable.
 - The current generated snapshot is stored in [`outputs/comparison_total_table.json`](outputs/comparison_total_table.json) and the per-track JSON or CSV files under [`outputs/`](outputs/README.md).
 - Each scientific layer is also exported directly as its own machine-readable total table so downstream paper/table tooling does not need to re-split `comparison_total_table.json`.
 - The checked-in generated snapshot is now the maintained audited baseline for the seven-project shared sample surface.
@@ -76,12 +76,12 @@ Additional explicit Chengdu single-slot track:
 - Final winner benchmark metadata: [`configs/benchmarks/chengdu_weekday_peak_single_slot_final_v1.yaml`](configs/benchmarks/chengdu_weekday_peak_single_slot_final_v1.yaml)
 - The final winner track keeps `DDP_R` / `GP3_R` / `CTD_R` on official rows and lifts `SEGAC_R` / `FMA_R` / `GP4_R` / `GE_DDRL_R` from their tuned winner rows so the repository has one paper-facing public single-slot summary table in the same machine-readable shape as the other tracks.
 
-Additional Chengdu formal multi-OD track:
+Additional Chengdu supplementary multi-OD track:
 
 - Track config: [`configs/chengdu_weekday_peak_multi_od_v1.yaml`](configs/chengdu_weekday_peak_multi_od_v1.yaml)
 - Benchmark metadata: [`configs/benchmarks/chengdu_weekday_peak_multi_od_v1.yaml`](configs/benchmarks/chengdu_weekday_peak_multi_od_v1.yaml)
-- This track defines the maintained Chengdu weekday-peak 100-OD formal surface over `shared_eval_100 -> shared_eval_100`.
-- Treat this as the current official Chengdu config surface; checked-in comparison outputs should only be generated after all seven project-side reports exist.
+- This track defines the retained Chengdu weekday-peak 100-OD supplementary surface over `shared_eval_100 -> shared_eval_100`.
+- Treat this as a supplementary comparison surface backed by per-project legacy configs; checked-in comparison outputs should only be generated after all relevant project-side reports exist.
 
 ## Report Selection Rules
 
@@ -104,22 +104,22 @@ Additional Chengdu formal multi-OD track:
 
 Current shared batch snapshot:
 
-- `CTD_R`: `task_family = Mean-Std`; shared-eval aggregate benchmark over repeated per-OD CTD runs
-- `DDP_R`: `task_family = CTP`; shared-eval batch benchmark over DDP policy fit plus Monte Carlo evaluation
-- `GP3_R`: `task_family = Mean-Std`; planning-style shared-eval batch benchmark over GP3 exact solve plus Gaussian path rollout evaluation
+- `CTD_R`: `task_family = Mean-Std`; split-contract aggregate benchmark over repeated per-OD CTD runs
+- `DDP_R`: `task_family = CTP`; merged split-contract batch benchmark over DDP policy fit plus Monte Carlo evaluation
+- `GP3_R`: `task_family = Mean-Std`; planning-style merged split-contract batch benchmark over GP3 exact solve plus Gaussian path rollout evaluation
 - `SEGAC_R`: `task_family = SOTA`; multi-OD training and evaluation benchmark
 - `FMA_R`: `task_family = Bound/Approximation`; non-learning batch summary benchmark
 - `GP4_R`: `task_family = SOTA`; Gaussian GP4 online-rollout batch benchmark
-- `GE_DDRL_R`: `task_family = Universal`; training-core shared-eval aggregate benchmark and also a supplementary source for other paper tables
+- `GE_DDRL_R`: `task_family = Universal`; training-core split train/eval benchmark and also a supplementary source for other paper tables
 
 Interpret those rows with their contracts:
 
 - `DDP_R` batch is a `Mean-Std CTP` row. Its public primary metric is `empirical_mean_std_objective` over successful trajectories only, while `competitive_ratio` remains the single DDP-specific companion metric and `failure_rate` plus penalized-failure summaries stay as audit fields. Do not read it as if it were the same task contract as plain `Mean-Std` RSP rows.
-- `CTD_R` batch is an aggregate over repeated single-OD runs on the shared eval set. Its formal primary metric is the equal-weight mean of child `empirical_mean + zeta * empirical_std`, while `empirical_sota_at_T` stays supplementary.
+- `CTD_R` batch records `shared_train_10 -> shared_eval_10` and aggregates repeated single-OD child runs over that split contract. Its formal primary metric is the equal-weight mean of child `empirical_mean + zeta * empirical_std`, while `empirical_sota_at_T` stays supplementary.
 - `GP3_R` batch is a planning-style `Mean-Std` row. Its public primary metric is `empirical_mean_std_objective`, but its output stays `a_priori_path` and its public companion metric is `max_relative_gap` rather than a learning-progress field.
 - `SEGAC_R` batch is a true multi-OD training and evaluation run. The paper claims destination generalization, but the current shared reproduction does not validate unseen-destination support on the public row, so comparison keeps that mismatch explicit.
-- `FMA_R` batch keeps `sota_lower_bound` as its public primary metric and also exposes `empirical_sota_at_T` plus one public bound-gap field.
-- `GP4_R` batch keeps `empirical_sota_at_T` as its public primary metric and also exposes `empirical_mean`, `empirical_std`, and `backbone_sample_count`.
+- `FMA_R` batch records the split contract but currently publishes an eval-side summary only; it keeps `sota_lower_bound` as its public primary metric and also exposes `empirical_sota_at_T` plus one public bound-gap field.
+- `GP4_R` batch records the split contract but currently publishes an eval-side summary only; it keeps `empirical_sota_at_T` as its public primary metric and also exposes `empirical_mean`, `empirical_std`, and `backbone_sample_count`.
 - `GE_DDRL_R` batch keeps `task_family = Universal` while exposing `empirical_sota_at_T`, `empirical_mean`, `empirical_std`, `empirical_t_alpha`, and one public distribution-training-loss field. It participates in the shared on-time view without changing its primary task-family label.
 - `GP4_R` no longer stays at `1.0` after the canonical root variance update; the current tuned five-OD shared snapshot is `0.69375`, and the maintained child traces still remain close to shortest-path behavior rather than showing a clearly different public routing policy.
 

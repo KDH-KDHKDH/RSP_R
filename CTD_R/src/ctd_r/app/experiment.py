@@ -276,8 +276,11 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
         resume=resolved_config.resume,
     )
     try:
-        eval_pairs = list(resolved_config.eval_ods or resolved_config.train_ods)
-        if not eval_pairs:
+        benchmark_pairs = _merge_shared_od_pairs(
+            train_ods=resolved_config.train_ods,
+            eval_ods=resolved_config.eval_ods,
+        )
+        if not benchmark_pairs:
             raise ValueError("shared_od_benchmark batch requires at least one shared OD pair")
         runtime_session.logger.log(
             "run_start",
@@ -285,7 +288,7 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             run_name=resolved_config.run_name,
             scenario=resolved_config.scenario_name,
             batch_kind=resolved_config.batch_kind,
-            od_pair_count=len(eval_pairs),
+            od_pair_count=len(benchmark_pairs),
             train_ods_ref=resolved_config.train_ods_ref,
             eval_ods_ref=resolved_config.eval_ods_ref,
             output_path=resolved_config.output_path,
@@ -304,7 +307,7 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
         decision_time_total = 0.0
         total_time_total = 0.0
 
-        for pair_index, (origin, destination) in enumerate(eval_pairs):
+        for pair_index, (origin, destination) in enumerate(benchmark_pairs):
             pair_label = f"{int(origin)}_{int(destination)}"
             pair_run_name = f"{resolved_config.run_name}_od_{pair_label}"
             pair_output_path = row_root / pair_label / "result.json"
@@ -365,6 +368,7 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
                 "train_time_s": timing.get("train_time_s"),
                 "decision_time_s": timing.get("decision_time_s"),
                 "total_time_s": timing.get("total_time_s"),
+                "dataset_mode": child_row.get("dataset_mode", single_summary.get("dataset_mode")),
                 "data_audit": dict(single_summary.get("data_audit") or {}),
                 "comparison_eval": comparison_eval,
                 "primary_evaluation_contract": child_row.get("primary_evaluation_contract"),
@@ -394,6 +398,14 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
         empirical_sota_values = [float(result["empirical_sota_at_T"]) for result in pair_results if result.get("empirical_sota_at_T") is not None]
         if not metric_values:
             raise ValueError("shared_od_benchmark batch produced no comparable metric values")
+        dataset_modes = {
+            str(result.get("dataset_mode"))
+            for result in pair_results
+            if result.get("dataset_mode") is not None
+        }
+        if len(dataset_modes) != 1:
+            raise ValueError("shared_od_benchmark batch requires one consistent dataset_mode across child runs")
+        dataset_mode = dataset_modes.pop()
         edge_variance_sources = {
             str(result.get("data_audit", {}).get("edge_variance_source"))
             for result in pair_results
@@ -461,13 +473,13 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             "project_specific_metric_value": resolved_config.episodes,
             "metric_std": _std(metric_values),
             "record_count": len(pair_results),
-            "od_pair_count": len(eval_pairs),
+            "od_pair_count": len(benchmark_pairs),
             "episodes_to_within_1pct": None,
             "best_metric": None,
             "episodes_ran": resolved_config.episodes,
             "budget_alpha": resolved_config.comparison_eval.budget_alpha,
             "config_path": str(resolved_config.output_path),
-            "dataset_mode": "root_siouxfalls_canonical_tables",
+            "dataset_mode": dataset_mode,
             "edge_variance_source": edge_variance_source,
             "mean_std_objective_source": "equal_weight_mean_of_child_empirical_rollout_mean_plus_zeta_std",
             "aggregate_recomputed_mean_std_objective": aggregate_recomputed_mean_std_objective,
@@ -504,6 +516,7 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
                 "eval_ods_ref": resolved_config.eval_ods_ref,
                 "train_ods": [list(item) for item in resolved_config.train_ods],
                 "eval_ods": [list(item) for item in resolved_config.eval_ods],
+                "benchmark_ods": [list(item) for item in benchmark_pairs],
                 "origin": resolved_config.origin,
                 "destination": resolved_config.destination,
                 "network_path": str(resolved_config.network_path) if resolved_config.network_path is not None else None,
@@ -512,7 +525,7 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
                 "algorithms": list(resolved_config.algorithms),
             },
             "record_count": len(pair_results),
-            "od_pair_count": len(eval_pairs),
+            "od_pair_count": len(benchmark_pairs),
             "metric_name": resolved_config.benchmark.metric_name,
             "metric_value": summary_row["metric_value"],
             "metric_std": summary_row["metric_std"],
@@ -588,13 +601,29 @@ def _run_shared_od_benchmark_batch(resolved_config: BatchRunConfig) -> dict[str,
             mode="batch",
             run_name=resolved_config.run_name,
             batch_kind=resolved_config.batch_kind,
-            od_pair_count=len(eval_pairs),
+            od_pair_count=len(benchmark_pairs),
             metric_value=summary["metric_value"],
             log_path=runtime_session.logger.log_path,
         )
         return summary
     finally:
         close_runtime_session(runtime_session)
+
+
+def _merge_shared_od_pairs(
+    *,
+    train_ods: tuple[tuple[int, int], ...],
+    eval_ods: tuple[tuple[int, int], ...],
+) -> list[tuple[int, int]]:
+    merged_pairs: list[tuple[int, int]] = []
+    seen_pairs: set[tuple[int, int]] = set()
+    for pair in tuple(train_ods) + tuple(eval_ods):
+        normalized_pair = (int(pair[0]), int(pair[1]))
+        if normalized_pair in seen_pairs:
+            continue
+        seen_pairs.add(normalized_pair)
+        merged_pairs.append(normalized_pair)
+    return merged_pairs
 
 
 def _mean(values: list[float]) -> float:

@@ -42,7 +42,7 @@ def _test_output_config(name_token: str) -> OutputConfig:
 
 
 def test_run_single_simple_matches_exact_optimum() -> None:
-    base_config = load_single_run_config(PROJECT_ROOT / "configs/runs/simple_smoke.yaml")
+    base_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/simple_smoke.yaml")
     run_config = replace(
         base_config,
         output_path=_prepare_output_path("test_simple_smoke.json"),
@@ -65,7 +65,7 @@ def test_run_single_simple_matches_exact_optimum() -> None:
 
 
 def test_run_single_sioux_matches_exact_public_optimum() -> None:
-    base_config = load_single_run_config(PROJECT_ROOT / "configs/runs/sioux_smoke.yaml")
+    base_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/sioux_smoke.yaml")
     run_config = replace(
         base_config,
         output_path=_prepare_output_path("test_sioux_smoke.json"),
@@ -91,7 +91,7 @@ def test_run_single_sioux_matches_exact_public_optimum() -> None:
 
 
 def test_run_single_shared_siouxfalls_adapter_converges() -> None:
-    base_config = load_single_run_config(PROJECT_ROOT / "configs/runs/siouxfalls_shared_smoke.yaml")
+    base_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/siouxfalls_shared_smoke.yaml")
     run_config = replace(
         base_config,
         output_path=_prepare_output_path("test_siouxfalls_shared_smoke.json"),
@@ -116,7 +116,7 @@ def test_run_single_shared_siouxfalls_adapter_converges() -> None:
 
 
 def test_contract_payload_marks_root_chengdu_approximation() -> None:
-    config = load_single_run_config(PROJECT_ROOT / "configs/runs/chengdu_compare_zeta_1.yaml")
+    config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/chengdu_compare_zeta_1.yaml")
     payload = runner_module._comparison_contract_payload(
         dataset_kind=config.dataset_kind,
         dataset_options=config.dataset_options,
@@ -130,7 +130,7 @@ def test_contract_payload_marks_root_chengdu_approximation() -> None:
 
 
 def test_run_single_checkpoint_resume_matches_fresh_run() -> None:
-    base_config = load_single_run_config(PROJECT_ROOT / "configs/runs/simple_smoke.yaml")
+    base_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/simple_smoke.yaml")
     checkpoint_dir = PROJECT_ROOT / "artifacts" / "checkpoints" / "test_resume"
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_output = replace(_test_output_config("simple_resume"), ckpt_dir=checkpoint_dir)
@@ -178,7 +178,7 @@ def test_run_single_checkpoint_resume_matches_fresh_run() -> None:
 
 
 def test_run_single_logs_run_failed_event(monkeypatch: pytest.MonkeyPatch) -> None:
-    base_config = load_single_run_config(PROJECT_ROOT / "configs/runs/simple_smoke.yaml")
+    base_config = load_single_run_config(PROJECT_ROOT / "configs/legacy/runs/simple_smoke.yaml")
     run_config = replace(
         base_config,
         run_name="single_failure",

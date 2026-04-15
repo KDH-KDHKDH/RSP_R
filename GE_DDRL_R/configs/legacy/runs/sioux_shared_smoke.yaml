@@ -1,0 +1,11 @@
+run_name: sioux_shared_smoke
+mode: single
+scenario: ../legacy/scenarios/sioux_shared_smoke.yaml
+preset: ge_ddrl_sioux_default.yaml
+train_episodes: 2
+episodes: 8
+embedding_num_walks: 4
+embedding_walk_length: 6
+output:
+  result_path: GE_DDRL_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_smoke/result.json
+  log_dir: GE_DDRL_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_smoke/logs

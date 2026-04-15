@@ -1,8 +1,0 @@
-mode: single
-run_name: chengdu_weekday_peak_single_slot_tuning_candidate_a
-scenario: ../scenarios/chengdu_weekday_peak.yaml
-preset: ../presets/gp3_default.yaml
-output_path: ../../artifacts/tuning/chengdu_weekday_peak_single_slot/gp3_candidate_a.json
-zeta: 1.0
-gap_tolerance: 0.02
-max_iterations: 60

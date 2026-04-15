@@ -9,5 +9,5 @@ distribution_mode: gaussian_mean_covariance_link_model
 variance_source: canonical_edge_var
 network_path: data/datasets/siouxfalls/edges.csv
 od_mode: multi
-train_ods_ref: shared_all_to_one_20
-eval_ods_ref: shared_all_to_one_20
+train_ods_ref: shared_train_10
+eval_ods_ref: shared_eval_10

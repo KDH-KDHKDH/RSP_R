@@ -1,5 +1,5 @@
 scenario: ../scenarios/siouxfalls_shared_v1.yaml
-preset: ../presets/ddp_tuned.yaml
+preset: ../presets/ddp_sioux.yaml
 
 run_name: sioux_shared_benchmark_batch
 output_path: ../../artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_batch/result.json
@@ -16,11 +16,3 @@ benchmark:
   name: siouxfalls_shared_v1
   family: siouxfalls_shared
   metric_name: empirical_mean_std_objective
-
-ddp:
-  delta_z: 0.01
-  delta_pi: 1.0e-6
-  max_policy_iterations: 200
-  max_value_iterations: 800
-  no_action_penalty_q: 100.0
-  no_action_penalty_j: 100.0

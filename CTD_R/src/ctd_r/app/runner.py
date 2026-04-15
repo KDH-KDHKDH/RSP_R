@@ -58,6 +58,93 @@ def _edge_ids_from_path_mapping(path_mapping: object) -> tuple[int, ...] | None:
     return tuple(int(edge_id) for edge_id in raw_edge_ids)
 
 
+def _list_from_path_mapping(path_mapping: object, field_name: str) -> list[int] | None:
+    if not isinstance(path_mapping, dict):
+        return None
+    raw_values = path_mapping.get(field_name)
+    if not isinstance(raw_values, list) or not raw_values:
+        return None
+    return [int(value) for value in raw_values]
+
+
+def _path_float(path_mapping: object, field_name: str) -> float | None:
+    if not isinstance(path_mapping, dict):
+        return None
+    raw_value = path_mapping.get(field_name)
+    if raw_value is None:
+        return None
+    return float(raw_value)
+
+
+def _candidate_policy_eval(
+    *,
+    source: str,
+    path_mapping: dict[str, object],
+    graph,
+    time_budget: float,
+    evaluation_episodes: int,
+    evaluation_seed: int,
+    zeta: float,
+) -> dict[str, object]:
+    edge_ids = _edge_ids_from_path_mapping(path_mapping)
+    if edge_ids is None:
+        raise ValueError(f"candidate path {source} is missing edge_ids")
+    learned_eval = estimate_path_success_rate(
+        graph=graph,
+        edge_ids=edge_ids,
+        time_budget=time_budget,
+        episodes=evaluation_episodes,
+        seed=evaluation_seed,
+    )
+    sample_mean_cost = float(learned_eval["sample_mean_cost"])
+    sample_std_cost = float(learned_eval["sample_std_cost"])
+    return {
+        "source": source,
+        "edge_ids": list(edge_ids),
+        "node_path": _list_from_path_mapping(path_mapping, "node_path"),
+        "mean_cost": _path_float(path_mapping, "mean_cost"),
+        "std_cost": _path_float(path_mapping, "std_cost"),
+        "objective_value": _path_float(path_mapping, "objective_value"),
+        "success_rate": float(learned_eval["success_rate"]),
+        "sample_mean_cost": sample_mean_cost,
+        "sample_std_cost": sample_std_cost,
+        "sample_mean_std_objective": _empirical_mean_std_objective(
+            empirical_mean=sample_mean_cost,
+            empirical_std=sample_std_cost,
+            zeta=zeta,
+        ),
+        "time_budget": float(time_budget),
+        "evaluation_episodes": int(evaluation_episodes),
+        "evaluation_seed": int(evaluation_seed),
+    }
+
+
+def _policy_consistency_rank(source: str) -> int:
+    return 0 if source == "greedy_policy_on_mean_q" else 1
+
+
+def _selection_float(value: object) -> float:
+    if value is None:
+        return float("inf")
+    return float(value)
+
+
+def _choose_policy_consistent_candidate(candidates: list[dict[str, object]]) -> dict[str, object]:
+    if not candidates:
+        raise ValueError("policy-consistent candidate selection requires at least one candidate")
+    return min(
+        candidates,
+        key=lambda candidate: (
+            _selection_float(candidate.get("sample_mean_std_objective")),
+            -float(candidate.get("success_rate", 0.0)),
+            _selection_float(candidate.get("objective_value")),
+            _selection_float(candidate.get("mean_cost")),
+            _selection_float(candidate.get("std_cost")),
+            _policy_consistency_rank(str(candidate.get("source", ""))),
+        ),
+    )
+
+
 def _resolve_sioux_dataset_mode(config: SingleRunConfig) -> str:
     if config.network_path is None or config.trips_path is None:
         raise ValueError("sioux run requires network_path and trips_path")
@@ -304,16 +391,62 @@ def _run_comparison_eval(
     for algorithm_offset, (algorithm_name, algorithm_summary) in enumerate(algorithms.items(), start=10):
         if not isinstance(algorithm_summary, dict):
             raise TypeError("algorithm summary must be a mapping")
-        final_path_edge_ids = _edge_ids_from_path_mapping(algorithm_summary.get("final_path_from_mean_q"))
-        learned_eval = None
-        if final_path_edge_ids is not None:
-            learned_eval = estimate_path_success_rate(
+        candidate_path_mappings: list[tuple[str, dict[str, object]]] = []
+        greedy_path_mapping = algorithm_summary.get("diagnostic_greedy_policy_on_mean_q")
+        if isinstance(greedy_path_mapping, dict) and _edge_ids_from_path_mapping(greedy_path_mapping) is not None:
+            candidate_path_mappings.append(("greedy_policy_on_mean_q", greedy_path_mapping))
+        shortest_path_mapping = algorithm_summary.get("diagnostic_shortest_path_on_mean_q")
+        shortest_edge_ids = _edge_ids_from_path_mapping(shortest_path_mapping)
+        greedy_edge_ids = _edge_ids_from_path_mapping(greedy_path_mapping)
+        if (
+            isinstance(shortest_path_mapping, dict)
+            and shortest_edge_ids is not None
+            and shortest_edge_ids != greedy_edge_ids
+        ):
+            candidate_path_mappings.append(("shortest_path_on_mean_q", shortest_path_mapping))
+        final_path_mapping = algorithm_summary.get("final_path_from_mean_q")
+        final_path_edge_ids = _edge_ids_from_path_mapping(final_path_mapping)
+        if not candidate_path_mappings and isinstance(final_path_mapping, dict) and final_path_edge_ids is not None:
+            candidate_path_mappings.append((str(algorithm_summary.get("final_path_extraction_mode") or "final_path_from_mean_q"), final_path_mapping))
+
+        candidate_evals: dict[str, dict[str, object]] = {}
+        for candidate_index, (source, path_mapping) in enumerate(candidate_path_mappings):
+            candidate_evals[source] = _candidate_policy_eval(
+                source=source,
+                path_mapping=path_mapping,
                 graph=graph,
-                edge_ids=final_path_edge_ids,
                 time_budget=time_budget,
-                episodes=comparison_eval.evaluation_episodes,
-                seed=config.seed + comparison_eval.seed_offset + algorithm_offset,
+                evaluation_episodes=comparison_eval.evaluation_episodes,
+                evaluation_seed=config.seed + comparison_eval.seed_offset + algorithm_offset * 10 + candidate_index,
+                zeta=float(summary["zeta"]),
             )
+
+        learned_eval = None
+        learned_eval_seed = None
+        if candidate_evals:
+            chosen_candidate = _choose_policy_consistent_candidate(list(candidate_evals.values()))
+            chosen_source = str(chosen_candidate["source"])
+            if chosen_source == "greedy_policy_on_mean_q":
+                final_path_mapping = greedy_path_mapping
+            elif chosen_source == "shortest_path_on_mean_q":
+                final_path_mapping = shortest_path_mapping
+            algorithm_summary["final_path_from_mean_q"] = final_path_mapping
+            algorithm_summary["final_path_extraction_mode"] = f"policy_consistent_selection_{chosen_source}"
+            algorithm_summary["final_policy_objective"] = chosen_candidate.get("objective_value")
+            algorithm_summary["final_path_selection_audit"] = {
+                "selection_rule": "min_empirical_mean_std_objective_then_max_success_rate_then_min_deterministic_objective_then_min_mean_then_min_std_then_greedy_preference",
+                "candidate_count": len(candidate_evals),
+                "conflict_detected": len(candidate_evals) > 1,
+                "chosen_source": chosen_source,
+                "candidates": candidate_evals,
+            }
+            final_path_edge_ids = _edge_ids_from_path_mapping(final_path_mapping)
+            learned_eval = {
+                "success_rate": chosen_candidate["success_rate"],
+                "sample_mean_cost": chosen_candidate["sample_mean_cost"],
+                "sample_std_cost": chosen_candidate["sample_std_cost"],
+            }
+            learned_eval_seed = int(chosen_candidate["evaluation_seed"])
         algorithm_summary["comparison_eval"] = {
             "enabled": True,
             "metric_name": "success_rate",
@@ -322,7 +455,14 @@ def _run_comparison_eval(
             "budget_alpha": comparison_eval.budget_alpha,
             "time_budget": time_budget,
             "evaluation_episodes": comparison_eval.evaluation_episodes,
-            "evaluation_seed": config.seed + comparison_eval.seed_offset + algorithm_offset,
+            "evaluation_seed": learned_eval_seed,
+            "policy_path_source": algorithm_summary.get("final_path_extraction_mode"),
+            "policy_path_edge_ids": None if final_path_edge_ids is None else list(final_path_edge_ids),
+            "policy_path_node_path": (
+                None
+                if not isinstance(final_path_mapping, dict) or not isinstance(final_path_mapping.get("node_path"), list)
+                else list(final_path_mapping.get("node_path"))
+            ),
             "reference_path_success_rate": reference_eval["success_rate"],
             "let_path_success_rate": let_eval["success_rate"],
             "policy_path_success_rate": None if learned_eval is None else learned_eval["success_rate"],
@@ -332,6 +472,7 @@ def _run_comparison_eval(
             "path_objective_gap": None
             if algorithm_summary.get("final_policy_objective") is None
             else float(algorithm_summary["final_policy_objective"]) - reference_path.objective_value,
+            "candidate_paths": candidate_evals,
         }
 
 
@@ -350,7 +491,7 @@ def _run_sioux(
     network = load_tntp_network(Path(config.network_path))
     trips = load_tntp_trips(Path(config.trips_path))
     sigma_values = _resolve_sigma_values(config, dataset_mode=dataset_mode, network=network)
-    edge_variance_source = "canonical_cost_std" if dataset_mode == "root_siouxfalls_canonical_tables" else "legacy_nu_seed_sigma"
+    edge_variance_source = "canonical_cost_std" if dataset_mode.startswith("root_") else "legacy_nu_seed_sigma"
     if dataset_mode == "root_chengdu_canonical_tables":
         edge_variance_source = "canonical_cost_std"
     edge_specs = []
@@ -371,7 +512,11 @@ def _run_sioux(
     let_path = shortest_path_by_edge_cost(graph=graph, edge_costs=let_edge_costs, zeta=float(config.zeta))
     reference_mode = str(
         config.reference_mode
-        or ("let_path_surrogate" if dataset_mode == "root_chengdu_canonical_tables" else "exact_simple_path_enumeration")
+        or (
+            "let_path_surrogate"
+            if dataset_mode in {"root_chengdu_canonical_tables", "root_anaheim_canonical_tables"}
+            else "exact_simple_path_enumeration"
+        )
     )
     if reference_mode == "exact_simple_path_enumeration":
         exact_reference_path = min(
@@ -420,7 +565,7 @@ def _run_sioux(
             "trips_path": str(config.trips_path),
             "origin": config.origin,
             "destination": config.destination,
-            "reference_mode": "exact_simple_path_enumeration",
+            "reference_mode": reference_mode,
             "reference_mode_runtime": reference_mode,
             "od_demand": trips.demand[int(config.origin)][int(config.destination)],
             "requested_device": requested_device,

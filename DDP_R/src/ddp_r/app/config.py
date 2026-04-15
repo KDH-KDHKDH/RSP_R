@@ -345,26 +345,48 @@ def _resolve_od_pairs(
         return tuple((int(raw_pair[0]), int(raw_pair[1])) for raw_pair in raw_od_pairs)
     if od_mode is None:
         return None
-    od_ref = eval_ods_ref or train_ods_ref
-    if od_ref is None:
-        raise ValueError("shared od_mode requires eval_ods_ref or train_ods_ref")
     payload = _load_yaml_mapping(od_path, "od list")
     raw_od_lists = payload.get("od_lists")
     if not isinstance(raw_od_lists, dict):
         raise ValueError(f"shared od list file must provide an od_lists mapping: {od_path}")
+    if od_mode == "single":
+        od_ref = eval_ods_ref or train_ods_ref
+        if od_ref is None:
+            raise ValueError("shared od_mode requires eval_ods_ref or train_ods_ref")
+        resolved_pairs = _resolve_shared_od_ref(raw_od_lists=raw_od_lists, od_ref=od_ref, od_path=od_path)
+        return (resolved_pairs[0],)
+    if od_mode == "multi":
+        resolved_pairs: list[tuple[int, int]] = []
+        seen_pairs: set[tuple[int, int]] = set()
+        for od_ref in (train_ods_ref, eval_ods_ref):
+            if od_ref is None:
+                continue
+            for pair in _resolve_shared_od_ref(raw_od_lists=raw_od_lists, od_ref=od_ref, od_path=od_path):
+                if pair in seen_pairs:
+                    continue
+                seen_pairs.add(pair)
+                resolved_pairs.append(pair)
+        if not resolved_pairs:
+            raise ValueError("shared od_mode requires eval_ods_ref or train_ods_ref")
+        return tuple(resolved_pairs)
+    raise ValueError(f"unsupported od_mode: {od_mode}")
+
+
+def _resolve_shared_od_ref(
+    *,
+    raw_od_lists: dict[str, Any],
+    od_ref: str,
+    od_path: Path,
+) -> list[tuple[int, int]]:
     raw_pairs = raw_od_lists.get(od_ref)
     if not isinstance(raw_pairs, list) or not raw_pairs:
         raise ValueError(f"shared od reference {od_ref!r} is missing or empty in {od_path}")
-    resolved_pairs = []
+    resolved_pairs: list[tuple[int, int]] = []
     for pair_index, raw_pair in enumerate(raw_pairs):
         if not isinstance(raw_pair, list) or len(raw_pair) != 2:
             raise ValueError(f"shared od pair must contain exactly two integers at index {pair_index}: {od_path}")
         resolved_pairs.append((int(raw_pair[0]), int(raw_pair[1])))
-    if od_mode == "single":
-        return (resolved_pairs[0],)
-    if od_mode == "multi":
-        return tuple(resolved_pairs)
-    raise ValueError(f"unsupported od_mode: {od_mode}")
+    return resolved_pairs
 
 
 def _load_optional_reference_mapping(
@@ -377,11 +399,15 @@ def _load_optional_reference_mapping(
         return {}
     if isinstance(raw_reference, (str, Path)):
         reference_path = _resolve_path(config_dir, raw_reference)
-        return _load_yaml_mapping(reference_path, label)
+        loaded_mapping = _load_yaml_mapping(reference_path, label)
+        return _rebase_reference_paths(loaded_mapping, reference_path=reference_path)
     if isinstance(raw_reference, dict):
         if "path" in raw_reference:
             reference_path = _resolve_path(config_dir, raw_reference["path"])
-            loaded_mapping = _load_yaml_mapping(reference_path, label)
+            loaded_mapping = _rebase_reference_paths(
+                _load_yaml_mapping(reference_path, label),
+                reference_path=reference_path,
+            )
             inline_override = {
                 key: value
                 for key, value in raw_reference.items()
@@ -402,3 +428,16 @@ def _deep_update(target: dict[str, Any], incoming: dict[str, Any]) -> None:
             target[key] = dict(value)
             continue
         target[key] = value
+
+
+def _rebase_reference_paths(mapping: dict[str, Any], *, reference_path: Path) -> dict[str, Any]:
+    rebased = dict(mapping)
+    for key in ("network_path", "od_path"):
+        raw_path = rebased.get(key)
+        if raw_path is None:
+            continue
+        path = Path(raw_path)
+        if path.is_absolute():
+            continue
+        rebased[key] = str((reference_path.parent / path).resolve())
+    return rebased

@@ -1,0 +1,8 @@
+run_name: chengdu_weekday_peak_multi_od_official
+mode: batch
+scenario: ../legacy/scenarios/chengdu_weekday_peak_multi_od_official.yaml
+preset: ../legacy/presets/gp4_chengdu_multi_od_default.yaml
+seed: 0
+output:
+  result_path: GP4_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/result.json
+  log_dir: GP4_R/artifacts/official/benchmarks/chengdu_weekday_peak_multi_od_v1/chengdu_weekday_peak_multi_od_official/logs

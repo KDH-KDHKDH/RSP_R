@@ -62,12 +62,12 @@ def test_fma_python_scaffold_exists() -> None:
     expected_paths = [
         "FMA_R/pyproject.toml",
         "FMA_R/requirements.txt",
-        "FMA_R/configs/scenarios/sioux_shared_smoke.yaml",
+        "FMA_R/configs/legacy/scenarios/sioux_shared_smoke.yaml",
         "FMA_R/configs/scenarios/sioux_shared_benchmark.yaml",
         "FMA_R/configs/presets/sioux_shared_default.yaml",
-        "FMA_R/configs/runs/sioux_shared_smoke.yaml",
+        "FMA_R/configs/legacy/runs/sioux_shared_smoke.yaml",
         "FMA_R/configs/runs/sioux_shared_benchmark_batch.yaml",
-        "FMA_R/configs/runs/sioux_shared_benchmark_matrix.yaml",
+        "FMA_R/configs/legacy/runs/sioux_shared_benchmark_matrix.yaml",
         "FMA_R/scripts/run_single.py",
         "FMA_R/scripts/run_batch.py",
         "FMA_R/scripts/run_matrix.py",
@@ -210,16 +210,26 @@ def test_root_legacy_docs_index_exists() -> None:
         assert target_path.is_file(), f"missing root legacy doc: {target_path}"
 
 
-def test_root_pipeline_scripts_exist() -> None:
+def test_root_utility_scripts_exist() -> None:
     expected_scripts = [
+        "scripts/build_anaheim_canonical_dataset.py",
+    ]
+    for relative_path in expected_scripts:
+        target_path = REPO_ROOT / relative_path
+        assert target_path.is_file(), f"missing root utility script: {target_path}"
+
+
+def test_root_pipeline_scripts_removed() -> None:
+    removed_scripts = [
         "scripts/run_siouxfalls_official_pipeline.sh",
         "scripts/run_chengdu_official_pipeline.sh",
         "scripts/run_chengdu_multi_od_official_pipeline.sh",
         "scripts/run_anaheim_official_pipeline.sh",
+        "scripts/run_chengdu_tuned5_pipeline.sh",
     ]
-    for relative_path in expected_scripts:
+    for relative_path in removed_scripts:
         target_path = REPO_ROOT / relative_path
-        assert target_path.is_file(), f"missing root pipeline script: {target_path}"
+        assert not target_path.exists(), f"unexpected legacy root pipeline script: {target_path}"
 
 
 def test_ddp_replication_docs_exist() -> None:
@@ -256,15 +266,15 @@ def test_ctd_replication_docs_exist() -> None:
         "CTD_R/PLAN.md",
         "CTD_R/pyproject.toml",
         "CTD_R/requirements.txt",
-        "CTD_R/configs/scenarios/sioux_falls_smoke.json",
-        "CTD_R/configs/scenarios/sioux_shared_benchmark_batch.json",
-        "CTD_R/configs/presets/sioux_default.json",
-        "CTD_R/configs/presets/sioux_compare_medium.json",
-        "CTD_R/configs/runs/sioux_smoke.json",
-        "CTD_R/configs/runs/sioux_shared_benchmark_batch.json",
-        "CTD_R/configs/runs/sioux_zeta_scan_smoke.json",
-        "CTD_R/configs/runs/sioux_lambda_variance_scan_smoke.json",
-        "CTD_R/configs/runs/template_matrix_smoke.json",
+        "CTD_R/configs/legacy/scenarios/sioux_falls_smoke.json",
+        "CTD_R/configs/legacy/scenarios/sioux_shared_benchmark_batch.json",
+        "CTD_R/configs/legacy/presets/sioux_default.json",
+        "CTD_R/configs/legacy/presets/sioux_compare_medium.json",
+        "CTD_R/configs/legacy/runs/sioux_smoke.json",
+        "CTD_R/configs/legacy/runs/sioux_shared_benchmark_batch.json",
+        "CTD_R/configs/legacy/runs/sioux_zeta_scan_smoke.json",
+        "CTD_R/configs/legacy/runs/sioux_lambda_variance_scan_smoke.json",
+        "CTD_R/configs/legacy/runs/template_matrix_smoke.json",
         "CTD_R/scripts/run_single.py",
         "CTD_R/scripts/run_batch.py",
         "CTD_R/scripts/run_matrix.py",
@@ -354,12 +364,12 @@ def test_gp4_python_scaffold_exists() -> None:
         "GP4_R/src/gp4_r/app/config.py",
         "GP4_R/src/gp4_r/app/runlog.py",
         "GP4_R/src/gp4_r/app/runner.py",
-        "GP4_R/configs/scenarios/sioux_shared_smoke.yaml",
+        "GP4_R/configs/legacy/scenarios/sioux_shared_smoke.yaml",
         "GP4_R/configs/scenarios/sioux_shared_benchmark_batch.yaml",
         "GP4_R/configs/presets/gp4_shared_default.yaml",
-        "GP4_R/configs/runs/sioux_shared_smoke.yaml",
+        "GP4_R/configs/legacy/runs/sioux_shared_smoke.yaml",
         "GP4_R/configs/runs/sioux_shared_benchmark_batch.yaml",
-        "GP4_R/configs/runs/sioux_shared_benchmark_matrix.yaml",
+        "GP4_R/configs/legacy/runs/sioux_shared_benchmark_matrix.yaml",
         "GP4_R/PLAN.md",
         "GP4_R/tests/test_phase0_scaffold.py",
     ]
@@ -416,26 +426,26 @@ def test_gp3_python_scaffold_exists() -> None:
         "GP3_R/src/gp3_r/app/runlog.py",
         "GP3_R/src/gp3_r/app/result_schema.py",
         "GP3_R/src/gp3_r/app/runner.py",
-        "GP3_R/configs/scenarios/simple_parallel_smoke.yaml",
-        "GP3_R/configs/scenarios/sioux_public_smoke.yaml",
+        "GP3_R/configs/legacy/scenarios/simple_parallel_smoke.yaml",
+        "GP3_R/configs/legacy/scenarios/sioux_public_smoke.yaml",
         "GP3_R/configs/scenarios/siouxfalls_shared_v1.yaml",
-        "GP3_R/configs/scenarios/chengdu_weekend_offpeak.yaml",
-        "GP3_R/configs/scenarios/chengdu_weekend_peak.yaml",
-        "GP3_R/configs/scenarios/chengdu_weekday_offpeak.yaml",
-        "GP3_R/configs/scenarios/chengdu_weekday_peak.yaml",
+        "GP3_R/configs/legacy/scenarios/chengdu_weekend_offpeak.yaml",
+        "GP3_R/configs/legacy/scenarios/chengdu_weekend_peak.yaml",
+        "GP3_R/configs/legacy/scenarios/chengdu_weekday_offpeak.yaml",
+        "GP3_R/configs/legacy/scenarios/chengdu_weekday_peak.yaml",
         "GP3_R/configs/presets/gp3_default.yaml",
-        "GP3_R/configs/runs/simple_smoke.yaml",
-        "GP3_R/configs/runs/sioux_smoke.yaml",
-        "GP3_R/configs/runs/sioux_batch_smoke.yaml",
-        "GP3_R/configs/runs/siouxfalls_shared_smoke.yaml",
+        "GP3_R/configs/legacy/runs/simple_smoke.yaml",
+        "GP3_R/configs/legacy/runs/sioux_smoke.yaml",
+        "GP3_R/configs/legacy/runs/sioux_batch_smoke.yaml",
+        "GP3_R/configs/legacy/runs/siouxfalls_shared_smoke.yaml",
         "GP3_R/configs/runs/siouxfalls_shared_batch.yaml",
-        "GP3_R/configs/runs/siouxfalls_shared_matrix.yaml",
-        "GP3_R/configs/runs/chengdu_weekday_peak.yaml",
-        "GP3_R/configs/runs/chengdu_compare_zeta_1.yaml",
-        "GP3_R/configs/runs/chengdu_compare_zeta_5.yaml",
-        "GP3_R/configs/runs/chengdu_compare_zeta_10.yaml",
-        "GP3_R/configs/runs/simple_checkpoint_smoke.yaml",
-        "GP3_R/configs/runs/template_matrix_smoke.yaml",
+        "GP3_R/configs/legacy/runs/siouxfalls_shared_matrix.yaml",
+        "GP3_R/configs/legacy/runs/chengdu_weekday_peak.yaml",
+        "GP3_R/configs/legacy/runs/chengdu_compare_zeta_1.yaml",
+        "GP3_R/configs/legacy/runs/chengdu_compare_zeta_5.yaml",
+        "GP3_R/configs/legacy/runs/chengdu_compare_zeta_10.yaml",
+        "GP3_R/configs/legacy/runs/simple_checkpoint_smoke.yaml",
+        "GP3_R/configs/legacy/runs/template_matrix_smoke.yaml",
         "GP3_R/tests/test_phase0_scaffold.py",
         "GP3_R/tests/test_single_run.py",
         "GP3_R/tests/test_batch_run.py",
@@ -582,22 +592,21 @@ def test_siouxfalls_canonical_dataset_is_populated() -> None:
 
     odlists_payload = yaml.safe_load((REPO_ROOT / "data/datasets/siouxfalls/odlists.yaml").read_text(encoding="utf-8"))
     assert odlists_payload["od_lists"]["shared_smoke"] == [[2, 13], [1, 24]]
-    assert sorted(odlists_payload["od_lists"]["shared_eval"]) == [[1, 24], [2, 13], [6, 20], [8, 16], [10, 22]]
-    assert sorted(odlists_payload["od_lists"]["shared_all_to_one_20"]) == [[origin, 22] for origin in range(1, 21)]
-    assert sorted(odlists_payload["od_lists"]["shared_generalization_train_10"]) == [[origin, 22] for origin in range(1, 11)]
-    assert sorted(odlists_payload["od_lists"]["shared_generalization_eval_10"]) == [[origin, 22] for origin in range(11, 21)]
-    assert odlists_payload["od_lists"]["shared_eval_od_1_24"] == [[1, 24]]
-    assert odlists_payload["od_lists"]["shared_eval_od_2_13"] == [[2, 13]]
-    assert odlists_payload["od_lists"]["learning_single_od"] == [[1, 24]]
-    assert sorted(odlists_payload["od_lists"]["fma_public"]) == [[1, 24], [2, 13], [6, 20]]
+    assert sorted(odlists_payload["od_lists"]["shared_train_10"]) == [[origin, 22] for origin in range(1, 11)]
+    assert sorted(odlists_payload["od_lists"]["shared_eval_10"]) == [[origin, 22] for origin in range(11, 21)]
 
 
-def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
+def test_shared_sioux_batch_compare_configs_use_split_train_eval_refs() -> None:
     ddp_batch = yaml.safe_load((REPO_ROOT / "DDP_R/configs/runs/siouxfalls_shared_batch.yaml").read_text(encoding="utf-8"))
     gp3_batch = yaml.safe_load((REPO_ROOT / "GP3_R/configs/runs/siouxfalls_shared_batch.yaml").read_text(encoding="utf-8"))
-    ctd_batch = json.loads((REPO_ROOT / "CTD_R/configs/scenarios/sioux_shared_benchmark_batch.json").read_text(encoding="utf-8"))
+    ctd_batch = yaml.safe_load(
+        (REPO_ROOT / "CTD_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8")
+    )
     segac_batch = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8"))
     fma_batch = yaml.safe_load((REPO_ROOT / "FMA_R/configs/scenarios/sioux_shared_benchmark.yaml").read_text(encoding="utf-8"))
+    gp4_batch = yaml.safe_load(
+        (REPO_ROOT / "GP4_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8")
+    )
     ge_ddrl_batch = yaml.safe_load(
         (REPO_ROOT / "GE_DDRL_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8")
     )
@@ -609,22 +618,26 @@ def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
     assert gp3_batch["benchmark"]["metric_name"] == "empirical_mean_std_objective"
 
     assert ctd_batch["od_mode"] == "multi"
-    assert ctd_batch["train_ods_ref"] == "shared_all_to_one_20"
-    assert ctd_batch["eval_ods_ref"] == "shared_all_to_one_20"
+    assert ctd_batch["train_ods_ref"] == "shared_train_10"
+    assert ctd_batch["eval_ods_ref"] == "shared_eval_10"
     assert ctd_batch["batch_kind"] == "shared_od_benchmark"
     assert "nu" not in ctd_batch
 
     assert segac_batch["od_mode"] == "multi"
-    assert segac_batch["train_ods_ref"] == "shared_generalization_train_10"
-    assert segac_batch["eval_ods_ref"] == "shared_generalization_eval_10"
+    assert segac_batch["train_ods_ref"] == "shared_train_10"
+    assert segac_batch["eval_ods_ref"] == "shared_eval_10"
 
     assert fma_batch["od_mode"] == "multi"
-    assert fma_batch["train_ods_ref"] == "shared_all_to_one_20"
-    assert fma_batch["eval_ods_ref"] == "shared_all_to_one_20"
+    assert fma_batch["train_ods_ref"] == "shared_train_10"
+    assert fma_batch["eval_ods_ref"] == "shared_eval_10"
+
+    assert gp4_batch["od_mode"] == "multi"
+    assert gp4_batch["train_ods_ref"] == "shared_train_10"
+    assert gp4_batch["eval_ods_ref"] == "shared_eval_10"
 
     assert ge_ddrl_batch["od_mode"] == "multi"
-    assert ge_ddrl_batch["train_ods_ref"] == "shared_generalization_train_10"
-    assert ge_ddrl_batch["eval_ods_ref"] == "shared_generalization_eval_10"
+    assert ge_ddrl_batch["train_ods_ref"] == "shared_train_10"
+    assert ge_ddrl_batch["eval_ods_ref"] == "shared_eval_10"
     assert "supplementary_unseen_eval_ods_ref" not in ge_ddrl_batch
 
     assert [entry["project"] for entry in compare_track["entries"]] == ["DDP_R", "GP3_R", "CTD_R", "SEGAC_R", "FMA_R", "GP4_R", "GE_DDRL_R"]
@@ -632,46 +645,46 @@ def test_shared_sioux_batch_compare_configs_use_shared_eval_refs() -> None:
 
 def test_chengdu_multi_od_official_configs_use_shared_eval_100() -> None:
     ctd_run = json.loads(
-        (REPO_ROOT / "CTD_R/configs/runs/chengdu_weekday_peak_multi_od_official.json").read_text(encoding="utf-8")
+        (REPO_ROOT / "CTD_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.json").read_text(encoding="utf-8")
     )
     ddp_run = yaml.safe_load(
         (REPO_ROOT / "DDP_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     gp3_run = yaml.safe_load(
-        (REPO_ROOT / "GP3_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "GP3_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     gp4_run = yaml.safe_load(
-        (REPO_ROOT / "GP4_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "GP4_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     fma_run = yaml.safe_load(
-        (REPO_ROOT / "FMA_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "FMA_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     segac_run = yaml.safe_load(
-        (REPO_ROOT / "SEGAC_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     ge_ddrl_run = yaml.safe_load(
-        (REPO_ROOT / "GE_DDRL_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "GE_DDRL_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     ctd_scenario = json.loads(
-        (REPO_ROOT / "CTD_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.json").read_text(encoding="utf-8")
+        (REPO_ROOT / "CTD_R/configs/legacy/scenarios/chengdu_weekday_peak_multi_od_official.json").read_text(encoding="utf-8")
     )
     ddp_scenario = yaml.safe_load(
         (REPO_ROOT / "DDP_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     gp3_scenario = yaml.safe_load(
-        (REPO_ROOT / "GP3_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "GP3_R/configs/legacy/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     gp4_scenario = yaml.safe_load(
-        (REPO_ROOT / "GP4_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "GP4_R/configs/legacy/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     fma_scenario = yaml.safe_load(
-        (REPO_ROOT / "FMA_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "FMA_R/configs/legacy/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     segac_scenario = yaml.safe_load(
-        (REPO_ROOT / "SEGAC_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "SEGAC_R/configs/legacy/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     ge_ddrl_scenario = yaml.safe_load(
-        (REPO_ROOT / "GE_DDRL_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "GE_DDRL_R/configs/legacy/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     compare_track = yaml.safe_load(
         (REPO_ROOT / "comparison/configs/chengdu_weekday_peak_multi_od_v1.yaml").read_text(encoding="utf-8")
@@ -729,30 +742,30 @@ def test_chengdu_multi_od_official_configs_use_shared_eval_100() -> None:
 
 def test_anaheim_all_to_one_contracts_are_consistent() -> None:
     odlists_payload = yaml.safe_load((REPO_ROOT / "data/datasets/anaheim/odlists.yaml").read_text(encoding="utf-8"))
-    train_pairs = odlists_payload["od_lists"]["shared_all_to_one_train_18"]
-    eval_pairs = odlists_payload["od_lists"]["shared_all_to_one_eval_19"]
+    train_pairs = odlists_payload["od_lists"]["shared_train_50"]
+    eval_pairs = odlists_payload["od_lists"]["shared_eval_50"]
 
-    assert len(train_pairs) == 18
-    assert len(eval_pairs) == 19
-    assert {pair[1] for pair in train_pairs} == {30}
-    assert {pair[1] for pair in eval_pairs} == {30}
-    assert {pair[0] for pair in train_pairs}.isdisjoint({pair[0] for pair in eval_pairs})
+    assert len(train_pairs) == 50
+    assert len(eval_pairs) == 50
+    assert len({pair[1] for pair in train_pairs}) == 2
+    assert len({pair[1] for pair in eval_pairs}) == 2
+    assert {pair[1] for pair in train_pairs}.isdisjoint({pair[1] for pair in eval_pairs})
 
 
 def test_ctd_and_segac_sample_defaults_share_same_sioux_contract() -> None:
-    ctd_scenario = json.loads((REPO_ROOT / "CTD_R/configs/scenarios/sioux_falls_smoke.json").read_text(encoding="utf-8"))
-    ctd_preset = json.loads((REPO_ROOT / "CTD_R/configs/presets/sioux_default.json").read_text(encoding="utf-8"))
-    segac_single = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/scenarios/sioux_single_smoke.yaml").read_text(encoding="utf-8"))
+    ctd_scenario = json.loads((REPO_ROOT / "CTD_R/configs/legacy/scenarios/sioux_falls_smoke.json").read_text(encoding="utf-8"))
+    ctd_preset = json.loads((REPO_ROOT / "CTD_R/configs/legacy/presets/sioux_default.json").read_text(encoding="utf-8"))
+    segac_single = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/legacy/scenarios/sioux_single_smoke.yaml").read_text(encoding="utf-8"))
     segac_batch = yaml.safe_load((REPO_ROOT / "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml").read_text(encoding="utf-8"))
     segac_single_preset = yaml.safe_load(
-        (REPO_ROOT / "SEGAC_R/configs/presets/segac_single_smoke.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "SEGAC_R/configs/legacy/presets/segac_single_smoke.yaml").read_text(encoding="utf-8")
     )
 
     assert ctd_scenario["network_path"] == "../../../data/datasets/siouxfalls/edges.csv"
     assert ctd_scenario["trips_path"] == "../../../data/datasets/siouxfalls/demand.csv"
     assert ctd_scenario["od_mode"] == "single"
-    assert ctd_scenario["train_ods_ref"] == "shared_eval"
-    assert ctd_scenario["eval_ods_ref"] == "shared_eval"
+    assert ctd_scenario["train_ods_ref"] == "shared_smoke"
+    assert ctd_scenario["eval_ods_ref"] == "shared_smoke"
     assert ctd_scenario["max_steps"] == 24
     assert "nu" not in ctd_scenario
     assert ctd_preset["comparison_eval"]["enabled"] is True
@@ -760,15 +773,15 @@ def test_ctd_and_segac_sample_defaults_share_same_sioux_contract() -> None:
 
     assert segac_single["dataset"]["csv_path"] == "data/datasets/siouxfalls/edges.csv"
     assert segac_single["od_mode"] == "single"
-    assert segac_single["train_ods_ref"] == "shared_eval"
-    assert segac_single["eval_ods_ref"] == "shared_eval"
+    assert segac_single["train_ods_ref"] == "shared_smoke"
+    assert segac_single["eval_ods_ref"] == "shared_smoke"
     assert segac_single["dataset"]["max_steps"] == 24
     assert "ods" not in segac_single
 
     assert segac_batch["dataset"]["csv_path"] == "data/datasets/siouxfalls/edges.csv"
     assert segac_batch["od_mode"] == "multi"
-    assert segac_batch["train_ods_ref"] == "shared_generalization_train_10"
-    assert segac_batch["eval_ods_ref"] == "shared_generalization_eval_10"
+    assert segac_batch["train_ods_ref"] == "shared_train_10"
+    assert segac_batch["eval_ods_ref"] == "shared_eval_10"
     assert segac_batch["dataset"]["max_steps"] == 24
     assert "ods" not in segac_batch
     assert segac_single_preset["budget"]["alpha"] == 1.05
@@ -836,12 +849,12 @@ def test_ge_ddrl_python_scaffold_exists() -> None:
         "GE_DDRL_R/src/ge_ddrl_r/app/config.py",
         "GE_DDRL_R/src/ge_ddrl_r/app/runlog.py",
         "GE_DDRL_R/src/ge_ddrl_r/app/runner.py",
-        "GE_DDRL_R/configs/scenarios/sioux_shared_smoke.yaml",
+        "GE_DDRL_R/configs/legacy/scenarios/sioux_shared_smoke.yaml",
         "GE_DDRL_R/configs/scenarios/sioux_shared_benchmark_batch.yaml",
-        "GE_DDRL_R/configs/presets/ge_ddrl_shared_default.yaml",
-        "GE_DDRL_R/configs/runs/sioux_shared_smoke.yaml",
+        "GE_DDRL_R/configs/legacy/presets/ge_ddrl_shared_default.yaml",
+        "GE_DDRL_R/configs/legacy/runs/sioux_shared_smoke.yaml",
         "GE_DDRL_R/configs/runs/sioux_shared_benchmark_batch.yaml",
-        "GE_DDRL_R/configs/runs/sioux_shared_benchmark_matrix.yaml",
+        "GE_DDRL_R/configs/legacy/runs/sioux_shared_benchmark_matrix.yaml",
         "GE_DDRL_R/tests/test_phase0_scaffold.py",
     ]
     for relative_path in expected_paths:
@@ -865,10 +878,10 @@ def test_segac_replication_docs_exist() -> None:
         "SEGAC_R/README.md",
         "SEGAC_R/PLAN.md",
         "SEGAC_R/pyproject.toml",
-        "SEGAC_R/configs/scenarios/sioux_single_smoke.yaml",
+        "SEGAC_R/configs/legacy/scenarios/sioux_single_smoke.yaml",
         "SEGAC_R/configs/scenarios/sioux_batch_smoke.yaml",
         "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml",
-        "SEGAC_R/configs/presets/segac_single_smoke.yaml",
+        "SEGAC_R/configs/legacy/presets/segac_single_smoke.yaml",
         "SEGAC_R/configs/presets/segac_shared_benchmark_batch_cpu.yaml",
         "SEGAC_R/configs/runs/sioux_single_smoke.yaml",
         "SEGAC_R/configs/presets/segac_batch_smoke.yaml",

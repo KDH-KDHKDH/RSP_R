@@ -20,10 +20,16 @@ Current canonical semantics:
 - Topology, length, capacity, free-flow time, and public demand come from the public TNTP Anaheim assets.
 - `cost_mean` is aligned to the public Anaheim cost surface shared by `DDP`, `FMA`, and `GE_DDRL`.
 - `cost_std`, `cost_var`, and `traversal_probability` are derived from the maintained DDP public edge sheet `Anaheim-kappa=0.1-P=0.5.xlsx`.
-- `odlists.yaml` now keeps one deterministic smoke OD, one `shared_all_to_one_train_18`, one `shared_all_to_one_eval_19`, and one `all_positive` full-demand list.
-- The maintained Anaheim formal destination is `30`.
-- For generalization-capable methods, use `shared_all_to_one_train_18` for training and `shared_all_to_one_eval_19` for evaluation.
-- For methods without destination generalization, use `shared_all_to_one_eval_19` for both training and evaluation.
+- `odlists.yaml` now keeps one deterministic smoke OD, one `shared_train_50`, one `shared_eval_50`, and one `all_positive` full-demand list.
+- The maintained Anaheim formal contract is now `50 + 50` with near-all-to-one grouping rather than the older `18 + 19` all-to-one split.
+- `shared_train_50` is primarily centered on destination `30` and then spills into destination `38`.
+- `shared_eval_50` is primarily centered on destination `18` and then spills into destination `29`.
+- All seven top-level maintained batch scenarios now record `shared_train_50 -> shared_eval_50`.
+- Different runners materialize that split contract differently:
+  - `DDP_R / GP3_R`: merged `100`-OD batch surface
+  - `CTD_R`: repeated single-OD child runs over the same split surface
+  - `SEGAC_R / GE_DDRL_R`: split train/eval directly
+  - `FMA_R / GP4_R`: public batch summaries still materialize the eval-side `50` ODs only
 
 Current migration sources:
 

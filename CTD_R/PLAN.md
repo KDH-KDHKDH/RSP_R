@@ -5,7 +5,7 @@
 - Maintained formal path now keeps YAML-first layered configs on shared root datasets `SiouxFalls`, `Chengdu`, and `Anaheim`.
 - Single, batch, and matrix entrypoints are in place.
 - Project-side benchmark reports are written under `artifacts/official/benchmarks/`.
-- The maintained shared comparison role is now `sioux_shared_benchmark_batch`, which aggregates repeated single-OD CTD runs over `shared_eval` into one public batch row.
+- The maintained shared comparison role is now `sioux_shared_benchmark_batch`, which aggregates repeated single-OD CTD runs over the merged `shared_train_10 + shared_eval_10` `20`-OD surface into one public batch row.
 - Maintained shared `SiouxFalls` runs now read canonical `cost_std/cost_var` directly from `data/datasets/siouxfalls/edges.csv`; `nu + seed` sigma generation is no longer part of the shared formal path.
 - The maintained training core now uses torch-backed edge-value tensors and can request `cuda` for training while keeping online evaluation on `cpu`.
 

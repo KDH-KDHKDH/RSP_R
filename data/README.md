@@ -33,7 +33,7 @@ Current implementation snapshot:
 - `chengdu` now precomputes `cost_mean`, `cost_var`, and `cost_std` in the data layer, and maintained runtime projects should read those fields directly instead of regenerating variance from source `sigma` values.
 - `chengdu` now also keeps a maintained sparse public `demand.csv` for the current single-slot public path.
 - `anaheim` is now a canonical-ready expansion family with one flat runtime surface `edges.csv + demand.csv + odlists.yaml + meta.yaml`.
-- `anaheim` now keeps one maintained all-to-one OD contract at the root data layer on destination `30`; generalization-capable methods should use `shared_all_to_one_train_18 -> shared_all_to_one_eval_19`, and non-generalization methods should use `shared_all_to_one_eval_19` for both train and eval.
+- `anaheim` now keeps one maintained `50 + 50` OD contract at the root data layer; all seven top-level batch scenarios record `shared_train_50 -> shared_eval_50`, while different runners materialize that split contract as merged batch, repeated child-run aggregation, true split train/eval, or eval-side-only summarization.
 - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now prefer canonical `siouxfalls` root data for their public verified runtime paths.
 - `CTD_R` maintained shared runs now read canonical `cost_std/cost_var` directly from `edges.csv`; `nu + seed` sigma generation is kept only for legacy TNTP-style inputs.
 - All seven maintained `*_R` projects now have a public `Chengdu weekday_peak single_slot` path on the canonical root family.

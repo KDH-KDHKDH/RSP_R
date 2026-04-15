@@ -1,0 +1,9 @@
+mode: single
+run_name: chengdu_weekday_peak
+scenario: ../scenarios/chengdu_weekday_peak.yaml
+preset: ../../presets/gp3_default.yaml
+output_path: ../../artifacts/tuning/chengdu_weekday_peak.json
+gap_tolerance: 0.1
+max_iterations: 30
+output:
+  log_dir: ../../artifacts/logs

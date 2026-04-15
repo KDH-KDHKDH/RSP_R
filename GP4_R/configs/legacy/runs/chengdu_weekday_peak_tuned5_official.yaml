@@ -1,0 +1,12 @@
+run_name: chengdu_weekday_peak_tuned5_official
+mode: batch
+scenario: ../legacy/scenarios/chengdu_weekday_peak_tuned5.yaml
+preset: gp4_shared_default.yaml
+seed: 0
+sampling_count: 2
+backbone_sample_count: 1
+evaluation_samples: 4
+max_rollout_steps: 128
+output:
+  result_path: GP4_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/result.json
+  log_dir: GP4_R/artifacts/official/benchmarks/chengdu_weekday_peak_tuned5_v1/chengdu_weekday_peak_tuned5_official/logs

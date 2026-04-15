@@ -7,7 +7,7 @@ benchmark:
 network_path: ../../../data/datasets/siouxfalls/edges.csv
 trips_path: ../../../data/datasets/siouxfalls/demand.csv
 od_mode: multi
-train_ods_ref: shared_all_to_one_20
-eval_ods_ref: shared_all_to_one_20
+train_ods_ref: shared_train_10
+eval_ods_ref: shared_eval_10
 max_steps: 24
 batch_kind: shared_od_benchmark

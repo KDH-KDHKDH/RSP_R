@@ -1,0 +1,10 @@
+scenario: ../scenarios/chengdu_weekday_peak_multi_od_eval100.yaml
+preset: ../presets/ddp_chengdu_tuning_candidate_b.yaml
+run_name: chengdu_weekday_peak_multi_od_tuning_candidate_b
+output_path: ../../artifacts/tuning/chengdu_weekday_peak_multi_od/ddp_candidate_b.json
+output_csv_path: ../../artifacts/tuning/chengdu_weekday_peak_multi_od/ddp_candidate_b.csv
+zeta: 1.0
+max_times: 20
+seed: 0
+od_limit: 100
+seed_stride: 1

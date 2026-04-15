@@ -1,6 +1,6 @@
 # FMA_R
 
-`FMA_R` is the maintained workspace for the paper *Navigation with Time Limits in Transportation Networks: A Fourth Moment Approach*. The formal path now keeps only shared-dataset `SiouxFalls` entrypoints plus the standardized benchmark report contract.
+`FMA_R` is the maintained workspace for the paper *Navigation with Time Limits in Transportation Networks: A Fourth Moment Approach*. The top-level `configs/` surface now keeps only the formal `SiouxFalls` and `Anaheim` batch benchmarks; smoke, matrix, and Chengdu entrypoints live under `configs/legacy/`.
 
 ## Core Idea
 
@@ -24,14 +24,22 @@
 ## Formal Entrypoints
 
 ```bash
-uv run python FMA_R/scripts/run_single.py FMA_R/configs/runs/sioux_shared_smoke.yaml
-uv run python FMA_R/scripts/run_single.py FMA_R/configs/runs/chengdu_weekday_peak_single_slot_official.yaml
 uv run python FMA_R/scripts/run_batch.py FMA_R/configs/runs/sioux_shared_benchmark_batch.yaml
-uv run python FMA_R/scripts/run_matrix.py FMA_R/configs/runs/sioux_shared_benchmark_matrix.yaml
+uv run python FMA_R/scripts/run_batch.py FMA_R/configs/runs/anaheim_shared_50x50_batch.yaml
 ```
 
-The formal shared comparison entry is `sioux_shared_benchmark_batch`, which evaluates the shared `shared_eval` OD set and writes one project-side batch benchmark report.
-This batch path does not add a training stage; it runs the maintained reference-plus-reproduction audit flow over the shared OD set and summarizes the public benchmark row.
+Legacy entrypoints:
+
+```bash
+uv run python FMA_R/scripts/run_single.py FMA_R/configs/legacy/runs/sioux_shared_smoke.yaml
+uv run python FMA_R/scripts/run_single.py FMA_R/configs/legacy/runs/anaheim_shared_smoke.yaml
+uv run python FMA_R/scripts/run_single.py FMA_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml
+uv run python FMA_R/scripts/run_matrix.py FMA_R/configs/legacy/runs/sioux_shared_benchmark_matrix.yaml
+```
+
+The formal shared comparison entry is `sioux_shared_benchmark_batch`, which records the `shared_train_10 -> shared_eval_10` contract and publishes one project-side batch benchmark report over the eval-side OD set.
+The formal Anaheim batch path likewise records `shared_train_50 -> shared_eval_50` while still summarizing the eval-side OD set only.
+This batch path does not add a training stage; it runs the maintained reference-plus-reproduction audit flow and summarizes the public benchmark row.
 
 ## Outputs
 
