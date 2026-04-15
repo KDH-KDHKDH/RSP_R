@@ -32,7 +32,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with `edges_topology.csv`, retained `edges_<scenario>.csv` compatibility tables, and preferred scenario-flat runtime directories such as `data/datasets/chengdu/weekday_peak/`.
   - `data/registry/datasets.yaml` now marks `siouxfalls`, `chengdu`, and `anaheim` as `canonical_ready`.
   - `data/datasets/anaheim/` now keeps a flat canonical runtime surface generated from TNTP topology plus public DDP/FMA/GE_DDRL cost alignment and DDP stochastic edge fields.
-  - `data/datasets/anaheim/odlists.yaml` now keeps `shared_smoke`, `shared_train_50`, `shared_eval_50`, and `all_positive`; all seven top-level maintained batch scenarios record `shared_train_50 -> shared_eval_50`, while runners materialize that split contract as merged batch (`DDP_R / GP3_R`), repeated child-run aggregation (`CTD_R`), true split train/eval (`SEGAC_R / GE_DDRL_R`), or eval-side-only summarization (`FMA_R / GP4_R`).
+  - `data/datasets/anaheim/odlists.yaml` now keeps `shared_smoke`, `shared_train_50`, `shared_eval_50`, and `all_positive`; all seven top-level maintained batch scenarios still reference that source pool, while runners materialize it as merged batch (`DDP_R / GP3_R / FMA_R / GP4_R`), repeated child-run aggregation (`CTD_R`), true split train/eval (`SEGAC_R`), or GE-specific grouped single-destination split training (`GE_DDRL_R`).
   - All seven maintained `*_R` projects now retain at least one root-canonical `Anaheim` smoke path under `configs/legacy/` for loader and runtime validation.
   - `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now use the repository-root shared `SiouxFalls` dataset in their maintained runtime paths.
   - `DDP_R`, `GP3_R`, `CTD_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` now all use the repository-root canonical `chengdu` family on their retained weekday-peak single-slot supplementary paths.
@@ -106,7 +106,7 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
 - Repository-level canonical target:
   - `data/datasets/siouxfalls/`
   - `data/datasets/anaheim/`
-- Shared benchmark adaptation: uses the canonical root edge table for RFMA reproduction on `siouxfalls_shared_v1`
+- Shared benchmark adaptation: uses the canonical root edge table for RFMA reproduction on `siouxfalls_shared_v1` and now materializes the merged `shared_train_10 + shared_eval_10` `20`-OD surface on the maintained batch path
 
 ## GP3_R
 
@@ -159,6 +159,8 @@ Use this page to record each `*_R` project's dataset locations, cross-project de
   - `GE_DDRL_R/src/ge_ddrl_r/eval/io.py`
 - Shared benchmark adaptation:
   - `siouxfalls_shared_v1` is adapted directly through the canonical root edge table `data/datasets/siouxfalls/edges.csv`, with maintained `cost_std/cost_var` consumed from that table on the `training_core` formal path and the maintained `shared_train_10 / shared_eval_10` contract
+  - `anaheim_shared_50x50_v1` now keeps one GE-specific grouped single-destination split contract derived from the current `100`-OD source pool through `ge_ddrl_anaheim_dest{30,38,18,29}_{train,eval}_*` refs
+  - maintained batch outputs now keep separate train-side and eval-side after-load evaluation summaries before unified aggregation
 - Notes:
   - `GE_DDRL/` is read-only audit/reference code, not a formal runtime entrypoint.
   - `GE_DDRL_R` formal runs and outputs should stay inside its own `scripts/` and `artifacts/`.

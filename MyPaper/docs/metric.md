@@ -15,9 +15,9 @@ Never 用一列总分把 `SOTA`、`Mean-Std`、`Bound`、`Universal`、`CTP` 强
 当前实施顺序：
 
 1. Always 先落地本文指标协议与结果展示模板。
-2. Always 先改已经纳入 `comparison` 的五个样板项目：`CTD_R`、`SEGAC_R`、`FMA_R`、`GP4_R`、`GE_DDRL_R`。
-3. Always 再把同一协议扩展到 `DDP_R` 与 `GP3_R`。
-4. Always 最后再把 `Chengdu` 扩展结果表补齐。
+2. Always 先按当前七个项目已经公开的 project-side report 固定正文写法。
+3. Always 再补统一表述与 supplementary audit，而不是反向设计新字段。
+4. Always 最后再考虑正文之外的扩展结果整理。
 
 ---
 
@@ -80,7 +80,7 @@ Always 让总表固定为下列字段：
 | `online_time_s` | 在线成本 | 在线评估总耗时 |
 | `decision_time_s` | 单次决策成本 | 单步决策或单次求解耗时 |
 | `prior_knowledge` | 先验要求 | `none / samples / moments / covariance / traversability_prior / full_distribution` |
-| `output_type` | 输出类型 | `a_priori_path / dynamic_policy / decision_list / policy_network / distribution_model` |
+| `output_type` | 输出类型 | `a_priori_path / dynamic_policy / decision_list / learned_dynamic_policy / distribution_model` |
 | `supports_unseen_destination` | 是否支持未见目的地 | 布尔列 |
 | `supports_dynamic_policy` | 是否支持动态决策 | 布尔列 |
 | `project_specific_metric_name` | 项目特有指标名 | 总表只保留一对 |
@@ -114,19 +114,17 @@ Never 用总表中的单一数值替代 `GE_DDRL_R` 的多任务能力说明。
 Always 固定这些字段：
 
 - `project`
-- `deadline_budget_T`
 - `empirical_sota_at_T`
-- `sota_curve_reference`
 - `offline_time_s`
 - `online_time_s`
 - `decision_time_s`
 - `output_type`
 - `project_specific_metric_name`
 - `project_specific_metric_value`
+- `supports_unseen_destination`
 
-Always 将 success 定义固定为 `travel_time <= T`。
-Always 对同一组 `T` 独立报值。
-Never 只报一个 `T` 而没有说明预算集合。
+Always 在正文中说明 `empirical_sota_at_T` 所对应的预算口径来自各项目的公开 `time_budget / budget_alpha / rsp_parameter` 合同。
+Never 为了统一分表而虚构项目并未公开的 `deadline_budget_T` 或完整 success curve。
 
 ## 4.2 `Mean-Std` 分表
 
@@ -159,12 +157,14 @@ Always 固定这些字段：
 
 - `project`
 - `empirical_sota_at_T`
+- `empirical_mean`
+- `empirical_std`
 - `empirical_t_alpha`
-- `empirical_mean_std_objective`
+- `empirical_mean_std_objective`（可选补报）
 - `supports_unseen_destination`
 - `supports_dynamic_policy`
-- `distribution_quality_metric_name`
-- `distribution_quality_metric_value`
+- `distribution_train_loss`
+- `supplementary_unseen_metric_value`
 - `offline_time_s`
 - `online_time_s`
 - `decision_time_s`
@@ -235,8 +235,16 @@ Always 统一：
 
 Always 先以 `Sioux Falls` 作为当前正式共享基线。
 Always 以 `Anaheim` 作为当前正文第二主测试面。
-Always 将 `Chengdu` 视为部分算法的补充 benchmark 数据族。
-Never 在 `Chengdu` 未补齐前虚构完整七算法扩展结果表和结论。
+Always 将当前论文正文限制在 `SiouxFalls` 与 `Anaheim` 两个主 benchmark 数据族内。
+Always 按当前 formal batch materialization 规则解释两个主测试面：
+
+- `SiouxFalls`
+  - `DDP_R / CTD_R / GP3_R / FMA_R / GP4_R`：merged `shared_train_10 + shared_eval_10 = 20`
+  - `SEGAC_R / GE_DDRL_R`：split `shared_train_10 -> shared_eval_10`
+- `Anaheim`
+  - `DDP_R / CTD_R / GP3_R / FMA_R / GP4_R`：merged `shared_train_50 + shared_eval_50 = 100`
+  - `SEGAC_R / GE_DDRL_R`：split `shared_train_50 -> shared_eval_50`
+Never 用正文之外的扩展结果替代双主 benchmark 的主结论。
 
 ## 5.2 时间字段口径
 
@@ -259,11 +267,11 @@ Always 补报：
 
 - `episodes_ran`
 - `train_time_s`
-- `episodes_to_target`
-- `seed_count`
-- `mean ± std over seeds`
+- `training_device_requested / training_device_resolved`
+- `online_eval_device_requested / online_eval_device_resolved`
+- `best_metric` 或等价训练收敛指标
 
-Never 只报最好一次结果。
+Never 把训练型项目的设备契约和训练预算隐藏到附录之外。
 
 ## 5.4 规划型项目附加协议
 
@@ -273,8 +281,8 @@ Always 补报：
 
 - 单 `OD` 求解时间
 - 单步在线重规划时间
-- 是否需要预处理
-- 预处理是否并入 `offline_time_s`
+- `solver_backend / solver_backend_resolved`（若项目有求解器后端）
+- `requested_device / resolved_device`
 
 ## 5.5 近似法附加协议
 
@@ -301,13 +309,13 @@ Never 因为表格先行设计就提前虚构结果。
 ### 主族定位
 
 - 主任务族：`Mean-Std`
-- 输出类型：`policy_network`
+- 输出类型：`learned_dynamic_policy`
 - 先验要求：`samples`
 
 ### 总表必报
 
 - `primary_metric_name = empirical_mean_std_objective`
-- `primary_metric_value = empirical_mu_plus_zeta_sigma`
+- `primary_metric_value = empirical_mean_std_objective`
 - `empirical_mean`
 - `empirical_std`
 - `empirical_sota_at_T`
@@ -315,7 +323,7 @@ Never 因为表格先行设计就提前虚构结果。
 - `online_time_s`
 - `decision_time_s`
 - `supports_dynamic_policy = true`
-- `supports_unseen_destination = false/待证实`
+- `supports_unseen_destination = false`
 - `project_specific_metric_name = episodes_ran`
 
 ### `Mean-Std` 分表必报
@@ -324,16 +332,15 @@ Never 因为表格先行设计就提前虚构结果。
 - `empirical_mean`
 - `empirical_std`
 - `empirical_mean_std_objective`
-- `episodes_to_target`
+- `episodes_ran`
 - `train_time_s`
 
-### 当前样板项目修改方向
+### 当前写法建议
 
-Always 将 `CTD_R` 的 project-side benchmark report 从“只公开 `on_time_rate`”扩展为“公开 `Mean-Std` 主指标 + `SOTA` 补充指标”。
-Always 在 report 中补出 `empirical_mean`、`empirical_std`、`empirical_mean_std_objective`。
-Always 保留 `on_time_rate` 作为补报字段，而不是继续充当 CTD 的论文主指标。
-Always 将 `episodes_ran`、`episodes_to_target`、`train_time_s` 进入公共可读字段。
-Never 让论文把 `CTD_R` 误写成纯 `SOTA` 算法。
+Always 将 `CTD_R` 写成“sample-based learned dynamic policy”。
+Always 以 `empirical_mean_std_objective` 作为其分任务族分析的主指标。
+Always 将 `empirical_sota_at_T` 放到 supplementary audit，而不是 SOTA 主排名。
+Never 让论文把 `CTD_R` 误写成纯 actor-critic `policy_network`。
 
 ## 6.2 `SEGAC_R`
 
@@ -353,25 +360,24 @@ Never 让论文把 `CTD_R` 误写成纯 `SOTA` 算法。
 - `online_time_s`
 - `decision_time_s`
 - `supports_dynamic_policy = true`
-- `supports_unseen_destination = 待证实`
-- `project_specific_metric_name = sample_efficiency`
+- `paper_supports_unseen_destination = true`
+- `reproduction_supports_unseen_destination = false`
+- `project_specific_metric_name = best_metric`
 
 ### `SOTA` 分表必报
 
-- `deadline_budget_T`
 - `empirical_sota_at_T`
-- `sota_curve_reference`
 - `train_time_s`
 - `episodes_ran`
 - `best_metric`
+- `supplementary_unseen_metric_value`
 
-### 当前样板项目修改方向
+### 当前写法建议
 
 Always 保持 `SEGAC_R` 的主任务族为 `SOTA`。
-Always 在 report 中继续保留 `on_time_rate`，并将其明确定义为 `empirical_sota_at_T`。
-Always 补出 success curve 引用、样本效率字段和学习成本字段。
-Always 将 `best_metric`、`episodes_ran`、训练方差控制效果转成论文可引用字段。
-Never 只保留一个 batch 平均成功率而不报告学习成本。
+Always 把 `best_metric`、`episodes_ran`、训练/评测设备字段写成第 4 章学习成本与能力边界的核心证据。
+Always 把 `supplementary_unseen_*` 与 `capability_mismatch_note` 放入 supplementary audit。
+Never 只用一个 batch 平均成功率概括 `SEGAC_R`。
 
 ## 6.3 `FMA_R`
 
@@ -392,7 +398,7 @@ Never 只保留一个 batch 平均成功率而不报告学习成本。
 - `decision_time_s`
 - `supports_dynamic_policy = false`
 - `supports_unseen_destination = false`
-- `project_specific_metric_name = bound_gap`
+- `project_specific_metric_name = sota_bound_gap`
 
 ### `Bound/Approximation` 分表必报
 
@@ -403,13 +409,12 @@ Never 只保留一个 batch 平均成功率而不报告学习成本。
 - `bound_gap`
 - `prior_knowledge = moments`
 
-### 当前样板项目修改方向
+### 当前写法建议
 
-Always 将 `FMA_R` 的论文主指标从当前公共层的 `on_time_rate` 纠正为 `sota_lower_bound`。
-Always 在 report 中同时保留 `empirical_sota_at_T` 作为真实经验表现。
-Always 显式写出 `bound_gap = empirical_sota_at_T - sota_lower_bound`。
-Always 将 `prob_true`、`g_delay_bound`、`on_time_lower` 收束成一组论文可读的 bound 字段。
-Never 在论文总表里把 `FMA_R` 写成和 `SEGAC_R / GP4_R` 完全同语义的 `SOTA` 项目。
+Always 将 `FMA_R` 的主指标写成 `sota_lower_bound`。
+Always 将 `empirical_sota_at_T` 与 `sota_bound_gap` 一起解释为“bound 与经验表现的差距”。
+Always 在正文中强调它是 `Bound/Approximation` 行，而不是 `SOTA` 行。
+Never 把 `FMA_R` 写成和 `SEGAC_R / GP4_R` 同语义的动态策略项目。
 
 ## 6.4 `GP4_R`
 
@@ -429,24 +434,23 @@ Never 在论文总表里把 `FMA_R` 写成和 `SEGAC_R / GP4_R` 完全同语义�
 - `online_time_s`
 - `decision_time_s`
 - `supports_dynamic_policy = true`
-- `supports_unseen_destination = false/待证实`
-- `project_specific_metric_name = proactive_gain`
+- `supports_unseen_destination = false`
+- `project_specific_metric_name = backbone_sample_count`
 
 ### `SOTA` 分表必报
 
-- `deadline_budget_T`
 - `empirical_sota_at_T`
 - `decision_time_s`
-- `replan_or_proactive_gain`
 - `backbone_sample_count`
+- `empirical_mean`
+- `empirical_std`
 
-### 当前样板项目修改方向
+### 当前写法建议
 
 Always 保持 `GP4_R` 的主指标为 `empirical_sota_at_T`。
-Always 在 report 中增加能够区分“预算放宽收益”和“策略主动性收益”的字段。
-Always 将 `backbone_sample_count` 作为当前阶段最小可公开 project-specific 指标。
-Always 为后续加入 `proactive_gain` 或“相对 shortest path 的策略差异”预留字段。
-Never 让论文把当前 `GP4_R` 的提升直接写成“GP4 主动决策显著优于 shortest path”，除非项目侧报告已经给出对应证据。
+Always 将 `backbone_sample_count` 作为当前阶段唯一稳定可公开的 project-specific 指标。
+Always 将 `empirical_mean / empirical_std` 作为 SOTA 行的补充统计字段。
+Never 让论文把当前 `GP4_R` 的结果直接写成“主动决策显著优于 shortest path”，除非项目侧报告已经给出对应证据。
 
 ## 6.5 `GE_DDRL_R`
 
@@ -458,34 +462,35 @@ Never 让论文把当前 `GP4_R` 的提升直接写成“GP4 主动决策显著�
 
 ### 总表必报
 
-- `primary_metric_name = universal_anchor_metric`
-- `primary_metric_value = 当前任务锚点值`
+- `primary_metric_name = empirical_sota_at_T`
+- `primary_metric_value = empirical_sota_at_T`
 - `empirical_mean`
 - `empirical_std`
 - `empirical_sota_at_T`
 - `offline_time_s`
 - `online_time_s`
 - `decision_time_s`
-- `supports_unseen_destination = 待证实/按实验写`
+- `supports_unseen_destination = true`
 - `supports_dynamic_policy = true`
-- `project_specific_metric_name = distribution_quality`
+- `project_specific_metric_name = distribution_train_loss`
 
 ### `Universal` 分表必报
 
 - `empirical_sota_at_T`
+- `empirical_mean`
+- `empirical_std`
 - `empirical_t_alpha`
-- `empirical_mean_std_objective`
-- `distribution_quality_metric_name`
-- `distribution_quality_metric_value`
+- `empirical_mean_std_objective`（可选补报）
+- `distribution_train_loss`
+- `supplementary_unseen_metric_value`
 - `supports_unseen_destination`
 - `supports_dynamic_policy`
 
-### 当前样板项目修改方向
+### 当前写法建议
 
 Always 将 `GE_DDRL_R` 作为单独的 `Universal` 核心代表。
-Always 在 project-side report 中补出三类任务指标，而不是只保留 `on_time_rate`。
-Always 把“完整分布学习能力”和“未见目的地泛化能力”拆成可单独引用的字段。
-Always 允许总表暂时用当前任务锚点值，但在论文正文中明确 `Universal` 分表才是权威位置。
+Always 在正文中以 `empirical_sota_at_T + empirical_mean + empirical_std + empirical_t_alpha + distribution_train_loss` 解释它的多任务读出能力。
+Always 把 `supplementary_unseen_*` 作为其泛化 audit 的关键证据。
 Never 把 `GE_DDRL_R` 改写成 `SOTA` 或 `Mean-Std` 的主族项目。
 
 ## 6.6 `DDP_R`
@@ -499,7 +504,7 @@ Never 把 `GE_DDRL_R` 改写成 `SOTA` 或 `Mean-Std` 的主族项目。
 ### 总表必报
 
 - `primary_metric_name = empirical_mean_std_objective`
-- `primary_metric_value = empirical_mu_plus_zeta_sigma`
+- `primary_metric_value = empirical_mean_std_objective`
 - `empirical_mean`
 - `empirical_std`
 - `empirical_sota_at_T = 可选补报`
@@ -516,6 +521,7 @@ Never 把 `GE_DDRL_R` 改写成 `SOTA` 或 `Mean-Std` 的主族项目。
 - `empirical_std`
 - `empirical_mean_std_objective`
 - `competitive_ratio`
+- `failure_rate`
 - `ddp_mean_policy_iterations`
 
 ### 后续纳入方向
@@ -524,7 +530,7 @@ Always 把 `DDP_R` 明确写成 `CTP` 项目，而不是普通 `RSP` 项目。
 Always 在论文总表里保留其 `task_family = CTP` 标记。
 Always 将 `competitive_ratio` 和 `ddp_mean_policy_iterations` 作为首选 project-specific 指标。
 Always 在纳入论文主表前先稳定 shared `SiouxFalls` project-side report。
-Never 在 `Chengdu` canonical data 未完成前把 `DDP_R` 的 Chengdu 结果写成正式统一表。
+Never 在当前论文正文里把 `DDP_R` 的扩展场景结果写成正式统一表。
 
 ## 6.7 `GP3_R`
 
@@ -537,7 +543,7 @@ Never 在 `Chengdu` canonical data 未完成前把 `DDP_R` 的 Chengdu 结果写
 ### 总表必报
 
 - `primary_metric_name = empirical_mean_std_objective`
-- `primary_metric_value = empirical_mu_plus_zeta_sigma`
+- `primary_metric_value = empirical_mean_std_objective`
 - `empirical_mean`
 - `empirical_std`
 - `empirical_sota_at_T = 补报`
@@ -545,7 +551,7 @@ Never 在 `Chengdu` canonical data 未完成前把 `DDP_R` 的 Chengdu 结果写
 - `decision_time_s`
 - `supports_dynamic_policy = false`
 - `supports_unseen_destination = false`
-- `project_specific_metric_name = optimality_gap`
+- `project_specific_metric_name = max_relative_gap`
 
 ### `Mean-Std` 分表必报
 
@@ -553,58 +559,43 @@ Never 在 `Chengdu` canonical data 未完成前把 `DDP_R` 的 Chengdu 结果写
 - `empirical_mean`
 - `empirical_std`
 - `empirical_mean_std_objective`
-- `optimality_gap`
+- `max_relative_gap`
 - `solve_time`
 
-### 后续纳入方向
+### 当前写法建议
 
 Always 将 `GP3_R` 作为解析/规划型 `Mean-Std` 方法。
-Always 在 project-side report 中补出 `empirical_mean`、`empirical_std`、`empirical_mean_std_objective`。
-Always 将 `optimality_gap / duality_gap / relative_gap` 收束成一组论文可见字段。
-Always 在纳入 shared sample 前先稳定 project-side shared batch benchmark report。
-Never 把当前近似 Chengdu 路径写成正式最终比较结论。
+Always 将 `max_relative_gap` 作为其当前最稳定的公共 companion metric。
+Always 把 `solver_backend / solver_backend_resolved / requested_device / resolved_device` 放到 supplementary audit。
+Never 把 `evaluation_samples` 误写成训练轮数。
 
 ---
 
-## 7. 第一阶段需要先改的五个样板项目
+## 7. 当前落文优先级
 
-Always 按以下优先顺序实施项目侧改造：
+Always 先按当前 project-side report 已稳定公开的字段组织正文，不再在这一阶段反向设计新指标。
 
-1. `FMA_R`
-2. `CTD_R`
-3. `GE_DDRL_R`
-4. `SEGAC_R`
-5. `GP4_R`
+当前第 4 章优先级：
 
-推荐原因：
-
-- `FMA_R` 当前“公共层是 `on_time_rate`、论文主指标应是 `lower bound`”的错位最明显，应最先纠正。
-- `CTD_R` 当前主目标与公共指标错位明显，应尽快补出 `Mean-Std` 主指标。
-- `GE_DDRL_R` 需要尽快补出 `Universal` 三任务指标块，否则论文里只能写成普通 `SOTA` 行。
-- `SEGAC_R` 已经最接近 `SOTA` 族目标，主要缺学习成本和 success curve 引用。
-- `GP4_R` 需要补的是“主动性证据”，而不是先改主指标语义。
+1. `DDP_R / CTD_R / GP3_R / FMA_R / GP4_R` 的 merged `20 / 100` batch 口径先写稳
+2. `SEGAC_R / GE_DDRL_R` 的 split train/eval 与 unseen-OD supplementary audit 单独解释
+3. `GP3_R` 的 `max_relative_gap`、`DDP_R` 的 `competitive_ratio / failure_rate`、`FMA_R` 的 `sota_bound_gap` 统一放入 supplementary audit
+4. `GE_DDRL_R` 的 `Universal` 分表以当前公开读出字段为准，不额外承诺未公开指标
 
 ---
 
-## 8. `Chengdu` 的当前写法限制
+## 8. 正文之外扩展结果的当前写法限制
 
-Always 在新指标体系里为 `Chengdu` 预留字段与分表结构。
-Always 将 `Chengdu` 结果写成“部分算法补充 benchmark”而不是“正文主测试面”。
+Always 允许在仓库侧保留扩展结果字段，但当前论文正文不为其单独开表。
+Always 将扩展结果视为正文之外的补充材料，而不是主测试面。
 Always 只允许写：
 
-- `chengdu_scenario_name`
-- `chengdu_data_source`
-- `chengdu_covariance_mode`
-- `chengdu_contract_note`
+- `extension_scenario_name`
+- `extension_data_source`
+- `extension_covariance_mode`
+- `extension_contract_note`
 
-Always 将 `chengdu_scenario_name` 限制为：
-
-- `weekday_peak`
-- `weekday_offpeak`
-- `weekend_peak`
-- `weekend_offpeak`
-
-Never 在当前阶段写死 `Chengdu` 的完整七算法扩展结果表、统计图和跨数据集结论。
+Never 在当前阶段写死扩展场景的完整七算法结果表、统计图和跨数据集结论。
 
 ---
 
@@ -613,5 +604,5 @@ Never 在当前阶段写死 `Chengdu` 的完整七算法扩展结果表、统计
 Always 让论文先给一张总表，再按任务族拆分分表。
 Always 用总表做索引，用分表做结论。
 Always 让每个项目只保留一个主任务族。
-Always 让五个样板项目先把 project-side report 从“只有公共 comparison 指标”升级成“公共字段 + 主任务指标 + 一对项目特有指标”。
-Never 在新指标体系落地前提前写死 `Chengdu` 结果。
+Always 让正文优先服从当前七个项目已经稳定公开的 project-side report，而不是继续承诺未落地的新字段。
+Never 在新指标体系落地前提前写死正文之外的扩展结果。

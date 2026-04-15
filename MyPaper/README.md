@@ -15,7 +15,7 @@
 - 以可靠导航 / 可靠最短路径为统一问题对象。
 - 以 7 篇代表性论文对应的 7 个算法实现为核心内容。
 - 以统一仓库环境作为实现基础、测试基础和证据基础。
-- 以 `SiouxFalls` 与 `Anaheim` 组成正文双主 benchmark，以 `Chengdu` 作为部分算法的补充 benchmark 面。
+- 以 `SiouxFalls` 与 `Anaheim` 组成正文双主 benchmark，并以 benchmark-first 方式组织主结果。
 
 本文不是：
 
@@ -34,8 +34,10 @@
 论文写作主线：
 
 - 采用 benchmark-first 的写法，参考 [`docs/SEVAC_Sample_Efficient_Variational_Actor_Critic_for_Reliable_Navigation_Learning_in_Uncertain_Topological_Networks.pdf`](docs/SEVAC_Sample_Efficient_Variational_Actor_Critic_for_Reliable_Navigation_Learning_in_Uncertain_Topological_Networks.pdf) 这类论文的组织方式。
+- 正文已经收拢为五章：绪论、方法介绍与分类分析、统一实现分析、Benchmark 设计与结果分析、总结与展望。
+- 第 4 章固定写成 benchmark 核心章：先给比较原则、算法分组、数据集设置、统一实验设置和指标体系，再承接 `SiouxFalls` 与 `Anaheim` 的总览结果、分任务族分析、跨数据集对照与 supplementary audit。
 - 正文先围绕 canonical benchmark 给出主结果，再补效率、能力边界和 supplementary audit，而不是按工程执行脚本顺序逐项写运行过程。
-- 正文主结论固定由 `SiouxFalls` 与 `Anaheim` 支撑；`Chengdu` 只进入第 7 章，作为部分算法的补充 benchmark 与边界讨论。
+- 当前论文正文主结论固定由 `SiouxFalls` 与 `Anaheim` 支撑；`Chengdu` 暂不写入论文正文。
 
 ## 当前工程基础
 
@@ -61,9 +63,9 @@
 
 - `SiouxFalls`：正文必写的基础测试面，也是当前最稳定的共享基线。
 - `Anaheim`：正文必写的规模扩展测试面，用于验证算法在更大网络上的实现与测试效果。
-- `Chengdu`：部分算法的补充 benchmark 面，用于展示城市级复杂场景下的补充实验与当前公开路径边界。
+- 其他扩展数据面：当前不进入论文正文，只保留为仓库侧后续研究或独立补充材料。
 
-当前论文中不允许把 `Chengdu` 写成与 `SiouxFalls`、`Anaheim` 同权的正文主 benchmark，但也不允许在写到 `Chengdu` 时虚构未完成结果。
+当前论文中不允许把正文 benchmark 从 `SiouxFalls` 与 `Anaheim` 扩展成三主面，也不允许把正文之外的探索性结果写成主结论。
 
 ## 写作硬约束
 
@@ -72,7 +74,7 @@
 - 必须区分“论文原始方法”“上游代码或原仓库”“当前 `*_R` 实现”三层概念。
 - 必须区分“算法思想”“工程实现”“测试结果”三类叙事，不得混写。
 - 必须将 `SiouxFalls` 与 `Anaheim` 作为正文主测试面。
-- `Chengdu` 只能写成部分算法的补充 benchmark，不得在尚未收口时充当全文主结论来源。
+- 当前论文正文不得引入 `SiouxFalls` 与 `Anaheim` 之外的新 benchmark 主面。
 - 必须明确写出哪些算法属于模型驱动，哪些属于学习驱动，哪些属于近似或通用方法。
 - 不得把 7 个算法写成同一种训练机制、同一种输出形式或同一种评价语义。
 - 不得把 `comparison` 写成统一调度执行器；它只能写成只读聚合层。
@@ -125,11 +127,9 @@
 - 七种算法的当前实现方式与边界
 - `SiouxFalls` 与 `Anaheim` 的主 benchmark 设计
 - 指标协议、总表结构、分任务族分表结构、效率字段与 supplementary audit
-- `Chengdu` 的补充 benchmark 位置、实验设计位置与待补说明
 
 当前只允许占位、暂不允许写死的内容：
 
-- `Chengdu tuned5` 与 `Chengdu multi_od_100` 的未完成结果
 - 尚未由当前仓库结果证实的跨数据集统一结论
 - 未经学校模板与管理办法最终核对的终稿排版表述
 
@@ -137,6 +137,7 @@
 
 - 总约束与写作边界：[`README.md`](README.md)
 - 论文总体结构与阶段计划：[`PLAN.md`](PLAN.md)
+- 当前唯一维护中的总草稿：[`draft.md`](draft.md)
 - 章节级详细规划：[`docs/thesis_detailed_plan.md`](docs/thesis_detailed_plan.md)
 - 实验实施规划：[`docs/experiment_plan.md`](docs/experiment_plan.md)
 - 指标与结果协议：[`docs/metric.md`](docs/metric.md)
@@ -147,13 +148,10 @@
 当前建议的论文总体结构如下：
 
 1. 绪论
-2. 可靠导航问题与七篇论文介绍
-3. 统一实验环境与实现基础
-4. 七种可靠导航算法实现
-5. 测试方案与评价指标
-6. `SiouxFalls` 与 `Anaheim` 主 benchmark 结果与分析
-7. `Chengdu` 部分算法补充 benchmark 与讨论
-8. 总结与展望
+2. 可靠导航方法介绍与分类分析
+3. 七种可靠导航方法的统一实现分析
+4. Benchmark设计与结果分析
+5. 总结与展望
 
 详细章节职责见 [`PLAN.md`](PLAN.md) 与 [`docs/thesis_detailed_plan.md`](docs/thesis_detailed_plan.md)。
 

@@ -26,7 +26,8 @@ Read first:
 - The formal `SiouxFalls` contract is now `shared_train_10 -> shared_eval_10` across all seven top-level batch scenarios.
 - The formal `Anaheim` contract is now `shared_train_50 -> shared_eval_50` across all seven top-level batch scenarios.
 - `DDP_R` and `GP3_R` materialize those split contracts as merged `20`-OD / `100`-OD public batch surfaces.
-- `CTD_R` aggregates the same split contracts through repeated single-OD child runs, `SEGAC_R` and `GE_DDRL_R` use split train/eval directly, and `FMA_R` plus `GP4_R` record the split contract while publishing eval-side aggregation only.
+- `CTD_R` aggregates the same split contracts through repeated single-OD child runs, `SEGAC_R` uses split train/eval directly, `FMA_R` plus `GP4_R` now materialize merged train+eval batch surfaces directly, and `GE_DDRL_R` now uses a GE-specific grouped single-destination split contract on Anaheim.
+- `GE_DDRL_R` public batch rows now also keep train-side and eval-side after-load evaluation summaries separately before the unified aggregate metric is emitted.
 - `Chengdu weekday_peak single_slot` and `multi_od` remain supplementary legacy surfaces rather than top-level maintained formal configs.
 - The maintained shared comparison surface remains explicitly layered as `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, plus one all-project capability portrait.
 - `SEGAC_R` matrix support is implemented rather than left as a placeholder path.

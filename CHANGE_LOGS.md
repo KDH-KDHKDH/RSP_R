@@ -1,4 +1,231 @@
+## 2026-04-15 - CTD_R Anaheim 大图系统性失稳修复
+
+- 按当前用户要求，继续处理 `CTD_R` 在 `Anaheim destination 18 / 30 / 38` 上的系统性失稳：
+  - 大面积 `path_matches_reference = false`
+  - 高比例 `policy_path_success_rate = 0`
+  - final policy 成片退化到远差于 reference 的 corridor
+- 审计确认当前核心根因不是单一 final extraction，而是“大图上的系统性乐观偏置”：
+  - 训练前 `q_mean / q_variance` 全零初始化，未访问 edge 会长期保留不真实的低代价
+  - `shortest_path_on_mean_q` 与 `greedy_policy_on_mean_q` 因此会系统性吸到没学过的坏路径
+  - 原先 dead-end 罚项还是全图常数级别，在 Anaheim 上会放大到 `974+`，进一步污染更新
+- `CTD_R/src/ctd_r/algo/td_learning.py` 现新增 destination-aware `RemainingPathHeuristics`：
+  - 先按 destination 反向构造 shortest-path cost-to-go heuristic
+  - 用该 heuristic 初始化 `q_mean / q_variance`
+  - 未达 destination 的 edge 不再从 `0` 开始，避免大图上“未学习 = 最优”的系统性错觉
+- 训练期 `_select_action(...)` 现在会优先排除静态上根本到不了 destination 的 successor edge，减少 Anaheim 大图上的无意义偏移分支。
+- 为抑制长跑后期再次漂移，训练核心现再补两层稳定器：
+  - `epsilon` 不再固定常数，而是按训练进度衰减
+  - `q_mean` 不得低于 destination-aware mean lower bound，`q_variance` 不得低于当前 edge 自身方差下界
+- dead-end penalty 现在改为 node-conditioned：
+  - 若当前 node 仍能到达 destination，则使用“remaining heuristic cost + 固定 margin”
+  - 不再对 Anaheim 一律注入全图级 `974+` 常数罚
+- `CTD_R/src/ctd_r/eval/graph.py` 现补充：
+  - `incoming_edges(...)`
+  - `node_ids`
+  - 更适合 destination-aware reverse shortest-path heuristic 的图接口
+- 同步更新：
+  - `CTD_R/README.md`
+  - `CTD_R/PLAN.md`
+  - `guide.md`
+- 本轮针对性 Anaheim probe 结果：
+  - 使用 `episodes = 50`、`interval = 10`、CPU probe
+  - 先前最坏样本如 `1->18 / 1->38 / 13->30 / 13->38 / 29->18 / 11->30 / 8->30 / 3->38`
+  - 现在均不再出现 `974` 级 dead-end collapse
+  - 典型 objective gap 从旧产物中的 `6~13+` 明显收缩到约 `0~0.29`
+  - 多个样本已直接回到 reference path，例如：
+    - `29 -> 18`
+    - `8 -> 18`
+    - `8 -> 30`
+    - `3 -> 38`
+    - `13 -> 38`
+- 长跑验证：
+  - 使用 `episodes = 2000`、`interval = 200`、CPU probe
+  - `1 -> 18`: `gap = 0.0`，`policy_path_success_rate = 0.9375`
+  - `13 -> 30`: `gap ≈ 0.308`，不再退化到旧产物中的 `0-success / 6+ gap`
+  - `1 -> 38`: `gap ≈ 0.294`
+  - `13 -> 38`: `gap ≈ 0.135`
+  - 上述 probe 均未再出现旧 Anaheim 结果中的 `974` 级 failure collapse 与成片 `policy_path_success_rate = 0`
+- 新增回归：
+  - heuristic 初始化后的第一条 tensor-native policy 会优先走 destination-aware path
+  - 训练期 policy extraction 仍只在 `interval / final episode` 触发
+- 已通过：
+  - `PYTHONPATH=CTD_R/src python -m pytest -q CTD_R/tests/test_runtime.py -k 'greedy_policy_path_from_tensors or heuristic_q_initialization or interval'`
+  - `UV_CACHE_DIR=/tmp/uv-cache PYTHONPATH=CTD_R/src uv run python -m pytest -q CTD_R/tests/test_runtime.py -k 'greedy_policy_path_from_tensors or heuristic_q_initialization or interval'`
+- 当前未顺手修复 `CTD_R` 现有广义测试面中的旧路径/配置漂移；本轮聚焦的是 Anaheim 稳定性修复本身。
+
+## 2026-04-15 - CTD_R 训练期 policy extraction 改为 interval-only + tensor-native
+
+- 按当前用户要求，落实 `CTD_R` 当前“收益最高的两项提速”：
+  - 训练期 `policy path / current_objective / policy_gap` 不再每个 episode 都计算
+  - 训练期 policy extraction 不再先把 `q_mean / q_variance` 全量转成 Python `dict`
+- `CTD_R/src/ctd_r/algo/td_learning.py` 现新增 `extract_policy_path_from_tensors(...)`，训练循环改为直接从 tensor `q_mean / q_variance` 提取 greedy policy path。
+- `CTD_R/src/ctd_r/eval/graph.py` 现新增 `greedy_policy_path_from_tensors(...)`，避免训练监控阶段重复构造整张 `q_table`。
+- `run_algorithm_suite(...)` 现在只会在以下时机做 policy extraction / objective 评估：
+  - `episode % interval == 0`
+  - 最终 `episode == episodes`
+- 这次改动没有触碰 CTD / CMC / CTD(lambda) 的参数更新公式；主要收紧的是“训练监控与路径导出”开销。
+- 同步修正 convergence episode 记录逻辑：现在显式记录 `measurement_episodes`，避免最后一个非整 interval 监控点被错误映射到 `index * interval`。
+- `CTD_R/tests/test_runtime.py` 现新增回归覆盖：
+  - tensor-native greedy path 提取与预期路径一致
+  - 训练核心只在 `interval` 与最终 episode 触发 policy extraction
+- 本轮本地对比：
+  - 同一 `Anaheim 13 -> 38`，`episodes = 50`，`interval = 10`，CPU probe
+  - 改前：`training_time_s ≈ 1.13s`，整段 profile `≈ 1.47s`
+  - 改后：`training_time_s ≈ 0.35s`，整段 profile `≈ 0.59s`
+  - 训练期热点 `_q_table_from_tensors(...)` 从主瓶颈降为边缘项
+- 验证结果：
+  - `PYTHONPATH=CTD_R/src python -m pytest -q CTD_R/tests/test_runtime.py -k 'greedy_policy_path_from_tensors or interval'` 通过
+- 当前未顺手修复 `CTD_R` 现有广义测试面里的旧漂移项；本轮只聚焦这两处性能修改本身。
+
+## 2026-04-15 - GP4_R Anaheim 正式评测热点去重与缓存修复
+
+- 按当前用户要求，审计 `GP4_R` 在 `Anaheim` 轻量参数下仍约 `12` 分钟 / OD 的 CPU 瓶颈，定位到 4 类重复开销：
+  - 同一 `state + edge` 下反复重建 Gaussian posterior / covariance 子块
+  - 同一候选边在不同 sampled observation 下重复跑相同的 backbone 候选路径搜索
+  - `backbone` 内部重复求最短路与路径方差
+  - 热路径里重复线性重建 active edge 索引
+- `GP4_R/src/gp4_r/algo/gp4.py` 现新增基于 `ObservationConditioner` 的候选边条件化模板：
+  - 同一候选边先只做一次 posterior 预计算
+  - 对角协方差 formal path 下直接走 mean-invariant 快路径
+  - 真实 rollout 选中动作后复用同一模板，不再重复条件化
+- `GP4_R/src/gp4_r/algo/benchmarks.py` 现将 backbone 拆为“候选路径集构造 + 按剩余预算打分”两层：
+  - 对可缓存场景复用同一组 backbone candidate bundle
+  - 不再在每个 sampled observation 上重复做同构路径搜索
+  - 去掉原先 shortest-path 的重复 Dijkstra
+- `GP4_R/src/gp4_r/eval/network.py` 现补充：
+  - `variance_vector`
+  - `covariance_is_diagonal`
+  - 对角协方差下的快速 path variance 计算
+  - active edge set 的轻量复用
+- `GP4_R/tests/test_phase0_scaffold.py` 现新增回归覆盖：
+  - 对角协方差条件化保持 mean-invariant
+  - 相关协方差路径仍保留原 fallback
+  - 对角协方差下 backbone cache 会跨重复候选评分复用
+- 同步更新：
+  - `guide.md`
+  - `GP4_R/README.md`
+  - `GP4_R/PLAN.md`
+- 本轮验证结果：
+  - `UV_CACHE_DIR=/tmp/uv-cache uv run python -m pytest -q GP4_R/tests/test_phase0_scaffold.py` 通过
+  - `Anaheim` 同一单 OD `13 -> 30`、同一正式轻量参数、`evaluation_samples = 32` 的 `single` 实测从旧日志中的约 `459.30s` 降到当前约 `1.62s`
+  - 指标保持一致：`empirical_sota_at_T = 0.78125`
+- `UV_CACHE_DIR=/tmp/uv-cache uv run python -m pytest -q test_replication_layout.py` 当前仍失败，但失败项来自仓库内既有的 `DDP_R / SEGAC_R` 布局断言漂移，与本次 `GP4_R` 性能修复无直接关系。
+
+## 2026-04-15 - GE_DDRL_R training_core 增加动作编码缓存与去重 target 选择
+
+- 按当前用户要求，对 `GE_DDRL_R` 的性能热点做 3 类优化，保持结果合同不变：
+  - `training_core` 的状态动作编码缓存
+  - `learn()` 内对重复 `next_state` 的 target-action 选择去重
+  - replay buffer 中的 `action_vec` 改为直接保存 `torch.Tensor`
+- `GE_DDRL_R/src/ge_ddrl_r/algo/agent.py` 现新增按 `destination + state` 组织的 state-action cache：
+  - 复用每个状态的 `valid actions`
+  - 复用 CPU 版与 device 版 `action_vecs`
+  - `act()` / `get_optimal_action()` / `step()` 不再重复做同一状态的 Python 级 embedding 拼接
+- `learn()` 现通过 unique `next_state` 级别缓存 target quantiles，避免同一个 batch 内对重复状态反复调用 `get_optimal_action()`
+- replay buffer 现直接保留 CPU tensor：
+  - 不再在 `add()` 时转成 `numpy`
+  - `sample()` 时直接 `torch.stack(...).to(device)`
+- `GE_DDRL_R/src/ge_ddrl_r/algo/embedding.py` 现新增 node vector cache 与 `version`，供 agent 在 embedding 更新后失效并重建 state-action cache
+- 同步更新：
+  - `GE_DDRL_R/README.md`
+  - `GE_DDRL_R/tests/test_phase0_scaffold.py`
+- 本次优化不改变：
+  - formal batch 输入合同
+  - benchmark row 字段
+  - result.json / benchmark_report.json 的公共语义
+
+## 2026-04-15 - SEGAC_R batch 最终评估同时输出 train/eval 两套指标
+
+- 按当前用户要求，`SEGAC_R` 的 batch 最终评估不再只评估 `eval_ods_ref`。
+- `SEGAC_R/src/segac_r/app/experiment.py` 现改为在加载最终模型后依次评估：
+  - `train_ods_ref`
+  - `eval_ods_ref`
+  - 以及原有的 `supplementary_unseen_eval_ods_ref`
+- `result.json` 现新增并保留以下 split 指标与产物：
+  - `train_eval_records`
+  - `eval_records`
+  - `train_eval_metric_name / value / std`
+  - `eval_metric_name / value / std`
+  - `train_eval_evaluation_contract`
+  - `eval_evaluation_contract`
+  - `timing.train_eval_time_s`
+  - `timing.eval_time_s`
+- 为保持 comparison 主合同稳定，`mean_score / std_score / records / evaluation_contract` 仍继续代表 eval-side 主指标，不把 train-side 指标抬成公共主指标。
+- `SEGAC_R/src/segac_r/app/runner.py` 现同步把上述 train/eval split 指标写入 `benchmark_report.json` 的 `benchmark_rows` 与 `native_metrics`。
+- 同步更新：
+  - `SEGAC_R/README.md`
+  - `SEGAC_R/tests/test_template_entrypoints.py`
+- 按用户最新要求，本轮未执行测试。
+
+## 2026-04-15 - 为 SEGAC_R Anaheim 失效审查新增隔离 probe 配置
+
+- 按用户要求，不修改 `SEGAC_R` 正式 `configs/runs/`、`configs/presets/`、`configs/scenarios/`，仅在 `SEGAC_R/configs/test/` 下新增审查用 probe 配置。
+- 新增 `budget_alpha` 探针：
+  - `SEGAC_R/configs/test/runs/anaheim_shared_50x50_alpha110_probe.yaml`
+  - `SEGAC_R/configs/test/runs/anaheim_shared_50x50_alpha115_probe.yaml`
+- 新增 `10x10` 轻量对照：
+  - `SEGAC_R/configs/test/odlists/anaheim_10x10_probe.yaml`
+  - `SEGAC_R/configs/test/scenarios/anaheim_shared_10x10_probe.yaml`
+  - `SEGAC_R/configs/test/runs/anaheim_shared_10x10_probe.yaml`
+  - `SEGAC_R/configs/test/runs/anaheim_shared_10x10_alpha110_probe.yaml`
+- 这些 probe 结果统一写入：
+  - `SEGAC_R/artifacts/tuning/anaheim_probe/`
+  以避免污染正式 benchmark 产物。
+
+## 2026-04-15 - GE_DDRL_R Anaheim 改为 4 组单 destination split OD 顺序训练并统一聚合
+
+- 为 `GE_DDRL_R` 单独新增 Anaheim 单 destination split OD refs，全部取自当前 `shared_train_50 + shared_eval_50` 的 `100` 个 OD 源池：
+  - `ge_ddrl_anaheim_dest30_train_18`
+  - `ge_ddrl_anaheim_dest30_eval_19`
+  - `ge_ddrl_anaheim_dest38_train_6`
+  - `ge_ddrl_anaheim_dest38_eval_7`
+  - `ge_ddrl_anaheim_dest18_train_18`
+  - `ge_ddrl_anaheim_dest18_eval_19`
+  - `ge_ddrl_anaheim_dest29_train_6`
+  - `ge_ddrl_anaheim_dest29_eval_7`
+- `GE_DDRL_R/configs/scenarios/anaheim_shared_50x50_v1.yaml` 现新增 `od_groups`，把 Anaheim 正式 batch 改成 4 组同 destination split 训练与评估：
+  - `dest30`
+  - `dest38`
+  - `dest18`
+  - `dest29`
+- `GE_DDRL_R/src/ge_ddrl_r/app/config.py` 现支持解析 `od_groups`，并把每组的 `train_od_pairs / eval_od_pairs / destination` 正式展开到配置负载中。
+- `GE_DDRL_R/src/ge_ddrl_r/app/runner.py` 的 batch 路径现支持 grouped batch：
+  - 按 `od_groups` 顺序训练 4 次
+  - 每组保持单 destination 训练核心假设
+  - 最后统一聚合 4 组的 eval 记录、指标、时延与训练损失
+- `GE_DDRL_R` maintained batch 现在还会把 train-side 与 eval-side after-load 评估分开列出，再统一聚合：
+  - `train_eval_records / train_eval_summary`
+  - `eval_records / eval_summary`
+  - 统一 `records / metric_value`
+- 该 Anaheim public path 不再假装是一个单 destination 单模型的 `shared_train_50 -> shared_eval_50` 直接执行面，而是明确改为：
+  - `grouped_shared_destination_multi_model_eval_on_disjoint_eval_ods`
+- 同步更新 `GE_DDRL_R/README.md`、`GE_DDRL_R/PLAN.md`、`GE_DDRL_R/configs/README.md`、根 `README.md`、`PLAN.md`、`guide.md`、`docs/R_PROJECTS_INDEX.md` 与 `docs/R_DATASET_INDEX.md`，把 `GE_DDRL_R` Anaheim 正式 batch 口径改为“从当前 `100`-OD 源池派生的 4 组同 destination split 合同”。
+
+## 2026-04-15 - GP4_R 正式 batch 合同直接改为 train+eval 合并 OD 集
+
+- 按当前用户要求逐个修改非泛化算法；本轮处理 `GP4_R`。
+- `GP4_R/src/gp4_r/app/config.py` 现在在 maintained batch 合同下直接把 `train_ods_ref + eval_ods_ref` 解析为去重后的 merged `od_pairs`。
+- `GP4_R` 当前 maintained batch 执行面现直接变为：
+  - `SiouxFalls = 20`
+  - `Anaheim = 100`
+- `GP4_R` 仍保持 Gaussian online-rollout 路径，没有引入训练语义；本次只改变 shared batch 实际覆盖的 OD 集。
+- 同步更新 `GP4_R/README.md`、`GP4_R/PLAN.md`、根 `README.md`、`PLAN.md`、`guide.md`、`docs/R_PROJECTS_INDEX.md` 与 `docs/R_DATASET_INDEX.md`，将 `GP4_R` 从“formal 记录 split、batch 只 materialize eval-side”收口为“formal 记录 split、batch 直接 materialize merged train+eval surface”。
+
+## 2026-04-15 - FMA_R 正式 batch 合同直接改为 train+eval 合并 OD 集
+
+- 按当前用户要求，逐个修改非泛化算法；本轮先处理 `FMA_R`，不并行推进 `GP4_R`。
+- `FMA_R/src/fma_r/app/config.py` 现在在 maintained batch 合同下直接把 `train_ods + eval_ods` 合并为 `od_pairs`，并对重复 OD 去重。
+- `FMA_R` 当前 maintained batch 执行面现直接变为：
+  - `SiouxFalls = 20`
+  - `Anaheim = 100`
+- `FMA_R` 仍保持 reference/reproduction audit 结构，没有引入训练语义；本次只改变 shared batch 实际覆盖的 OD 集。
+- 同步更新 `FMA_R/README.md`、`FMA_R/PLAN.md`、根 `README.md`、`PLAN.md`、`guide.md`、`docs/R_PROJECTS_INDEX.md` 与 `docs/R_DATASET_INDEX.md`，将 `FMA_R` 从“formal 记录 split、batch 只 materialize eval-side”收口为“formal 记录 split、batch 直接 materialize merged train+eval surface”。
+
 ## 2026-04-15 - 完成 6 个子项目 formal/legacy 配置面收口并同步文档
+
+- 根据用户最新要求，`MyPaper/` 后续只维护 [`MyPaper/draft.md`](MyPaper/draft.md) 这一份总草稿。
+- 删除不再维护的分章草稿目录 `MyPaper/draft/`，避免论文骨架与章节草稿继续双线漂移。
+- 在 [`MyPaper/README.md`](MyPaper/README.md) 中补充 `draft.md` 的唯一入口说明，后续所有正文更新统一回收到该文件。
 
 - 按当前用户要求，继续将 `CTD_R / GP3_R / SEGAC_R / FMA_R / GP4_R / GE_DDRL_R` 的顶层 `configs/` 收口为只保留：
   - `SiouxFalls` 正式 batch
@@ -1379,3 +1606,15 @@
   - 第 7 章只承接 `Chengdu` 部分算法补充 benchmark
 - 将 `MyPaper/docs/metric.md` 中 `Chengdu` 的口径从“可选扩展测试”收紧为“部分算法补充 benchmark”，并明确禁止提前写死完整七算法扩展表。
 - 同步收口 `MyPaper/draft.md`、`MyPaper/draft/README.md`、`MyPaper/draft/01_绪论.md`、`MyPaper/draft/05_测试方案与评价指标.md`、`MyPaper/draft/08_总结与展望.md` 与 `MyPaper/draft/论文总草稿_非实验部分.md` 中遗留的旧口径，避免草稿继续把 `Chengdu` 写成与正文主 benchmark 同层级的“可选扩展测试面”。
+## 2026-04-15 - 将 MyPaper 正文正式收拢为五章并移出 Chengdu 正文章节
+
+- 按 `MyPaper/论文五章重组与codex修改方案.md` 继续重组 `MyPaper/draft.md`，将正文正式收拢为五章结构：
+  - 第 1 章 绪论
+  - 第 2 章 可靠导航方法介绍与分类分析
+  - 第 3 章 七种可靠导航方法的统一实现分析
+  - 第 4 章 Benchmark 设计与结果分析
+  - 第 5 章 总结与展望
+- 删除 `draft.md` 中原独立的 `Chengdu` 正文章节，将 benchmark 协议章与主结果章合并为新的第 4 章，并把正文 benchmark 主线固定为 `SiouxFalls + Anaheim`。
+- 同步更新 `MyPaper/README.md`、`MyPaper/PLAN.md`、`MyPaper/docs/thesis_detailed_plan.md`、`MyPaper/docs/experiment_plan.md` 与 `MyPaper/docs/metric.md`，统一为“五章正文 + 双主 benchmark + 正文不写 Chengdu”的口径。
+- 更新 `guide.md` 中与论文主线直接相关的执行说明，明确 `Chengdu` 当前只保留为仓库侧补充 benchmark，不再为论文正文预留独立章节。
+- 在此基础上继续对 `MyPaper/draft.md` 做整篇学术化润色，按章节压缩重复表达、清理模板腔与过程性提示语，统一论文语气、逻辑推进和占位表达方式，同时保留正文信息密度与图表结构位置。

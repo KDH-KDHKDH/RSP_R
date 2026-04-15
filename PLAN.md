@@ -34,7 +34,8 @@
 - `GE_DDRL_R` is now admitted on the shared formal path through the maintained `training_core` backend, keeps `task_family = Universal`, and exposes `empirical_sota_at_T` plus supplementary distribution and generalization fields on the shared public row.
 - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with one shared topology file, maintained scenario edge tables, and preferred scenario-flat runtime directories that mirror the `SiouxFalls` surface as `edges.csv + demand.csv + odlists.yaml + meta.yaml`.
 - `data/datasets/anaheim/` is now a canonical-ready expansion family with one flat runtime surface `edges.csv + demand.csv + odlists.yaml + meta.yaml`, built from TNTP topology and demand plus public DDP/FMA/GE_DDRL cost alignment and DDP stochastic edge fields.
-- `data/datasets/anaheim/odlists.yaml` now keeps the maintained `50 + 50` contract; all seven top-level maintained batch scenarios record `shared_train_50 -> shared_eval_50`, while runners materialize that split contract in different ways (`DDP_R / GP3_R` merged `100` ODs, `CTD_R` repeated child runs, `SEGAC_R / GE_DDRL_R` true split train/eval, `FMA_R / GP4_R` eval-side aggregation only).
+- `data/datasets/anaheim/odlists.yaml` now keeps the maintained `50 + 50` contract; all seven top-level maintained batch scenarios still point at that source pool, while runners materialize it in different ways (`DDP_R / GP3_R / FMA_R / GP4_R` merged `100` ODs, `CTD_R` repeated child runs, `SEGAC_R` true split train/eval, `GE_DDRL_R` GE-specific grouped single-destination split training).
+- `GE_DDRL_R` maintained batch rows now also keep separate train-side and eval-side after-load evaluation summaries before the unified aggregate metric is emitted.
 - Root-canonical `Anaheim` smoke paths are now retained only under each project's `configs/legacy/` surface for loader and runtime validation.
 - Those seven projects now also have maintained Anaheim `50 + 50` batch run configs, and cross-project execution is now documented only through per-project maintained configs instead of repository-root one-click launchers.
 - `SEGAC_R` maintained batch runs on `SiouxFalls / Anaheim / Chengdu` now all request `cuda` for training and keep `cpu` for after-load online evaluation.
@@ -100,10 +101,10 @@
 ## Current SiouxFalls Contract Shift
 
 - The maintained `SiouxFalls shared v1` surface is now centered on the simplified `10 + 10` all-to-one contract.
-- `DDP_R` plus `GP3_R` now consume that surface as a merged `shared_train_10 + shared_eval_10` `20`-OD maintained batch contract.
+- `DDP_R`, `GP3_R`, and `FMA_R` now consume that surface as a merged `shared_train_10 + shared_eval_10` `20`-OD maintained batch contract.
 - `CTD_R` now aggregates that same merged `shared_train_10 + shared_eval_10` `20`-OD surface through repeated single-OD child runs.
 - All seven top-level maintained `SiouxFalls` batch scenarios now record `shared_train_10 -> shared_eval_10`.
-- `DDP_R` and `GP3_R` materialize that split contract as a merged `20`-OD surface, `CTD_R` aggregates it through repeated child runs, `SEGAC_R / GE_DDRL_R` use split train/eval semantics directly, and `FMA_R / GP4_R` keep eval-side aggregation only.
+- `DDP_R`, `GP3_R`, `FMA_R`, and `GP4_R` materialize that split contract as a merged `20`-OD surface, `CTD_R` aggregates it through repeated child runs, and `SEGAC_R / GE_DDRL_R` use split train/eval semantics directly.
 
 ## Current Chengdu Adapter Audit
 

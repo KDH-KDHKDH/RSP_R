@@ -110,7 +110,7 @@ comparison 约束：
 
 1. 冻结 `SiouxFalls + Anaheim` 的双主 benchmark 论文主线
 2. 完成 7 个项目在 `SiouxFalls` 与 `Anaheim` 两个主 benchmark 面上的统一运行、审查与结果收口
-3. 将 `Chengdu` 保留为部分算法的补充 benchmark，只在具备可信公共路径的算法上继续补证
+3. 将 `Chengdu` 保留为仓库侧补充 benchmark，只在具备可信公共路径的算法上继续补证，但当前不写入论文正文
 4. 固化适合主 benchmark 的正式参数与结果合同
 5. 形成仓库级 `comparison`
 6. 输出可直接支撑论文结论的结果、图表、配置与说明
@@ -177,12 +177,12 @@ comparison 约束：
    - `.paper/` 原始 PDF 的统一摘要
 3. 先稳定并审查 `SiouxFalls shared v1` 七项目共享基线
 4. 再稳定并审查 `Anaheim shared_50x50` 七项目中等规模验证面
-5. 仅对具备可信公共路径的算法继续推进 `Chengdu tuned5 / multi_od` 补充 benchmark
+5. 仅对具备可信公共路径的算法继续推进 `Chengdu tuned5 / multi_od` 仓库侧补充 benchmark
 6. 确保每个主 benchmark 项目产出完整：
    - `result.json`
    - `benchmark_report.json`
 7. 审查 `SiouxFalls / Anaheim` 主 benchmark 结果是否合理，并对照论文定位判断异常
-8. 对 `Chengdu` 已完成的补充 benchmark 结果做边界审查，而不是强行追完整七算法主表
+8. 对 `Chengdu` 已完成的补充结果只做仓库侧边界审查，不再把它并入当前论文正文主线
 9. 修正异常项：
    - 配置错误
    - 数据入口错误
@@ -198,7 +198,7 @@ comparison 约束：
 11. 对具备泛化语义的方法，在正式主指标之外增加一套“未训练过 OD”的 supplementary evaluation，并将其写入结果与 comparison：
    - 当前已纳入 `SiouxFalls shared v1` supplementary unseen-OD audit 的方法：`SEGAC_R`、`GE_DDRL_R`
    - supplementary 指标不得覆盖主指标，只能作为补充解释字段
-12. 用必要的 Chengdu 补充结果支撑第 7 章，而不是反向挤压主 benchmark 收口
+12. 论文正文只围绕 `SiouxFalls + Anaheim` 收口，不再为 `Chengdu` 预留独立章节
 13. 形成论文可直接使用的最终结论与交付物
 
 ### 6.1.1 当前主 benchmark OD 合同
@@ -219,9 +219,13 @@ comparison 约束：
   - `train_ods_ref = shared_train_10`
   - `eval_ods_ref = shared_eval_10`
   - `effective_od_pair_count = 20`
-- 其余 4 个当前正式 batch 面也统一记录 split 合同：
+- `FMA_R` maintained batch path:
+  - `train_ods_ref = shared_train_10`
+  - `eval_ods_ref = shared_eval_10`
+  - `effective_od_pair_count = 20`
+- 其余 3 个当前正式 batch 面也统一记录 split 合同：
   - `SEGAC_R / GE_DDRL_R`：原生使用 `shared_train_10 -> shared_eval_10`
-  - `FMA_R / GP4_R`：formal scenario 同样记录 `shared_train_10 -> shared_eval_10`，但当前公开 batch 汇总仍只 materialize eval-side `10` 个 OD
+  - `GP4_R`：formal scenario 同样记录 `shared_train_10 -> shared_eval_10`，当前公开 batch 汇总现 materialize merged `20` 个 OD
 - `Anaheim` 正式合同现在只保留：
   - `shared_train_50`
   - `shared_eval_50`
@@ -240,12 +244,21 @@ comparison 约束：
   - `train_ods_ref = shared_train_50`
   - `eval_ods_ref = shared_eval_50`
   - `effective_od_pair_count = 100`
+- `FMA_R` maintained Anaheim batch path:
+  - `train_ods_ref = shared_train_50`
+  - `eval_ods_ref = shared_eval_50`
+  - `effective_od_pair_count = 100`
 - `SEGAC_R / GE_DDRL_R` maintained Anaheim batch path:
   - `train_ods_ref = shared_train_50`
   - `eval_ods_ref = shared_eval_50`
-- `FMA_R / GP4_R` maintained Anaheim batch path:
-  - formal scenario 同样记录 `shared_train_50 -> shared_eval_50`
-  - 当前公开 batch 汇总仍只 materialize eval-side `50` 个 OD
+- `GE_DDRL_R` Anaheim 当前实际执行语义：
+  - 从当前 `shared_train_50 + shared_eval_50` 的 `100` 个 OD 中提取 `4` 个同 destination split 组
+  - 依次训练 `4` 次，再统一聚合评估结果
+  - train-side 和 eval-side after-load 评估分开列出，再统一汇总
+- `GP4_R` maintained Anaheim batch path:
+  - `train_ods_ref = shared_train_50`
+  - `eval_ods_ref = shared_eval_50`
+  - `effective_od_pair_count = 100`
 
 ### 6.2 当前应该做
 
@@ -275,7 +288,19 @@ comparison 约束：
    - 当前 `artifacts/official/benchmarks/*` 正式结果
    - 当前正在运行或刚完成的正式任务相关目录
    - 仍被测试或 README 引用的 configs 文件
-7. 为 `comparison` 维护一个只读 notebook 调试面：
+9. 当前新增：在继续 `Anaheim` 长跑前，优先审计并修复 `GP4_R` 在轻量参数下仍约 `12` 分钟 / OD 的 CPU 瓶颈，重点排查：
+   - 重复的 Gaussian posterior / covariance 子块构造
+   - backbone 重复求值
+   - 评估阶段不必要的重复 rollout
+   - 可缓存但未缓存的状态与路径计算
+10. 当前新增：优先收紧 `CTD_R` 训练核心中与算法更新无关的重复开销，先做：
+   - 仅在 `interval / final episode` 计算 policy extraction 与 `current_objective`
+   - 将训练期 policy extraction 改为 tensor-native，避免每轮 `q_table` Python 化
+11. 当前新增：继续修复 `CTD_R` 在 `Anaheim destination 18 / 30 / 38` 上的系统性失稳，重点排查：
+   - `path_matches_reference = false` 的 destination 簇级聚集模式
+   - `policy_path_success_rate = 0` 与频繁路径冲突的共同失稳来源
+   - 训练更新、候选路径生成与最终 selection rule 在大图上的 Anaheim 适配性
+12. 为 `comparison` 维护一个只读 notebook 调试面：
    - 扫描各项目 `artifacts/official/benchmarks/` 的顶层 `benchmark_report.json`
    - 明确显示最新产物时间
    - 允许一页查看项目 x benchmark 状态矩阵
@@ -306,11 +331,8 @@ comparison 约束：
    - `EP0` 系统正确性验证
    - `EP1` SiouxFalls 共享基线
    - `EP2` Anaheim 中等规模验证
-   - `EP3` SiouxFalls supplementary audit
-   - `EP4` Chengdu single_slot 历史 checkpoint
-   - `EP5` Chengdu tuned5
-   - `EP6` Chengdu multi_od_100
-3. 把第 6 章与第 7 章的表图清单、章节顺序和风险降级策略一起固定下来
+   - `EP3` 跨数据集对照与 supplementary audit
+3. 把第 4 章的表图清单、章节顺序和风险降级策略一起固定下来
 4. 将论文结果叙事固定为 benchmark-first，而不是工程执行日志式写法
 
 ### 阶段 A：SiouxFalls 共享基线校验
@@ -322,9 +344,11 @@ comparison 约束：
 ### 阶段 B：Anaheim 中等规模验证
 
 1. 确认 `Anaheim` 当前正式面固定为尽量 all-to-one 的 `50 + 50` 合同
-2. 审查 7 项目 `anaheim_shared_50x50_v1` formal config 与结果目录
-3. 跑通并记录 7 项目 `Anaheim` 中等规模验证结果
-4. 明确哪些项目完成到 smoke，哪些完成到正式 batch
+2. 先完成 `GP4_R` Anaheim 单 OD 性能热点审计与缓存修复，再继续该项目的正式 batch
+3. 先修复 `CTD_R` 在 `destination 18 / 30 / 38` 上的系统性失稳，再继续把该项目 Anaheim 结果视作正式可比较面
+4. 审查 7 项目 `anaheim_shared_50x50_v1` formal config 与结果目录
+5. 跑通并记录 7 项目 `Anaheim` 中等规模验证结果
+6. 明确哪些项目完成到 smoke，哪些完成到正式 batch
 
 ### 阶段 C：论文缓存与阅读基线
 
@@ -349,14 +373,14 @@ comparison 约束：
    - `FMA_R`
    - `GP4_R`
    - `GE_DDRL_R`
-2. 只把已经具备可信公共路径的项目作为第 7 章补充 benchmark 证据
+2. 只把已经具备可信公共路径的项目作为仓库侧补充 benchmark 证据
 3. 允许长跑，但必须保留可判断进度的日志
 4. 出现失败时优先修根因，不做无关重构
 
 ### 阶段 F：结果审查与修正
 
 1. 对照 `docs/PAPER_NOTES.md` 审查 `SiouxFalls / Anaheim` 主 benchmark 结果是否合理
-2. 对照 `docs/PAPER_NOTES.md` 审查 `Chengdu` 已完成补充结果的边界是否写清楚
+2. 对照 `docs/PAPER_NOTES.md` 审查 `Chengdu` 已完成补充结果的边界是否写清楚，但不并入当前论文正文
 2. 如结果明显异常，优先检查：
    - 预算定义
    - 训练轮数
@@ -502,11 +526,11 @@ comparison 的职责已经固定为：
 
 当前最近一步任务是：
 
-1. 先冻结毕业设计实验规划文档，明确 `SiouxFalls + Anaheim` 双主 benchmark 与 `Chengdu` 补充 benchmark 的论文口径
+1. 先冻结毕业设计实验规划文档，明确 `SiouxFalls + Anaheim` 双主 benchmark 的论文口径，并把 `Chengdu` 明确收为正文之外的仓库侧补充面
 2. 构建并维护 `docs/PAPER_NOTES.md` 统一论文阅读缓存
 3. 先稳定 `SiouxFalls shared v1` 七项目共享基线
 4. 再稳定 `Anaheim shared_50x50` 七项目中等规模验证面
-5. 最后按补充 benchmark 角色推进 `Chengdu tuned5 / multi_od`
+5. 最后按仓库侧补充 benchmark 角色推进 `Chengdu tuned5 / multi_od`
 
 ## 11.1 用户执行命令
 

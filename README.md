@@ -68,10 +68,12 @@ Repository-level script boundary:
 - All seven maintained `*_R` projects now also retain a supplementary `Chengdu weekday_peak multi_od` config surface under `configs/legacy/`, using `shared_eval_100 -> shared_eval_100` as the current cross-project supplemental OD contract.
 - `data/datasets/anaheim/` is now a canonical-ready expansion family with one flat runtime surface and one maintained near-all-to-one `50 + 50` OD contract.
 - All seven top-level maintained Anaheim batch configs now record `shared_train_50 -> shared_eval_50`.
-- `DDP_R` and `GP3_R` materialize that contract as a merged `100`-OD public batch surface.
+- `DDP_R`, `GP3_R`, and `FMA_R` now materialize that contract as a merged `100`-OD public batch surface.
 - `CTD_R` aggregates that same merged `100`-OD surface through repeated single-OD child runs.
-- `SEGAC_R` and `GE_DDRL_R` use split train/eval semantics directly.
-- `FMA_R` and `GP4_R` keep the same split contract in formal scenarios, while their published batch summaries still materialize the eval-side `50` ODs only.
+- `SEGAC_R` uses split train/eval semantics directly.
+- `GE_DDRL_R` now materializes a GE-specific grouped single-destination split contract derived from the same `100`-OD source pool.
+- `GE_DDRL_R` batch reports now also keep separate train-side and eval-side after-load evaluation summaries before one unified aggregate metric is published.
+- `GP4_R` now also materializes the same split contract as a merged `100`-OD public batch surface.
 - `SEGAC_R` maintained batch runs on `SiouxFalls / Anaheim / Chengdu` now all request `cuda` for training and keep loaded-model online evaluation on `cpu`.
 - `GP3_R` maintained `SiouxFalls / Anaheim / Chengdu` runs now request `cuosqp` by default for OSQP CUDA-backed QP solve acceleration; this is a solver-device path, not model training.
 - `CTD_R` maintained single and batch runs now use YAML-first layered configs and a torch-backed training core that can request `cuda` for training while keeping online evaluation on `cpu`.
@@ -135,13 +137,13 @@ Current comparison behavior:
 Current shared batch snapshot:
 
 - The checked-in snapshot is in transition because the maintained `SiouxFalls shared v1` contract has moved from the old five-OD mixed-destination surface to the new `10 + 10` all-to-one contract.
-- `DDP_R` and `GP3_R` now merge `shared_train_10 + shared_eval_10` on their maintained shared batch surfaces for a `20`-OD public contract.
+- `DDP_R`, `GP3_R`, and `FMA_R` now materialize `shared_train_10 + shared_eval_10` on their maintained shared batch surfaces for a `20`-OD public contract.
 - `CTD_R` now aggregates that same merged `20`-OD surface through repeated single-OD child runs on its maintained shared batch path.
 - All seven top-level maintained Sioux batch configs now record `shared_train_10 -> shared_eval_10`.
-- `DDP_R` and `GP3_R` materialize that contract as a merged `20`-OD public batch surface.
+- `DDP_R`, `GP3_R`, and `FMA_R` materialize that contract as a merged `20`-OD public batch surface.
 - `CTD_R` aggregates that same merged `20`-OD surface through repeated single-OD child runs.
-- `SEGAC_R` and `GE_DDRL_R` use split train/eval semantics directly.
-- `FMA_R` and `GP4_R` keep the same split contract in formal scenarios, while their published batch summaries still materialize the eval-side `10` ODs only.
+- `SEGAC_R` and `GE_DDRL_R` use split train/eval semantics directly on `SiouxFalls`, while `GE_DDRL_R` Anaheim now switches to a grouped single-destination split contract.
+- `GP4_R` now also materializes the same split contract as a merged `20`-OD public batch surface.
 - Do not treat the last checked-in `SiouxFalls` numeric snapshot as the final paper table after this contract change; rerun and rebuild comparison outputs first.
 
 Interpret those rows with care:
