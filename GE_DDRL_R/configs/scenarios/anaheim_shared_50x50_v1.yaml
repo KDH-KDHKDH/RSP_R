@@ -11,3 +11,16 @@ od_path: data/datasets/anaheim/odlists.yaml
 od_mode: multi
 train_ods_ref: shared_train_50
 eval_ods_ref: shared_eval_50
+od_groups:
+  - group_name: anaheim_dest30
+    train_ods_ref: ge_ddrl_anaheim_dest30_train_19
+    eval_ods_ref: ge_ddrl_anaheim_dest30_eval_18
+  - group_name: anaheim_dest38
+    train_ods_ref: ge_ddrl_anaheim_dest38_train_6
+    eval_ods_ref: ge_ddrl_anaheim_dest38_eval_7
+  - group_name: anaheim_dest18
+    train_ods_ref: ge_ddrl_anaheim_dest18_train_19
+    eval_ods_ref: ge_ddrl_anaheim_dest18_eval_18
+  - group_name: anaheim_dest29
+    train_ods_ref: ge_ddrl_anaheim_dest29_train_6
+    eval_ods_ref: ge_ddrl_anaheim_dest29_eval_7

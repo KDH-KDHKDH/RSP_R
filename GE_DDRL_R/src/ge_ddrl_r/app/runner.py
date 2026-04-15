@@ -44,6 +44,43 @@ def _metric_std(values: list[float]) -> float:
     return float(variance ** 0.5)
 
 
+def _mean_optional(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return float(sum(values) / len(values))
+
+
+def _record_float_mean(records: list[Mapping[str, object]], key: str) -> float | None:
+    values = [float(record[key]) for record in records if record.get(key) is not None]
+    return _mean_optional(values)
+
+
+def _record_success_std(records: list[Mapping[str, object]]) -> float:
+    return _metric_std([float(record["success_rate"]) for record in records]) if records else 0.0
+
+
+def _summarize_record_split(records: list[Mapping[str, object]], *, metric_name: str) -> dict[str, Any]:
+    metric_values = [float(record["success_rate"]) for record in records]
+    return {
+        "metric_name": metric_name,
+        "mean_metric_value": _mean_optional(metric_values),
+        "std_metric_value": _metric_std(metric_values) if metric_values else 0.0,
+        "record_count": len(records),
+        "empirical_mean": _record_float_mean(records, "empirical_mean_time"),
+        "empirical_std": _record_float_mean(records, "empirical_std_time"),
+        "empirical_t_alpha": _record_float_mean(records, "empirical_t_alpha"),
+    }
+
+
+def _with_record_split(records: list[dict[str, Any]], split: str) -> list[dict[str, Any]]:
+    enriched: list[dict[str, Any]] = []
+    for record in records:
+        updated = dict(record)
+        updated["record_split"] = split
+        enriched.append(updated)
+    return enriched
+
+
 def _extract_origin_list(od_pairs: object) -> tuple[int, ...]:
     if not isinstance(od_pairs, list) or not od_pairs:
         return ()
@@ -57,6 +94,262 @@ def _extract_unique_destination(od_pairs: object) -> int:
     if len(destinations) != 1:
         raise ValueError(f"GE_DDRL_R maintained batch path requires one shared destination, got {sorted(destinations)}")
     return int(next(iter(destinations)))
+
+
+def _run_grouped_batch(
+    *,
+    payload: dict[str, Any],
+    logger,
+    batch_result_path: Path,
+    requested_device: str,
+    resolved_device: str,
+    online_eval_device_requested: str,
+    online_eval_device_resolved: str,
+) -> dict[str, Any]:
+    od_groups = list(payload.get("od_groups") or [])
+    if not od_groups:
+        raise ValueError("grouped batch path requires non-empty od_groups")
+
+    batch_start = perf_counter()
+    setup_start = perf_counter()
+    network = load_network_data(
+        network_path=str(payload.get("network_path", "")),
+        dataset_mode=str(payload.get("dataset_mode", "")),
+        rsp_parameter=float(payload.get("rsp_parameter", 1.0)),
+    )
+    setup_time_s = perf_counter() - setup_start
+    logger.log(
+        "setup_done",
+        network_path=network.network_path,
+        node_count=network.node_count,
+        edge_count=network.edge_count,
+        dataset_mode=payload.get("dataset_mode"),
+        setup_time_s=setup_time_s,
+    )
+
+    records: list[dict[str, Any]] = []
+    train_eval_records: list[dict[str, Any]] = []
+    eval_records: list[dict[str, Any]] = []
+    group_summaries: list[dict[str, Any]] = []
+    training_losses: list[float] = []
+    total_train_time_s = 0.0
+    total_decision_time_s = 0.0
+    total_supplementary_time_s = 0.0
+
+    for group_index, group in enumerate(od_groups, start=1):
+        group_name = str(group["group_name"])
+        train_od_pairs = [list(pair) for pair in group["train_od_pairs"]]
+        eval_od_pairs = [list(pair) for pair in group["eval_od_pairs"]]
+        destination = int(group["destination"])
+        group_seed = int(payload.get("seed", 0)) + group_index * 1000
+        logger.log(
+            "group_start",
+            group_index=group_index,
+            group_count=len(od_groups),
+            group_name=group_name,
+            destination=destination,
+            train_od_count=len(train_od_pairs),
+            eval_od_count=len(eval_od_pairs),
+            train_ods_ref=group.get("train_ods_ref"),
+            eval_ods_ref=group.get("eval_ods_ref"),
+            seed=group_seed,
+        )
+        training_result = run_training_core(
+            network=network,
+            origin=None,
+            destination=destination,
+            rsp_type=str(payload.get("rsp_type", "LET")),
+            rsp_parameter=float(payload.get("rsp_parameter", 1.0)),
+            seed=group_seed,
+            episodes=int(payload.get("episodes", 0)),
+            train_episodes=int(payload.get("train_episodes", 10)),
+            embedding_dim=int(payload.get("embedding_dim", 16)),
+            batch_size=int(payload.get("batch_size", 8)),
+            layer_size=int(payload.get("layer_size", 128)),
+            buffer_size=int(payload.get("buffer_size", 2000)),
+            learning_rate=float(payload.get("learning_rate", 1e-3)),
+            tau=float(payload.get("tau", 1e-2)),
+            gamma=float(payload.get("gamma", 1.0)),
+            n_step=int(payload.get("n_step", 1)),
+            num_quantiles=int(payload.get("num_quantiles", 32)),
+            epsilon_episodes=int(payload.get("epsilon_episodes", int(payload.get("train_episodes", 10)))),
+            min_epsilon=float(payload.get("min_epsilon", 0.05)),
+            embedding_num_walks=int(payload.get("embedding_num_walks", 200)),
+            embedding_walk_length=int(payload.get("embedding_walk_length", 100)),
+            device=resolved_device,
+            online_eval_device=online_eval_device_resolved,
+            train_origins=_extract_origin_list(train_od_pairs),
+            eval_origins=_extract_origin_list(eval_od_pairs),
+            supplementary_eval_origins=(),
+            include_train_eval=True,
+            logger=logger,
+        )
+        group_train_records = _with_record_split([dict(record) for record in training_result.train_eval_records], "train")
+        group_eval_records = _with_record_split([dict(record) for record in training_result.primary_eval_records], "eval")
+        group_records = group_train_records + group_eval_records
+        for record in group_records:
+            record["group_name"] = group_name
+            record["group_index"] = group_index
+            record["group_seed"] = group_seed
+            record["group_train_ods_ref"] = group.get("train_ods_ref")
+            record["group_eval_ods_ref"] = group.get("eval_ods_ref")
+        records.extend(group_records)
+        train_eval_records.extend(group_train_records)
+        eval_records.extend(group_eval_records)
+        total_train_time_s += float(training_result.train_time_s)
+        total_decision_time_s += float(training_result.decision_time_s)
+        total_supplementary_time_s += float(training_result.supplementary_unseen_eval_time_s)
+        training_last_loss = training_result.training_meta.get("training_last_loss")
+        if training_last_loss is not None:
+            training_losses.append(float(training_last_loss))
+        group_summary = {
+            "group_name": group_name,
+            "group_index": group_index,
+            "destination": destination,
+            "train_ods_ref": group.get("train_ods_ref"),
+            "eval_ods_ref": group.get("eval_ods_ref"),
+            "seed": group_seed,
+            "train_od_count": len(train_od_pairs),
+            "eval_od_count": len(eval_od_pairs),
+            "record_count": len(group_records),
+            "od_pair_count": len(group_records),
+            "metric_name": "empirical_sota_at_T",
+            "metric_value": _mean_optional([float(record["success_rate"]) for record in group_records]),
+            "metric_std": _record_success_std(group_records),
+            "train_eval_summary": _summarize_record_split(group_train_records, metric_name="empirical_sota_at_T_train_ods"),
+            "eval_summary": _summarize_record_split(group_eval_records, metric_name="empirical_sota_at_T_eval_ods"),
+            "training_meta": dict(training_result.training_meta),
+        }
+        group_summaries.append(group_summary)
+        logger.log(
+            "group_done",
+            group_index=group_index,
+            group_count=len(od_groups),
+            group_name=group_name,
+            destination=destination,
+            metric_value=group_summary["metric_value"],
+            record_count=len(group_records),
+            train_time_s=training_result.train_time_s,
+            decision_time_s=training_result.decision_time_s,
+        )
+
+    metric_values = [float(record["success_rate"]) for record in records]
+    batch_wall_time_s = perf_counter() - batch_start
+    metric_value = _mean_optional(metric_values) or 0.0
+    train_eval_summary = _summarize_record_split(train_eval_records, metric_name="empirical_sota_at_T_train_ods")
+    eval_summary = _summarize_record_split(eval_records, metric_name="empirical_sota_at_T_eval_ods")
+    batch_result: dict[str, Any] = {
+        "schema_version": "ge_ddrl_r.v2",
+        "algorithm": str(payload.get("algorithm", "GE-DDRL")),
+        "mode": "batch",
+        "run_name": str(payload["run_name"]),
+        "scenario": str(payload.get("scenario_name", "unknown")),
+        "seed": int(payload.get("seed", 0)),
+        "requested_device": requested_device,
+        "resolved_device": resolved_device,
+        "training_device_requested": requested_device,
+        "training_device_resolved": resolved_device,
+        "online_eval_device_requested": online_eval_device_requested,
+        "online_eval_device_resolved": online_eval_device_resolved,
+        "rsp_parameter": float(payload.get("rsp_parameter", 1.0)),
+        "dataset_mode": str(payload.get("dataset_mode", "unknown")),
+        "train_ods_ref": payload.get("train_ods_ref"),
+        "eval_ods_ref": payload.get("eval_ods_ref"),
+        "od_group_count": len(od_groups),
+        "train_od_count": sum(len(group["train_od_pairs"]) for group in od_groups),
+        "eval_od_count": sum(len(group["eval_od_pairs"]) for group in od_groups),
+        "metric_name": "empirical_sota_at_T",
+        "metric_value": metric_value,
+        "primary_metric_name": "empirical_sota_at_T",
+        "primary_metric_value": metric_value,
+        "empirical_mean": _record_float_mean(records, "empirical_mean_time"),
+        "empirical_std": _record_float_mean(records, "empirical_std_time"),
+        "empirical_t_alpha": _record_float_mean(records, "empirical_t_alpha"),
+        "empirical_sota_at_T": metric_value,
+        "empirical_mean_std_objective": None,
+        "record_count": len(records),
+        "od_pair_count": len(records),
+        "sample_count": int(sum(int(record.get("sample_count", 0)) for record in records)),
+        "train_eval_records": train_eval_records,
+        "eval_records": eval_records,
+        "train_eval_summary": train_eval_summary,
+        "eval_summary": eval_summary,
+        "supplementary_unseen_eval_ods_ref": None,
+        "supplementary_unseen_od_count": 0,
+        "supplementary_unseen_metric_name": None,
+        "supplementary_unseen_metric_value": None,
+        "supplementary_unseen_metric_std": None,
+        "supplementary_unseen_evaluation_contract": None,
+        "evaluation_contract": "grouped_shared_destination_multi_model_eval_on_train_and_disjoint_eval_ods",
+        "time_contract": "grouped_shared_training_plus_eval_wall_time",
+        "device_note": "after_load_eval_uses_online_eval_device",
+        "status": "completed",
+        "summary": {
+            "metric_name": "empirical_sota_at_T",
+            "mean_metric_value": metric_value,
+            "std_metric_value": _metric_std(metric_values),
+            "od_pair_count": len(records),
+            "total_sample_count": int(sum(int(record.get("sample_count", 0)) for record in records)),
+            "group_count": len(od_groups),
+            "train_eval_summary": train_eval_summary,
+            "eval_summary": eval_summary,
+        },
+        "timing": {
+            "setup_time_s": float(setup_time_s),
+            "offline_time_s": float(setup_time_s + total_train_time_s),
+            "online_time_s": float(total_decision_time_s),
+            "train_time_s": float(total_train_time_s),
+            "decision_time_s": float(total_decision_time_s),
+            "cpu_after_load_eval_time_s": float(total_decision_time_s) if online_eval_device_resolved == "cpu" else None,
+            "supplementary_unseen_eval_time_s": None,
+            "total_time_s": float(batch_wall_time_s),
+        },
+        "config_path": str(payload.get("config_path", "")),
+        "result_path": batch_result_path.as_posix(),
+        "log_path": logger.log_path.as_posix(),
+        "records": records,
+        "native_metrics": {
+            "od_groups": group_summaries,
+            "train_eval_records": train_eval_records,
+            "eval_records": eval_records,
+            "paper_supports_unseen_destination": True,
+            "reproduction_supports_unseen_destination": True,
+            "comparison_view_note": "Universal method reported on the shared on-time view without changing its primary task family.",
+            "supplementary_unseen_records": [],
+            "supplementary_unseen_eval_ods_ref": None,
+        },
+        "project_specific_metric_value": _mean_optional(training_losses),
+    }
+    _attach_benchmark_report(
+        batch_result,
+        benchmark=payload.get("benchmark") if isinstance(payload.get("benchmark"), Mapping) else None,
+        result_path=batch_result_path,
+        log_path=logger.log_path.as_posix(),
+    )
+    _write_json(batch_result_path, batch_result)
+    logger.log(
+        "result",
+        metric_name=batch_result["metric_name"],
+        metric_value=batch_result["metric_value"],
+        record_count=batch_result["record_count"],
+        summary_mean_metric_value=batch_result["summary"]["mean_metric_value"],
+        summary_std_metric_value=batch_result["summary"]["std_metric_value"],
+        total_time_s=batch_result["timing"]["total_time_s"],
+    )
+    logger.log(
+        "result_written",
+        result_path=batch_result_path.as_posix(),
+        benchmark_report_path=batch_result.get("benchmark_report_path"),
+        log_path=logger.log_path,
+    )
+    logger.log(
+        "run_done",
+        result_path=batch_result_path.as_posix(),
+        metric_name=batch_result["metric_name"],
+        metric_value=batch_result["metric_value"],
+        total_time_s=batch_result["timing"]["total_time_s"],
+    )
+    return batch_result
 
 
 def _resolve_device(requested_device: object) -> str:
@@ -470,6 +763,53 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, objec
     resolved_device = _resolve_device(requested_device)
     online_eval_device_requested = str(payload.get("online_eval_device", "cpu"))
     online_eval_device_resolved = _resolve_device(online_eval_device_requested)
+    od_groups = list(payload.get("od_groups") or [])
+    if od_groups:
+        with create_run_logger(str(payload["run_name"]), "batch", output) as logger:
+            logger.log(
+                "run_start",
+                algorithm="GE-DDRL",
+                mode="batch",
+                run_name=payload["run_name"],
+                config_path=payload.get("config_path"),
+                od_group_count=len(od_groups),
+                train_od_count=sum(len(group["train_od_pairs"]) for group in od_groups),
+                eval_od_count=sum(len(group["eval_od_pairs"]) for group in od_groups),
+                requested_device=requested_device,
+                resolved_device=resolved_device,
+                online_eval_device_requested=online_eval_device_requested,
+                online_eval_device_resolved=online_eval_device_resolved,
+            )
+            logger.log(
+                "setup",
+                seed=payload.get("seed"),
+                episodes=payload.get("episodes"),
+                train_episodes=payload.get("train_episodes"),
+                embedding_dim=payload.get("embedding_dim"),
+                batch_size=payload.get("batch_size"),
+                layer_size=payload.get("layer_size"),
+                buffer_size=payload.get("buffer_size"),
+                learning_rate=payload.get("learning_rate"),
+                tau=payload.get("tau"),
+                gamma=payload.get("gamma"),
+                n_step=payload.get("n_step"),
+                num_quantiles=payload.get("num_quantiles"),
+                embedding_num_walks=payload.get("embedding_num_walks"),
+                embedding_walk_length=payload.get("embedding_walk_length"),
+                epsilon_episodes=payload.get("epsilon_episodes"),
+                min_epsilon=payload.get("min_epsilon"),
+                grouped_destinations=[int(group["destination"]) for group in od_groups],
+                log_path=logger.log_path,
+            )
+            return _run_grouped_batch(
+                payload=payload,
+                logger=logger,
+                batch_result_path=batch_result_path,
+                requested_device=requested_device,
+                resolved_device=resolved_device,
+                online_eval_device_requested=online_eval_device_requested,
+                online_eval_device_resolved=online_eval_device_resolved,
+            )
     train_od_pairs = list(payload.get("train_od_pairs") or [])
     eval_od_pairs = list(payload.get("eval_od_pairs") or [])
     if not train_od_pairs:
@@ -564,19 +904,20 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, objec
                 for od_pair in (payload.get("supplementary_unseen_eval_od_pairs") or [])
                 if int(od_pair[1]) == destination
             ),
+            include_train_eval=True,
             logger=logger,
         )
         batch_wall_time_s = perf_counter() - batch_start
 
-        records = [dict(record) for record in training_result.primary_eval_records]
+        train_eval_records = _with_record_split([dict(record) for record in training_result.train_eval_records], "train")
+        eval_records = _with_record_split([dict(record) for record in training_result.primary_eval_records], "eval")
+        records = train_eval_records + eval_records
         supplementary_unseen_records = [dict(record) for record in training_result.supplementary_unseen_eval_records]
         metric_values = [float(record["success_rate"]) for record in records]
         mean_metric_value = float(sum(metric_values) / len(metric_values)) if metric_values else 0.0
-        evaluation_contract = (
-            "shared_destination_single_model_eval_on_disjoint_eval_ods"
-            if str(payload.get("train_ods_ref")) != str(payload.get("eval_ods_ref"))
-            else "shared_destination_single_model_eval_on_train_eval_ods"
-        )
+        train_eval_summary = _summarize_record_split(train_eval_records, metric_name="empirical_sota_at_T_train_ods")
+        eval_summary = _summarize_record_split(eval_records, metric_name="empirical_sota_at_T_eval_ods")
+        evaluation_contract = "shared_destination_single_model_eval_on_train_and_disjoint_eval_ods"
         batch_result: dict[str, Any] = {
             "schema_version": "ge_ddrl_r.v2",
             "algorithm": str(payload.get("algorithm", "GE-DDRL")),
@@ -601,25 +942,23 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, objec
         "primary_metric_name": "empirical_sota_at_T",
         "primary_metric_value": mean_metric_value,
         "empirical_mean": (
-            float(sum(float(record["empirical_mean_time"]) for record in records) / len(records))
-            if records and all(record.get("empirical_mean_time") is not None for record in records)
-            else None
+            _record_float_mean(records, "empirical_mean_time")
         ),
         "empirical_std": (
-            float(sum(float(record["empirical_std_time"]) for record in records) / len(records))
-            if records and all(record.get("empirical_std_time") is not None for record in records)
-            else None
+            _record_float_mean(records, "empirical_std_time")
         ),
         "empirical_t_alpha": (
-            float(sum(float(record["empirical_t_alpha"]) for record in records) / len(records))
-            if records and all(record.get("empirical_t_alpha") is not None for record in records)
-            else None
+            _record_float_mean(records, "empirical_t_alpha")
         ),
         "empirical_sota_at_T": mean_metric_value,
         "empirical_mean_std_objective": None,
         "record_count": len(records),
         "od_pair_count": len(records),
         "sample_count": int(training_result.sample_count),
+        "train_eval_records": train_eval_records,
+        "eval_records": eval_records,
+        "train_eval_summary": train_eval_summary,
+        "eval_summary": eval_summary,
         "supplementary_unseen_eval_ods_ref": payload.get("supplementary_unseen_eval_ods_ref"),
         "supplementary_unseen_od_count": len(supplementary_unseen_records),
         "supplementary_unseen_metric_name": (
@@ -648,6 +987,8 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, objec
             "std_metric_value": _metric_std(metric_values),
             "od_pair_count": len(records),
             "total_sample_count": int(training_result.sample_count),
+            "train_eval_summary": train_eval_summary,
+            "eval_summary": eval_summary,
         },
         "timing": {
             "setup_time_s": float(setup_time_s),
@@ -670,6 +1011,8 @@ def run_batch(config: Union[str, Path, Mapping[str, object]]) -> dict[str, objec
         "native_metrics": {
             "training_meta": dict(training_result.training_meta),
             "policy_trace_scores": list(training_result.policy_trace_scores),
+            "train_eval_records": train_eval_records,
+            "eval_records": eval_records,
             "supplementary_unseen_records": supplementary_unseen_records,
         },
             "project_specific_metric_value": training_result.training_meta.get("training_last_loss"),

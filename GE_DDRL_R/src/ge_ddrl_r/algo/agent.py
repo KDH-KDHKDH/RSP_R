@@ -22,6 +22,14 @@ class TrainingHistoryEntry:
     average_score: float
 
 
+@dataclass(frozen=True)
+class StateActionCacheEntry:
+    actions: tuple[tuple[int, int], ...]
+    action_to_index: dict[tuple[int, int], int]
+    action_vecs_cpu: torch.Tensor
+    action_vecs_device: torch.Tensor
+
+
 class ReplayBuffer:
     def __init__(self, *, buffer_size: int, batch_size: int, seed: int, gamma: float, n_step: int, device: torch.device) -> None:
         self.device = device
@@ -38,11 +46,11 @@ class ReplayBuffer:
         if len(self.n_step_buffer) == self.n_step:
             self.memory.append(self.experience(*self.calc_multistep_return()))
 
-    def calc_multistep_return(self) -> tuple[int, np.ndarray, float, int, int]:
+    def calc_multistep_return(self) -> tuple[int, torch.Tensor, float, int, int]:
         total_return = 0.0
         for idx in range(self.n_step):
             total_return += self.gamma ** idx * float(self.n_step_buffer[idx][2])
-        action_vec = self.n_step_buffer[0][1].detach().cpu().numpy()
+        action_vec = self.n_step_buffer[0][1].detach().cpu().to(dtype=torch.float32).clone()
         return (
             int(self.n_step_buffer[0][0]),
             action_vec,
@@ -54,7 +62,7 @@ class ReplayBuffer:
     def sample(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         experiences = random.sample(self.memory, k=self.batch_size)
         states = torch.from_numpy(np.stack([int(e.state) for e in experiences])).int().to(self.device)
-        actions_vec = torch.from_numpy(np.vstack([e.action_vec for e in experiences])).float().to(self.device)
+        actions_vec = torch.stack([e.action_vec for e in experiences], dim=0).to(self.device)
         rewards = torch.from_numpy(np.vstack([float(e.reward) for e in experiences])).float().to(self.device)
         next_states = torch.from_numpy(np.stack([int(e.next_state) for e in experiences])).int().to(self.device)
         dones = torch.from_numpy(np.vstack([int(e.done) for e in experiences]).astype(np.uint8)).float().to(self.device)
@@ -91,6 +99,8 @@ class DQNAgent:
         self.entropy_coeff = 0.001
         self.num_quantiles = num_quantiles
         self.embedding_model = embedding_model
+        self._state_action_cache: dict[tuple[int, int], StateActionCacheEntry] = {}
+        self._embedding_version = int(getattr(self.embedding_model, "version", 0))
 
         self.qnetwork_local = QVN(input_size=input_size, output_size=1, layer_size=layer_size, seed=seed, device=str(device), N=num_quantiles).to(device)
         self.qnetwork_target = QVN(input_size=input_size, output_size=1, layer_size=layer_size, seed=seed, device=str(device), N=num_quantiles).to(device)
@@ -106,7 +116,56 @@ class DQNAgent:
             device=device,
         )
 
-    def action_encoder(self, env: RoutingEnv, action: tuple[int, int]) -> torch.Tensor:
+    def _refresh_state_action_cache_if_needed(self) -> None:
+        current_version = int(getattr(self.embedding_model, "version", 0))
+        if current_version != self._embedding_version:
+            self._state_action_cache.clear()
+            self._embedding_version = current_version
+
+    def _build_state_action_cache(self, env: RoutingEnv, state: int) -> StateActionCacheEntry:
+        actions = env.get_actions(state)
+        if not actions:
+            raise ValueError(f"state has no outgoing actions: {state}")
+
+        valid_actions = tuple(action for action in actions if env.LET_plan[int(action[1])])
+        if not valid_actions:
+            raise ValueError(f"state has no valid LET actions: {state}")
+
+        termination_embedding = self.embedding_model.get(env.termination).reshape(-1)
+        rows = [
+            np.concatenate(
+                (
+                    self.embedding_model.get(int(action[0]) + 1).reshape(-1),
+                    self.embedding_model.get(int(action[1]) + 1).reshape(-1),
+                    termination_embedding,
+                ),
+                axis=0,
+            ).astype(np.float32, copy=False)
+            for action in valid_actions
+        ]
+        action_vecs_cpu = torch.from_numpy(np.stack(rows, axis=0))
+        return StateActionCacheEntry(
+            actions=valid_actions,
+            action_to_index={action: index for index, action in enumerate(valid_actions)},
+            action_vecs_cpu=action_vecs_cpu,
+            action_vecs_device=action_vecs_cpu.to(self.device),
+        )
+
+    def _get_state_action_cache(self, env: RoutingEnv, state: int) -> StateActionCacheEntry:
+        self._refresh_state_action_cache_if_needed()
+        cache_key = (int(env.termination), int(state))
+        cache_entry = self._state_action_cache.get(cache_key)
+        if cache_entry is None:
+            cache_entry = self._build_state_action_cache(env, state)
+            self._state_action_cache[cache_key] = cache_entry
+        return cache_entry
+
+    def action_encoder(self, env: RoutingEnv, action: tuple[int, int], *, state: int | None = None) -> torch.Tensor:
+        if state is not None:
+            cache_entry = self._get_state_action_cache(env, state)
+            cached_index = cache_entry.action_to_index.get(action)
+            if cached_index is not None:
+                return cache_entry.action_vecs_cpu[cached_index]
         x = np.hstack(
             (
                 self.embedding_model.get(int(action[0]) + 1),
@@ -134,8 +193,30 @@ class DQNAgent:
         ]
         return torch.from_numpy(np.vstack(rows)).to(self.device)
 
+    def _target_quantiles_for_next_states(
+        self,
+        env: RoutingEnv,
+        next_states: torch.Tensor,
+        dones: torch.Tensor,
+    ) -> torch.Tensor:
+        zero_quantiles = torch.zeros(1, self.num_quantiles, 1, dtype=torch.float32, device=self.device)
+        cached_targets: dict[int, torch.Tensor] = {}
+        collected: list[torch.Tensor] = []
+        next_state_values = next_states.detach().cpu().tolist()
+        done_values = dones.detach().cpu().view(-1).tolist()
+        for raw_state, raw_done in zip(next_state_values, done_values):
+            if raw_done:
+                collected.append(zero_quantiles)
+                continue
+            state = int(raw_state)
+            if state not in cached_targets:
+                _, _, target_quantiles, _, _, _ = self.get_optimal_action(env, state)
+                cached_targets[state] = target_quantiles
+            collected.append(cached_targets[state])
+        return torch.cat(collected, dim=0)
+
     def step(self, env: RoutingEnv, state: int, action: tuple[int, int], reward: float, next_state: int, done: int) -> tuple[float | None, float | None]:
-        action_vec = self.action_encoder(env, action)
+        action_vec = self.action_encoder(env, action, state=state)
         self.memory.add(state, action_vec, reward, next_state, done)
         if len(self.memory) > self.batch_size:
             experiences = self.memory.sample()
@@ -172,58 +253,38 @@ class DQNAgent:
     ) -> tuple[tuple[int, int], float, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         if env.RSP_type != "LET":
             raise ValueError(f"unsupported rsp_type for DQNAgent: {env.RSP_type}")
-        actions = env.get_actions(state)
-        if not actions:
-            raise ValueError(f"state has no outgoing actions: {state}")
+        cache_entry = self._get_state_action_cache(env, state)
 
         self.qnetwork_local.eval()
-        action_values: list[tuple[float, tuple[int, int], torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]] = []
         with torch.no_grad():
-            valid_actions = [action for action in actions if env.LET_plan[int(action[1])]]
-            invalid_actions = [action for action in actions if not env.LET_plan[int(action[1])]]
-            for action in invalid_actions:
-                action_value, f_target, f_local, taus, taus_mid = self._invalid_action_bundle()
-                action_values.append((float(action_value.item()), action, f_target, f_local, taus, taus_mid))
-
-            if valid_actions:
-                action_vec_batch = self.action_encoder_batch(env, valid_actions)
-                features = self.qnetwork_local.forward(action_vec_batch)
-                taus, taus_mid, _ = self.fpn(features)
-                f_local = self.qnetwork_local.get_quantiles(action_vec_batch, taus_mid, features)
-                f_sorted, _ = torch.sort(f_local, dim=1, descending=True)
-                f_target = self.qnetwork_target.get_quantiles(action_vec_batch, taus_mid, features)
-                action_value = ((taus[:, 1:].unsqueeze(-1) - taus[:, :-1].unsqueeze(-1)) * f_sorted).sum(1)
-                for index, action in enumerate(valid_actions):
-                    action_values.append(
-                        (
-                            float(action_value[index].item()),
-                            action,
-                            f_target[index : index + 1],
-                            f_local[index : index + 1],
-                            taus[index : index + 1],
-                            taus_mid[index : index + 1],
-                        )
-                    )
+            action_vec_batch = cache_entry.action_vecs_device
+            features = self.qnetwork_local.forward(action_vec_batch)
+            taus, taus_mid, _ = self.fpn(features)
+            f_local = self.qnetwork_local.get_quantiles(action_vec_batch, taus_mid, features)
+            f_sorted, _ = torch.sort(f_local, dim=1, descending=True)
+            f_target = self.qnetwork_target.get_quantiles(action_vec_batch, taus_mid, features)
+            action_value = ((taus[:, 1:].unsqueeze(-1) - taus[:, :-1].unsqueeze(-1)) * f_sorted).sum(1).view(-1)
         self.qnetwork_local.train()
 
-        action_values.sort(key=lambda item: item[0], reverse=True)
-        selected_score, selected_action, f_target, f_local, taus, taus_mid = action_values[0]
+        best_index = int(torch.argmax(action_value).item())
+        selected_action = cache_entry.actions[best_index]
+        selected_score = float(action_value[best_index].item())
+        selected_target = f_target[best_index : best_index + 1]
+        selected_local = f_local[best_index : best_index + 1]
+        selected_taus = taus[best_index : best_index + 1]
+        selected_taus_mid = taus_mid[best_index : best_index + 1]
         if is_plan and int(selected_action[1]) + 1 in env.walk:
             fallback = env.get_dijkstra_action(state)
             selected_action = fallback
             selected_score = 0.0
-        return selected_action, float(selected_score), f_target, f_local, taus, taus_mid
+        return selected_action, float(selected_score), selected_target, selected_local, selected_taus, selected_taus_mid
 
     def act(self, env: RoutingEnv, state: int, eps: float = 0.0) -> tuple[int, int]:
-        actions = env.get_actions(state)
-        if not actions:
-            raise ValueError(f"state has no outgoing actions: {state}")
+        cache_entry = self._get_state_action_cache(env, state)
         if random.random() > eps:
             action, _, _, _, _, _ = self.get_optimal_action(env, state)
         else:
-            action = actions[np.random.choice(len(actions))]
-        while not env.LET_plan[int(action[1])]:
-            action = actions[np.random.choice(len(actions))]
+            action = cache_entry.actions[np.random.choice(len(cache_entry.actions))]
         return action
 
     def learn(self, env: RoutingEnv, experiences: tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]) -> tuple[float, float]:
@@ -238,13 +299,7 @@ class DQNAgent:
         frac_loss = frac_loss + self.entropy_coeff * entropy.mean()
 
         with torch.no_grad():
-            next_quantiles = None
-            for idx in range(len(next_states)):
-                if not dones[idx]:
-                    _, _, target_quantiles, _, _, _ = self.get_optimal_action(env, int(next_states[idx].cpu().item()))
-                else:
-                    target_quantiles = torch.zeros(1, self.num_quantiles, 1).to(self.device)
-                next_quantiles = target_quantiles if next_quantiles is None else torch.cat((next_quantiles, target_quantiles))
+            next_quantiles = self._target_quantiles_for_next_states(env, next_states, dones)
             q_targets_next = next_quantiles.expand(self.batch_size, self.num_quantiles, 1).transpose(1, 2)
             q_targets = rewards.unsqueeze(-1) + (self.gamma ** self.n_step * q_targets_next * (1.0 - dones.unsqueeze(-1)))
 
@@ -330,6 +385,8 @@ class DQNAgent:
                     )
                 if i_episode % 100 == 0:
                     self.embedding_model.soft_update(tau=0.01)
+                    self._state_action_cache.clear()
+                    self._embedding_version = int(getattr(self.embedding_model, "version", self._embedding_version))
                 i_episode += 1
                 origin_index = (origin_index + 1) % len(origins)
                 current_origin = int(origins[origin_index])

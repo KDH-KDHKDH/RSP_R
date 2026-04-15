@@ -8,6 +8,7 @@ import sys
 import uuid
 
 import pytest
+import torch
 import yaml
 
 
@@ -19,6 +20,9 @@ if str(SRC_ROOT) not in sys.path:
 
 from ge_ddrl_r.app.config import load_matrix_config, load_run_config
 from ge_ddrl_r.app.runner import run_batch, run_matrix, run_single
+from ge_ddrl_r.algo.agent import DQNAgent, ReplayBuffer
+from ge_ddrl_r.algo.embedding import Path2Vec
+from ge_ddrl_r.algo.env import RoutingEnv
 from ge_ddrl_r.eval.io import load_network_data
 from ge_ddrl_r.paper_inventory import PAPER_INVENTORY
 
@@ -154,8 +158,10 @@ def test_loaders_parse_anaheim_shared_50x50_batch_defaults() -> None:
     assert batch["dataset_mode"] == "root_anaheim_canonical_edges"
     assert batch["train_ods_ref"] == "shared_train_50"
     assert batch["eval_ods_ref"] == "shared_eval_50"
+    assert len(batch["od_groups"]) == 4
     assert len(batch["train_od_pairs"]) == 50
     assert len(batch["eval_od_pairs"]) == 50
+    assert [group["destination"] for group in batch["od_groups"]] == [30, 38, 18, 29]
     assert Path(batch["preset_path"]).name == "ge_ddrl_anaheim_default.yaml"
 
 
@@ -175,6 +181,68 @@ def test_root_anaheim_network_loader_reads_canonical_variance() -> None:
     assert network.edges[0].edge_id == int(first_row["edge_id"])
     assert network.edges[0].mean_cost == float(first_row["cost_mean"])
     assert network.edges[0].std_cost == float(first_row["cost_std"])
+
+
+def test_agent_state_action_cache_and_replay_tensor_storage() -> None:
+    network = load_network_data(
+        network_path="data/datasets/siouxfalls/edges.csv",
+        dataset_mode="root_siouxfalls_canonical_edges",
+        rsp_parameter=1.05,
+    )
+    env = RoutingEnv(
+        network=network,
+        termination=13,
+        rsp_type="LET",
+        rsp_parameter=1.05,
+        seed=0,
+    )
+    env.prune_invalid_actions()
+    embedding = Path2Vec(
+        env=env,
+        dimensions=2,
+        walk_length=4,
+        num_walks=2,
+        workers=1,
+        epsilon=0.01,
+        seed=0,
+    )
+    agent = DQNAgent(
+        input_size=6,
+        layer_size=8,
+        n_step=1,
+        batch_size=2,
+        buffer_size=8,
+        learning_rate=1e-3,
+        tau=0.01,
+        gamma=1.0,
+        device=torch.device("cpu"),
+        embedding_model=embedding,
+        seed=0,
+        num_quantiles=4,
+    )
+
+    action_1, *_ = agent.get_optimal_action(env, 2)
+    assert len(agent._state_action_cache) == 1
+    action_2, *_ = agent.get_optimal_action(env, 2)
+    assert action_2 == action_1
+    assert len(agent._state_action_cache) == 1
+    encoded = agent.action_encoder(env, action_1, state=2)
+    assert isinstance(encoded, torch.Tensor)
+    assert encoded.ndim == 1
+
+    replay = ReplayBuffer(
+        buffer_size=4,
+        batch_size=2,
+        seed=0,
+        gamma=1.0,
+        n_step=1,
+        device=torch.device("cpu"),
+    )
+    replay.add(1, encoded, 1.0, 2, 0)
+    replay.add(2, encoded, 2.0, 3, 1)
+    sampled = replay.sample()
+    assert isinstance(replay.memory[0].action_vec, torch.Tensor)
+    assert sampled[1].shape == (2, encoded.numel())
 
 
 def test_single_run_writes_formal_result_and_benchmark_report() -> None:
@@ -282,26 +350,32 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert result["metric_name"] == "empirical_sota_at_T"
         assert result["train_od_count"] == 10
         assert result["eval_od_count"] == 10
-        assert result["record_count"] == 10
-        assert result["od_pair_count"] == 10
+        assert result["record_count"] == 20
+        assert result["od_pair_count"] == 20
         assert result["train_ods_ref"] == "shared_train_10"
         assert result["eval_ods_ref"] == "shared_eval_10"
+        assert len(result["train_eval_records"]) == 10
+        assert len(result["eval_records"]) == 10
         assert result["supplementary_unseen_eval_ods_ref"] is None
         assert result["supplementary_unseen_od_count"] == 0
         assert result["supplementary_unseen_metric_name"] is None
         assert result["summary"]["metric_name"] == "empirical_sota_at_T"
         assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
-        assert result["evaluation_contract"] == "shared_destination_single_model_eval_on_disjoint_eval_ods"
+        assert result["evaluation_contract"] == "shared_destination_single_model_eval_on_train_and_disjoint_eval_ods"
         assert result["time_contract"] == "shared_training_plus_eval_wall_time"
+        assert result["train_eval_summary"]["record_count"] == 10
+        assert result["eval_summary"]["record_count"] == 10
         assert result_path.is_file()
         assert benchmark_report_path.is_file()
         assert Path(result["log_path"]).is_file()
         log_text = Path(result["log_path"]).read_text(encoding="utf-8")
         assert "train_setup" in log_text
         assert "train_episode" in log_text
+        assert "train_eval_origin" in log_text
         assert "eval_origin" in log_text
         assert "result_written" in log_text
         assert all(record["destination"] == 22 for record in result["records"])
+        assert {record["record_split"] for record in result["records"]} == {"train", "eval"}
         assert all("success_rate" in record for record in result["records"])
 
         benchmark_report = json.loads(benchmark_report_path.read_text(encoding="utf-8"))
@@ -310,8 +384,8 @@ def test_batch_run_aggregates_single_od_reports() -> None:
         assert benchmark_report["benchmark_name"] == "siouxfalls_shared_v1"
         assert benchmark_report["benchmark_rows"][0]["metric_name"] == "empirical_sota_at_T"
         assert benchmark_report["benchmark_rows"][0]["task_family"] == "Universal"
-        assert benchmark_report["benchmark_rows"][0]["record_count"] == 10
-        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 10
+        assert benchmark_report["benchmark_rows"][0]["record_count"] == 20
+        assert benchmark_report["benchmark_rows"][0]["od_pair_count"] == 20
         assert benchmark_report["benchmark_rows"][0]["supplementary_unseen_metric_name"] is None
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

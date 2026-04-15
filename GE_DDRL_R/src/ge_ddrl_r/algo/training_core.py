@@ -42,6 +42,7 @@ class TrainingRunResult:
     supplementary_unseen_eval_time_s: float
     training_device_resolved: str
     online_eval_device_resolved: str
+    train_eval_records: tuple[dict[str, float | int], ...]
     primary_eval_records: tuple[dict[str, float | int], ...]
     supplementary_unseen_eval_records: tuple[dict[str, float | int], ...]
     supplementary_unseen_metric_value: float | None
@@ -114,6 +115,7 @@ def run_training_core(
     train_origins: tuple[int, ...] = (),
     eval_origins: tuple[int, ...] = (),
     supplementary_eval_origins: tuple[int, ...] = (),
+    include_train_eval: bool = False,
     logger: Any | None = None,
 ) -> TrainingRunResult:
     if rsp_type != "LET":
@@ -278,6 +280,32 @@ def run_training_core(
     eval_agent.fpn.load_state_dict(loaded_checkpoint["fpn"])
 
     decision_start = perf_counter()
+    train_eval_records: list[dict[str, float | int]] = []
+    if include_train_eval:
+        for train_eval_index, train_eval_origin in enumerate(normalized_train_origins):
+            train_eval_records.append(
+                _evaluate_origin_policy(
+                    eval_agent=eval_agent,
+                    env=env,
+                    network=network,
+                    origin=train_eval_origin,
+                    episodes=episodes,
+                    rsp_parameter=rsp_parameter,
+                    sample_seed=seed + 50000 + train_eval_index,
+                )
+            )
+            if logger is not None:
+                logger.log(
+                    "train_eval_origin",
+                    eval_origin=train_eval_origin,
+                    destination=destination,
+                    success_rate=train_eval_records[-1]["success_rate"],
+                    empirical_mean_time=train_eval_records[-1]["empirical_mean_time"],
+                    empirical_std_time=train_eval_records[-1]["empirical_std_time"],
+                    empirical_t_alpha=train_eval_records[-1]["empirical_t_alpha"],
+                    time_budget=train_eval_records[-1]["time_budget"],
+                    selected_edge_ids=list(train_eval_records[-1]["selected_edge_ids"]),
+                )
     primary_eval_records: list[dict[str, float | int]] = []
     policy_trace_scores: tuple[float, ...] = ()
     total_reward = 0.0
@@ -406,6 +434,7 @@ def run_training_core(
             "train_episodes": int(train_episodes),
             "train_origin_count": len(normalized_train_origins),
             "eval_origin_count": len(normalized_eval_origins),
+            "train_eval_origin_count": len(train_eval_records),
             "training_history_length": len(history),
             "training_last_loss": training_last_loss,
             "training_total_reward": float(total_reward),
@@ -417,6 +446,7 @@ def run_training_core(
         supplementary_unseen_eval_time_s=float(supplementary_unseen_eval_time_s),
         training_device_resolved=str(training_device),
         online_eval_device_resolved=str(eval_device),
+        train_eval_records=tuple(train_eval_records),
         primary_eval_records=tuple(primary_eval_records),
         supplementary_unseen_eval_records=tuple(supplementary_unseen_eval_records),
         supplementary_unseen_metric_value=supplementary_unseen_metric_value,

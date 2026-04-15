@@ -38,6 +38,8 @@ class Path2Vec:
         self.rng = np.random.RandomState(seed)
         self.walks = self._ensure_vocab_coverage(self.generate_policy_walks(num_walks=num_walks, epi=epsilon))
         self.model = self.fit(window=1, min_count=1, epochs=30, batch_words=10000, compute_loss=False)
+        self.version = 0
+        self._node_vector_cache = self._build_node_vector_cache()
 
     def get_dijkstra_action(self, state: int) -> tuple[int, int]:
         return self.env.get_dijkstra_action(state)
@@ -85,6 +87,13 @@ class Path2Vec:
             skip_gram_params["sg"] = 1
         return Word2Vec(self.walks, **skip_gram_params)
 
+    def _build_node_vector_cache(self) -> np.ndarray:
+        cache = np.zeros((self.env.state_size + 1, self.dimensions), dtype=np.float32)
+        for state in range(1, self.env.state_size + 1):
+            token = str(state - 1)
+            cache[state] = self.model.wv.get_vector(token, norm=True).astype(np.float32, copy=False)
+        return cache
+
     def soft_update(self, tau: float = 0.01) -> None:
         if tau <= 0:
             return
@@ -92,7 +101,8 @@ class Path2Vec:
         refreshed = self.generate_policy_walks(num_walks=update_count, epi=self.epsilon)
         self.walks = refreshed + self.walks[update_count:]
         self.model.train(self.walks, epochs=30, total_examples=self.model.corpus_count)
+        self.version += 1
+        self._node_vector_cache = self._build_node_vector_cache()
 
     def get(self, state: int) -> np.ndarray:
-        token = str(int(state) - 1)
-        return self.model.wv.get_vector(token, norm=True).reshape(1, -1).astype(np.float32)
+        return self._node_vector_cache[int(state)].reshape(1, -1)

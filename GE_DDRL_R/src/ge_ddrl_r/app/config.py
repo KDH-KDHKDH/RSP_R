@@ -123,6 +123,61 @@ def _resolve_pair_lists(config: dict[str, Any]) -> tuple[list[list[int]], list[l
     raise ValueError(f"unsupported od_mode: {od_mode}")
 
 
+def _resolve_group_pair_lists(config: dict[str, Any]) -> list[dict[str, Any]]:
+    raw_groups = config.get("od_groups")
+    if raw_groups is None:
+        return []
+    if not isinstance(raw_groups, list) or not raw_groups:
+        raise ValueError("od_groups must be a non-empty list when provided")
+    od_path = _resolve_repo_path(str(config.get("od_path") or SHARED_ODLIST_PATH.as_posix()))
+    shared_odlists = _read_shared_odlists(od_path)
+    resolved_groups: list[dict[str, Any]] = []
+    for group_index, raw_group in enumerate(raw_groups, start=1):
+        if not isinstance(raw_group, dict):
+            raise ValueError("each od_groups entry must be a mapping")
+        group_name = str(raw_group.get("group_name") or f"group_{group_index}")
+        train_ref_name = str(raw_group.get("train_ods_ref") or "").strip()
+        eval_ref_name = str(raw_group.get("eval_ods_ref") or "").strip()
+        if not train_ref_name:
+            raise ValueError(f"od_groups[{group_index}] requires non-empty train_ods_ref")
+        if not eval_ref_name:
+            raise ValueError(f"od_groups[{group_index}] requires non-empty eval_ods_ref")
+        if train_ref_name not in shared_odlists:
+            raise ValueError(f"unknown shared train od ref in od_groups[{group_index}]: {train_ref_name}")
+        if eval_ref_name not in shared_odlists:
+            raise ValueError(f"unknown shared eval od ref in od_groups[{group_index}]: {eval_ref_name}")
+        train_pairs = [[int(pair[0]), int(pair[1])] for pair in shared_odlists[train_ref_name]]
+        eval_pairs = [[int(pair[0]), int(pair[1])] for pair in shared_odlists[eval_ref_name]]
+        train_destinations = sorted({pair[1] for pair in train_pairs})
+        eval_destinations = sorted({pair[1] for pair in eval_pairs})
+        if len(train_destinations) != 1:
+            raise ValueError(
+                f"od_groups[{group_index}] train_ods_ref must resolve to one destination, got {train_destinations}"
+            )
+        if len(eval_destinations) != 1:
+            raise ValueError(
+                f"od_groups[{group_index}] eval_ods_ref must resolve to one destination, got {eval_destinations}"
+            )
+        if train_destinations[0] != eval_destinations[0]:
+            raise ValueError(
+                f"od_groups[{group_index}] requires one shared destination, got train={train_destinations[0]} eval={eval_destinations[0]}"
+            )
+        overlap = sorted(set(map(tuple, train_pairs)).intersection(set(map(tuple, eval_pairs))))
+        if overlap:
+            raise ValueError(f"od_groups[{group_index}] train/eval refs must be disjoint, found overlap: {overlap[:3]}")
+        resolved_groups.append(
+            {
+                "group_name": group_name,
+                "train_ods_ref": train_ref_name,
+                "eval_ods_ref": eval_ref_name,
+                "destination": int(train_destinations[0]),
+                "train_od_pairs": train_pairs,
+                "eval_od_pairs": eval_pairs,
+            }
+        )
+    return resolved_groups
+
+
 def _resolve_optional_od_pairs(config: dict[str, Any], ref_key: str) -> list[list[int]]:
     ref_name = str(config.get(ref_key) or "").strip()
     if not ref_name:
@@ -230,7 +285,13 @@ def _normalize_run_fields(config: dict[str, Any], *, config_path: Path) -> dict[
     config["benchmark"] = _normalize_benchmark(config)
     config["output"] = _normalize_output(config, config_path=config_path)
     config["od_path"] = _resolve_repo_path(str(config.get("od_path") or SHARED_ODLIST_PATH.as_posix())).as_posix()
-    train_od_pairs, eval_od_pairs = _resolve_pair_lists(config)
+    od_groups = _resolve_group_pair_lists(config)
+    config["od_groups"] = od_groups
+    if od_groups:
+        train_od_pairs = [list(pair) for group in od_groups for pair in group["train_od_pairs"]]
+        eval_od_pairs = [list(pair) for group in od_groups for pair in group["eval_od_pairs"]]
+    else:
+        train_od_pairs, eval_od_pairs = _resolve_pair_lists(config)
     config["train_od_pairs"] = train_od_pairs
     config["eval_od_pairs"] = eval_od_pairs
     config["od_pairs"] = eval_od_pairs
