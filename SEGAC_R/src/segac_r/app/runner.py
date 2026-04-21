@@ -35,6 +35,47 @@ def _as_list(value):
     return []
 
 
+def _optional_dict(config: dict, key: str) -> dict:
+    value = config.get(key)
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected `{key}` to be a dict when provided.")
+    return dict(value)
+
+
+def _resolve_single_eval_config(config: dict) -> tuple[dict, bool, int]:
+    """Resolve eval config for the single runner.
+
+    Priority:
+    1. `eval_after_train.*` overrides `eval.*` for after-train reporting
+    2. `train.int_eval` overrides `eval.eval_test_per_epoch`
+    3. `train.with_eval` overrides derived interval-based enable flag
+    """
+
+    eval_cfg = _optional_dict(config, "eval")
+    eval_after_train_cfg = _optional_dict(config, "eval_after_train")
+
+    merged_eval_cfg = dict(eval_cfg)
+    for key, value in eval_after_train_cfg.items():
+        if key == "enable":
+            continue
+        merged_eval_cfg[key] = value
+
+    if "int_eval" in dict(config.get("train") or {}):
+        int_eval = int(dict(config.get("train") or {}).get("int_eval", 10))
+    else:
+        int_eval = int(eval_cfg.get("eval_test_per_epoch", 10))
+
+    with_eval_default = int_eval > 0
+    with_eval = bool(dict(config.get("train") or {}).get("with_eval", with_eval_default))
+    after_train_eval_enabled = bool(
+        eval_after_train_cfg.get("enable", eval_cfg.get("enable_after_train", True))
+    )
+    merged_eval_cfg["enable_after_train"] = after_train_eval_enabled
+    return merged_eval_cfg, with_eval, int_eval
+
+
 def _get_t_let(env: Env, origin: int) -> float:
     t_let = float(env.LET_cost[int(origin) - 1])
     if not (0.0 < t_let < 1e12):
@@ -314,6 +355,7 @@ def _evaluate_loaded_model(
             with_critic=bool(trainer_cfg.get("with_critic", True)),
             device=online_eval_device,
             loss_type=loss_type,
+            use_episode_budget=False,
             logger=logger,
         )
         eval_trainer.load(load_path, load_opt=False)
@@ -419,7 +461,7 @@ def execute_run_config(config: dict) -> dict:
             time_budget = alpha_train * t_let
 
         if not eval_ods:
-            eval_ods = [[origin, destination], [destination, origin]]
+            eval_ods = [[origin, destination]]
 
         trainer = GeneralizedAC(
             env=env,
@@ -430,6 +472,9 @@ def execute_run_config(config: dict) -> dict:
             with_critic=bool(trainer_cfg.get("with_critic", True)),
             device=device,
             loss_type=loss_type,
+            use_episode_budget=False,
+            with_wis=trainer_cfg.get("with_wis", True if policy_mode == "off-policy" else None),
+            with_varcon=trainer_cfg.get("with_varcon", True if policy_mode == "off-policy" else None),
             logger=logger,
         )
 
@@ -437,9 +482,8 @@ def execute_run_config(config: dict) -> dict:
         epochs = int(train_cfg.get("epochs", 30))
         collect_batch_size = int(train_cfg.get("collect_batch_size", 10))
         update_batch_size = int(train_cfg.get("update_batch_size", collect_batch_size))
-        with_eval = bool(train_cfg.get("with_eval", True))
-        int_eval = int(train_cfg.get("int_eval", 10))
-        eval_cfg = config.get("eval_after_train", {})
+        eval_cfg, with_eval, int_eval = _resolve_single_eval_config(config)
+        after_train_eval_enabled = bool(eval_cfg.get("enable_after_train", True))
         early_stop_cfg = parse_early_stop_config(config)
         if early_stop_cfg["enable"] and not with_eval:
             raise ValueError("Early stop requires `train.with_eval=true` in the single runner.")
@@ -467,6 +511,9 @@ def execute_run_config(config: dict) -> dict:
             epochs=epochs,
             collect_batch=collect_batch_size,
             update_batch=update_batch_size,
+            int_eval=int_eval,
+            train_eval_enabled=with_eval,
+            after_train_eval_enabled=after_train_eval_enabled,
             early_stop=monitor.enabled,
         )
         logger.log(
@@ -478,13 +525,16 @@ def execute_run_config(config: dict) -> dict:
         )
 
         warm_cfg = config.get("warm_start", {})
-        warm_start_started = perf_counter()
-        trainer.warm_start(
-            num_train=int(warm_cfg.get("num_train", 10)),
-            batch_size=int(warm_cfg.get("batch_size", 20)),
-            epsilon=float(warm_cfg.get("epsilon", 0.0)),
-        )
-        warm_start_time_s = perf_counter() - warm_start_started
+        warm_start_time_s = 0.0
+        if bool(warm_cfg.get("enable", True)):
+            warm_start_started = perf_counter()
+            trainer.warm_start(
+                num_train=int(warm_cfg.get("num_train", 10)),
+                batch_size=int(warm_cfg.get("batch_size", 20)),
+                epsilon=float(warm_cfg.get("epsilon", 0.0)),
+                collect_episodes=int(warm_cfg.get("collect_episodes", max(256, trainer.buffer_size))),
+            )
+            warm_start_time_s = perf_counter() - warm_start_started
 
         ckpt_name_pattern = str(output_cfg.get("ckpt_name_pattern", "{run_name}_{mode}.pt"))
         ckpt_path = os.path.join(
@@ -537,23 +587,26 @@ def execute_run_config(config: dict) -> dict:
         )
 
         trainer.modify_time_budget(alpha_train * t_let)
-        after_train_eval_started = perf_counter()
-        after_train_scores = trainer.eval(
-            num_eval=int(eval_cfg.get("num_eval", 5)),
-            epi_size=int(eval_cfg.get("epi_size", 50)),
-            tag="after_train",
-        )
+        after_train_eval_time_s = None
+        after_train_scores: list[float] = []
         alpha_results = []
-        if eval_alphas is not None:
-            alpha_results = _eval_over_alphas(
-                trainer,
-                t_let=t_let,
-                alphas=eval_alphas,
-                eval_cfg=eval_cfg,
+        if after_train_eval_enabled:
+            after_train_eval_started = perf_counter()
+            after_train_scores = trainer.eval(
+                num_eval=int(eval_cfg.get("num_eval", 5)),
+                epi_size=int(eval_cfg.get("epi_size", 50)),
                 tag="after_train",
-                logger=logger,
             )
-        after_train_eval_time_s = perf_counter() - after_train_eval_started
+            if eval_alphas is not None:
+                alpha_results = _eval_over_alphas(
+                    trainer,
+                    t_let=t_let,
+                    alphas=eval_alphas,
+                    eval_cfg=eval_cfg,
+                    tag="after_train",
+                    logger=logger,
+                )
+            after_train_eval_time_s = perf_counter() - after_train_eval_started
 
         trainer.save(last_ckpt_path)
         logger.log("checkpoint", kind="last", path=last_ckpt_path)
@@ -580,7 +633,7 @@ def execute_run_config(config: dict) -> dict:
 
         logger.log(
             "final",
-            train_mean=mean_score(after_train_scores),
+            train_mean=mean_score(after_train_scores) if after_train_scores else None,
             load_mean=mean_score([score for _od, score in load_means]),
             load_source=load_source,
             best_metric=float(train_out.get("best_metric", 0.0)),
@@ -614,6 +667,7 @@ def execute_run_config(config: dict) -> dict:
             "evaluation_contract": "loaded_policy_mean_score_eval",
             "time_contract": "offline_warm_start_plus_train_online_eval",
             "device_note": "after_load_eval_uses_online_eval_device",
+            "training_semantics": "single_od_upstream_style_training",
             "origin": origin,
             "destination": destination,
             "train_od_count": len(train_ods),
@@ -624,7 +678,7 @@ def execute_run_config(config: dict) -> dict:
             "t_let": t_let,
             "mean_score": mean_score([score for _od, score in load_means]),
             "std_score": float(np.std([score for _od, score in load_means])) if load_means else 0.0,
-            "train_mean_score": mean_score(after_train_scores),
+            "train_mean_score": mean_score(after_train_scores) if after_train_scores else None,
             "episodes_ran": int(train_out.get("epochs_ran", 0)),
             "stopped_early": bool(train_out.get("stopped_early", False)),
             "best_metric": float(train_out.get("best_metric", 0.0)),
@@ -641,8 +695,8 @@ def execute_run_config(config: dict) -> dict:
                 "after_load_eval_time_s": after_load_eval_time_s,
                 "cpu_after_load_eval_time_s": after_load_eval_time_s if online_eval_device == "cpu" else None,
                 "offline_time_s": warm_start_time_s + train_time_s,
-                "online_time_s": after_train_eval_time_s + after_load_eval_time_s,
-                "total_time_s": warm_start_time_s + train_time_s + after_train_eval_time_s + after_load_eval_time_s,
+                "online_time_s": float(after_train_eval_time_s or 0.0) + after_load_eval_time_s,
+                "total_time_s": warm_start_time_s + train_time_s + float(after_train_eval_time_s or 0.0) + after_load_eval_time_s,
             },
             "records": [{"od": od, "mean_score": score} for od, score in load_means],
         }

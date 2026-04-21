@@ -42,23 +42,26 @@ def _episode_with_one_transition(*, prob: float, done: int) -> EpisodeBuffer:
 def test_build_state_ids_with_time_clamps_negative_remaining_budget() -> None:
     env = DummyEnv(position=2, destination=5, cost_time=7.5)
     state = build_state_ids_with_time(env, time_budget=5.0)
-    assert state == (1, 4, 0.0)
+    assert len(state) == 11
+    assert state[1] == pytest.approx(1.0)
+    assert state[9] == pytest.approx(1.0)
+    assert state[-1] == pytest.approx(0.0)
 
 
-def test_extended_vfa_bootstrap_target_zeroes_terminal_failure() -> None:
+def test_extended_vfa_bootstrap_target_matches_upstream_success_override_only() -> None:
     critic = ExtendedVFA(n_node=4, time_budget=1.0, device="cpu")
     critic._forward_seq = lambda states, target=False: torch.tensor([[0.8]], dtype=torch.float32)  # type: ignore[method-assign]
 
     failed_episode = _episode_with_one_transition(prob=-0.2, done=0)
-    failed_target = critic._bootstrap_target(failed_episode.sample(), travel_time_sum=1.5)
-    assert failed_target[-1].item() == pytest.approx(0.0)
+    failed_target = critic._bootstrap_target(failed_episode.sample(), travel_time_sum=1.5, episode_time_budget=1.0)
+    assert failed_target[-1].item() == pytest.approx(0.8)
 
     success_episode = _episode_with_one_transition(prob=-0.2, done=1)
-    success_target = critic._bootstrap_target(success_episode.sample(), travel_time_sum=0.5)
+    success_target = critic._bootstrap_target(success_episode.sample(), travel_time_sum=0.5, episode_time_budget=1.0)
     assert success_target[-1].item() == pytest.approx(1.0)
 
 
-def test_off_extended_vfa_varcon_uses_clipped_convex_mix() -> None:
+def test_off_extended_vfa_varcon_uses_upstream_ratio_mix() -> None:
     critic = OffExtendedVFA(n_node=4, time_budget=5.0, device="cpu", with_varcon=True)
     episode = _episode_with_one_transition(prob=-2.0, done=0)
     batch = episode.sample()
@@ -67,10 +70,12 @@ def test_off_extended_vfa_varcon_uses_clipped_convex_mix() -> None:
     cur_log_prob = torch.tensor([[2.0]], dtype=torch.float32)
 
     target = critic._off_policy_target(pred, next_val, batch, cur_log_prob, seq_len=1)
-    assert target[-1].item() == pytest.approx(0.8)
+    rau = torch.exp(cur_log_prob - torch.tensor([[-2.0]], dtype=torch.float32))
+    expected = float((rau * next_val + (1.0 - rau) * pred).item())
+    assert target[-1].item() == pytest.approx(expected)
 
 
-def test_off_policy_actor_uses_episodewise_importance_weights_and_replay_weights() -> None:
+def test_off_policy_actor_uses_upstream_cumulative_importance_weights() -> None:
     policy = OffGeneralizedPG(n_node=4, time_budget=5.0, device="cpu")
     episode = EpisodeBuffer()
     episode.push(
@@ -102,6 +107,5 @@ def test_off_policy_actor_uses_episodewise_importance_weights_and_replay_weights
 
     step_ratios = torch.exp(cur_log_prob.detach() - torch.tensor([[-0.2], [-0.3]], dtype=torch.float32))
     cumulative = torch.cumprod(step_ratios, dim=0)
-    normalized = cumulative / cumulative.mean()
-    expected = float(((-cur_log_prob.detach() * 0.9 * normalized).sum() * 0.5).item())
+    expected = float(((-cur_log_prob.detach() * 0.9 * cumulative).sum()).item())
     assert policy_loss == pytest.approx(expected)

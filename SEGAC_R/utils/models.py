@@ -1,7 +1,17 @@
-"""Neural-network blocks used by SEGAC_R."""
+"""Neural-network blocks used by SEGAC_R.
+
+The maintained formal path now follows the upstream SEGAC repository:
+
+- state = one-hot(current) + one-hot(destination) + remaining_time
+- actor / critic are plain MLPs
+- dropout probability is kept at 0.6 as in the original repo
+"""
 
 from __future__ import annotations
 
+from typing import Sequence
+
+import numpy as np
 import torch
 import torch.nn as nn
 
@@ -9,127 +19,86 @@ from .env_sota import Env
 from .torch_utils import weights_init_
 
 
-def build_state_ids_with_time(env: Env, time_budget: float) -> tuple[int, int, float]:
-    """Build the compact state tuple consumed by the neural models.
+def build_state_ids_with_time(env: Env, time_budget: float) -> list[float]:
+    """Build the upstream one-hot state vector plus remaining time."""
 
-    Output fields:
-    - current node id, 0-based
-    - destination node id, 0-based
-    - remaining time budget
-    """
+    remaining_time = max(float(time_budget) - float(env.cost_time), 0.0)
+    if hasattr(env, "get_agent_obs_onehot"):
+        return list(env.get_agent_obs_onehot()) + [remaining_time]
 
-    current_node_id = int(env.position) - 1
-    destination_node_id = int(env.destination) - 1
-    time_remaining = max(float(time_budget) - float(env.cost_time), 0.0)
-    return current_node_id, destination_node_id, time_remaining
+    n_node = getattr(getattr(env, "map_info", None), "n_node", None)
+    if n_node is None:
+        n_node = max(int(getattr(env, "position")), int(getattr(env, "destination")))
+    position_onehot = np.eye(int(n_node), dtype=np.float32)[int(env.position) - 1]
+    destination_onehot = np.eye(int(n_node), dtype=np.float32)[int(env.destination) - 1]
+    return list(position_onehot) + list(destination_onehot) + [remaining_time]
 
 
-class _BaseEmbeddingNet(nn.Module):
-    """Shared state encoder for policy and value networks."""
+def state_vector_to_tensor(state: Sequence[float], device: torch.device) -> torch.Tensor:
+    """Convert one flat state vector into a batched float tensor."""
 
-    def __init__(
-        self,
-        n_node: int,
-        emb_dim: int = 32,
-        layer_size: int = 128,
-        dropout_p: float = 0.1,
-    ) -> None:
+    return torch.as_tensor(np.asarray(state), dtype=torch.float32, device=device).view(1, -1)
+
+
+def state_batch_to_tensor(states, device: torch.device) -> torch.Tensor:
+    """Convert a list of flat state vectors into a float tensor batch."""
+
+    return torch.as_tensor(np.asarray(states), dtype=torch.float32, device=device)
+
+
+class Policy(nn.Module):
+    """Policy network producing action logits."""
+
+    def __init__(self, state_size: int, layer_size: int = 128, action_size: int | None = None) -> None:
         super().__init__()
-        self.n_node = int(n_node)
-        self.embedding = nn.Embedding(self.n_node, int(emb_dim))
-        self.hidden = nn.Sequential(
-            nn.Linear(2 * int(emb_dim) + 1, int(layer_size)),
-            nn.Dropout(p=float(dropout_p)),
+        action_dim = int(state_size if action_size is None else action_size)
+        self.seq = nn.Sequential(
+            nn.Linear(int(state_size), int(layer_size)),
+            nn.Dropout(p=0.6),
             nn.ReLU(),
+            nn.Linear(int(layer_size), action_dim),
         )
-
-    def _concat_state_features(
-        self,
-        cur_id: torch.Tensor,
-        dst_id: torch.Tensor,
-        t_rem: torch.Tensor,
-    ) -> torch.Tensor:
-        cur_embedding = self.embedding(cur_id)
-        dst_embedding = self.embedding(dst_id)
-        return torch.cat([cur_embedding, dst_embedding, t_rem], dim=1)
-
-    def encode(
-        self,
-        cur_id: torch.Tensor,
-        dst_id: torch.Tensor,
-        t_rem: torch.Tensor,
-    ) -> torch.Tensor:
-        return self.hidden(self._concat_state_features(cur_id, dst_id, t_rem))
-
-
-class Policy(_BaseEmbeddingNet):
-    """State -> logits over next nodes."""
-
-    def __init__(
-        self,
-        n_node: int,
-        emb_dim: int = 32,
-        layer_size: int = 128,
-        dropout_p: float = 0.1,
-    ) -> None:
-        super().__init__(n_node, emb_dim, layer_size, dropout_p)
-        self.head = nn.Linear(int(layer_size), self.n_node)
         self.apply(weights_init_)
 
-    def forward(
-        self,
-        cur_id: torch.Tensor,
-        dst_id: torch.Tensor,
-        t_rem: torch.Tensor,
-    ) -> torch.Tensor:
-        encoded = self.encode(cur_id, dst_id, t_rem)
-        return self.head(encoded)
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.seq(x)
 
 
-class Probability(_BaseEmbeddingNet):
-    """State -> success probability estimate in `[0, 1]`."""
+class Probability(nn.Module):
+    """Critic head that outputs a scalar probability in `[0, 1]`."""
 
-    def __init__(
-        self,
-        n_node: int,
-        emb_dim: int = 32,
-        layer_size: int = 128,
-        dropout_p: float = 0.1,
-    ) -> None:
-        super().__init__(n_node, emb_dim, layer_size, dropout_p)
-        self.head = nn.Linear(int(layer_size), 1)
+    def __init__(self, state_size: int, layer_size: int = 128) -> None:
+        super().__init__()
+        self.seq = nn.Sequential(
+            nn.Linear(int(state_size), int(layer_size)),
+            nn.Dropout(p=0.6),
+            nn.ReLU(),
+            nn.Linear(int(layer_size), 1),
+        )
         self.apply(weights_init_)
 
-    def forward(
-        self,
-        cur_id: torch.Tensor,
-        dst_id: torch.Tensor,
-        t_rem: torch.Tensor,
-    ) -> torch.Tensor:
-        encoded = self.encode(cur_id, dst_id, t_rem)
-        return torch.sigmoid(self.head(encoded))
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.sigmoid(self.seq(x))
 
 
-class Critic(_BaseEmbeddingNet):
-    """State -> mean and log-variance heads."""
+class Critic(nn.Module):
+    """Gaussian critic head kept for compatibility experiments."""
 
-    def __init__(
-        self,
-        n_node: int,
-        emb_dim: int = 32,
-        layer_size: int = 128,
-        dropout_p: float = 0.1,
-    ) -> None:
-        super().__init__(n_node, emb_dim, layer_size, dropout_p)
-        self.mu_head = nn.Linear(int(layer_size), 1)
-        self.log_var_head = nn.Linear(int(layer_size), 1)
+    def __init__(self, state_size: int, layer_size: int = 128) -> None:
+        super().__init__()
+        self.seq_mu = nn.Sequential(
+            nn.Linear(int(state_size), int(layer_size)),
+            nn.Dropout(p=0.6),
+            nn.ReLU(),
+            nn.Linear(int(layer_size), 1),
+        )
+        self.seq_log_var = nn.Sequential(
+            nn.Linear(int(state_size), int(layer_size)),
+            nn.Dropout(p=0.6),
+            nn.ReLU(),
+            nn.Linear(int(layer_size), 1),
+        )
         self.apply(weights_init_)
 
-    def forward(
-        self,
-        cur_id: torch.Tensor,
-        dst_id: torch.Tensor,
-        t_rem: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        encoded = self.encode(cur_id, dst_id, t_rem)
-        return self.mu_head(encoded), self.log_var_head(encoded)
+    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        return self.seq_mu(x), self.seq_log_var(x)

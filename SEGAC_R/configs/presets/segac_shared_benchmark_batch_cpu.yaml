@@ -5,27 +5,28 @@ loss_type: bce
 budget:
   alpha: 1.05
 trainer:
-  buffer_size: 256
+  buffer_size: 8192
   lr: 0.00035
   with_critic: true
 warm_start:
   enable: true
   epochs: 1
-  num_train: 10
+  num_train: 20
   batch_size: 64
+  collect_episodes: 512
   epsilon: 0.02
 train:
-  epochs: 120
-  collect_batch_size: 64
+  epochs: 80
+  collect_batch_size: 32
   update_batch_size: 96
   offpolicy_updates_per_od: 3
-  onpolicy_updates_per_epoch: 8
+  onpolicy_updates_per_epoch: 2
 eval:
-  eval_test_per_epoch: 5
-  num_eval: 5
-  epi_size: 30
+  eval_test_per_epoch: 1
+  num_eval: 2
+  epi_size: 20
 early_stop:
   enable: true
-  patience: 12
+  patience: 10
   min_delta: 0.002
-  warmup_steps: 12
+  warmup_steps: 8

@@ -1,0 +1,33 @@
+preset_name: segac_sioux_shared_benchmark_batch_gpu
+mode: off-policy
+device: cuda
+online_eval_device: cpu
+loss_type: bce
+budget:
+  alpha: 1.05
+trainer:
+  buffer_size: 256
+  lr: 0.00035
+  with_critic: true
+warm_start:
+  enable: true
+  epochs: 1
+  num_train: 10
+  batch_size: 64
+  collect_episodes: 256
+  epsilon: 0.02
+train:
+  epochs: 120
+  collect_batch_size: 64
+  update_batch_size: 64
+  offpolicy_updates_per_od: 3
+  onpolicy_updates_per_epoch: 8
+eval:
+  eval_test_per_epoch: 5
+  num_eval: 5
+  epi_size: 30
+early_stop:
+  enable: true
+  patience: 12
+  min_delta: 0.003
+  warmup_steps: 12

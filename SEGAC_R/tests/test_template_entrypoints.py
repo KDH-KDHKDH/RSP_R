@@ -13,8 +13,8 @@ for path in [SRC_ROOT, PROJECT_ROOT]:
 
 
 from segac_r.app.config import load_matrix_config, load_run_config
-from segac_r.app.experiment import run_batch, run_matrix
-from segac_r.app.runner import run_single
+from segac_r.app.experiment import _materialize_single_child_config, run_batch, run_matrix
+from segac_r.app.runner import _resolve_single_eval_config, run_single
 
 
 def test_load_run_config_merges_single_layers() -> None:
@@ -123,6 +123,34 @@ def test_load_run_config_reads_anaheim_50x50_batch_contract() -> None:
     assert len(config["ods"]["eval"]) == 50
 
 
+def test_single_eval_config_falls_back_to_eval_block_when_eval_after_train_is_absent() -> None:
+    eval_cfg, with_eval, int_eval = _resolve_single_eval_config(
+        {
+            "train": {"epochs": 3},
+            "eval": {"eval_test_per_epoch": 4, "num_eval": 2, "epi_size": 7},
+        }
+    )
+    assert with_eval is True
+    assert int_eval == 4
+    assert eval_cfg["num_eval"] == 2
+    assert eval_cfg["epi_size"] == 7
+    assert eval_cfg["enable_after_train"] is True
+
+
+def test_batch_child_single_config_disables_after_train_eval_by_default() -> None:
+    batch_config = load_run_config("SEGAC_R/configs/legacy/runs/sioux_batch_smoke.yaml")
+    child_config = _materialize_single_child_config(
+        batch_config=batch_config,
+        batch_result_path=Path(batch_config["output"]["result_path"]),
+        origin=2,
+        destination=13,
+    )
+    assert child_config["execution_mode"] == "single"
+    assert child_config["ods"]["train"] == [[2, 13]]
+    assert child_config["ods"]["eval"] == [[2, 13]]
+    assert child_config["eval_after_train"]["enable"] is False
+
+
 def test_load_matrix_config_reads_run_list() -> None:
     config = load_matrix_config("SEGAC_R/configs/legacy/runs/sioux_shared_benchmark_matrix.yaml")
     assert config["execution_mode"] == "matrix"
@@ -188,30 +216,36 @@ def test_run_batch_writes_structured_result() -> None:
     assert result["mode"] == "batch"
     assert Path(result["result_path"]).is_file()
     assert Path(result["log_path"]).is_file()
-    assert Path(result["checkpoint_path"]).is_file()
+    assert result["checkpoint_path"] is None
     assert result["dataset_mode"] == "root_siouxfalls_canonical_edges"
-    assert result["evaluation_contract"] == "loaded_policy_mean_score_eval"
-    assert result["time_contract"] == "offline_train_online_eval"
+    assert result["evaluation_contract"] == "per_od_single_train_then_loaded_policy_eval_same_od"
+    assert result["time_contract"] == "sum_of_single_offline_train_online_eval"
     assert result["od_mode"] == "multi"
     assert result["train_ods_ref"] == "shared_smoke"
     assert result["eval_ods_ref"] == "shared_smoke"
+    assert result["training_semantics"] == "batch_is_outer_aggregation_of_upstream_style_single_od_runs"
+    assert result["batch_execution_contract"] == "materialized_single_runs_over_train_and_eval_splits"
     assert len(result["records"]) == result["eval_od_count"]
     assert len(result["eval_records"]) == len(result["records"])
     assert len(result["train_eval_records"]) == result["train_eval_od_count"]
+    assert len(result["all_records"]) == result["unique_od_count"]
+    assert len(result["child_runs"]) == result["unique_od_count"]
+    assert all(Path(row["result_path"]).is_file() for row in result["child_runs"])
     assert result["train_eval_metric_name"] == "empirical_sota_at_T_train_ods"
     assert result["eval_metric_name"] == "empirical_sota_at_T_eval_ods"
+    assert result["overall_metric_name"] == "empirical_sota_at_T_all_ods"
     assert result["train_eval_metric_value"] >= 0.0
     assert result["eval_metric_value"] == pytest.approx(result["mean_score"])
     assert result["eval_metric_std"] == pytest.approx(result["std_score"])
-    assert result["train_eval_evaluation_contract"] == "loaded_policy_mean_score_eval_on_train_ods"
-    assert result["eval_evaluation_contract"] == "loaded_policy_mean_score_eval_on_eval_ods"
+    assert result["train_eval_evaluation_contract"] == "per_od_single_train_then_loaded_policy_eval_same_od_on_train_split"
+    assert result["eval_evaluation_contract"] == "per_od_single_train_then_loaded_policy_eval_same_od_on_eval_split"
     assert result["requested_device"] == "cpu"
     assert result["resolved_device"] == "cpu"
     assert result["training_device_requested"] == "cpu"
     assert result["training_device_resolved"] == "cpu"
     assert result["online_eval_device_requested"] == "cpu"
     assert result["online_eval_device_resolved"] == "cpu"
-    assert result["device_note"] == "after_load_eval_uses_online_eval_device"
+    assert result["device_note"] == "child_single_runs_use_online_eval_device_after_load"
     assert result["timing"]["setup_time_s"] is None
     assert result["timing"]["train_time_s"] >= 0.0
     assert result["timing"]["decision_time_s"] >= 0.0
@@ -237,10 +271,10 @@ def test_run_batch_writes_structured_result() -> None:
     assert len(benchmark_report["native_metrics"]["eval_records"]) == len(result["records"])
     log_text = Path(result["log_path"]).read_text(encoding="utf-8")
     assert "run_start" in log_text
-    assert "epoch" in log_text
+    assert "pair_start" in log_text
+    assert "pair_done" in log_text
     assert "train_eval" in log_text
-    assert "epoch_eval" in log_text
-    assert "final" in log_text
+    assert "overall" in log_text
     assert "run_done" in log_text
 
 

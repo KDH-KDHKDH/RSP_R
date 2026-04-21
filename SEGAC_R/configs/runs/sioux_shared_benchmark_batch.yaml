@@ -1,7 +1,7 @@
 run_name: sioux_shared_benchmark_batch
 execution_mode: batch
 scenario: sioux_shared_benchmark_batch.yaml
-preset: segac_shared_benchmark_batch_gpu.yaml
+preset: segac_sioux_shared_benchmark_batch_gpu.yaml
 seed: 0
 output:
   result_path: SEGAC_R/artifacts/official/benchmarks/siouxfalls_shared_v1/sioux_shared_benchmark_batch/result.json

@@ -2,21 +2,29 @@
 
 ## Current Status
 
-- Maintained formal path uses layered YAML plus the repository-root shared dataset.
-- Single, batch, and matrix entrypoints are in place.
-- Project-side benchmark reports are written under `artifacts/official/benchmarks/`.
-- The maintained shared comparison role is now `sioux_shared_benchmark_batch`, which serves as the project's multi-OD train/eval benchmark over `shared_train_10 -> shared_eval_10`.
-- `src/segac_r/algo/` now owns the maintained trainer and learner implementation, while root `algo/` is kept only as a compatibility wrapper boundary.
-- The maintained shared-benchmark preset now uses the tuned CPU off-policy settings that improved the shared batch primary metric on `shared_eval_10`.
+- Formal `single` is aligned back to upstream `SEGAC/` semantics.
+- Formal state / model contract is now:
+  - one-hot state
+  - plain MLP actor
+  - plain probability critic
+- Formal `batch` no longer uses one shared multi-OD learner.
+- Formal `batch` is now an outer aggregation over repeated upstream-style single-OD runs.
+- Formal `single` now reads train-time eval cadence from the maintained YAML contract instead of falling back to hard-coded defaults.
+- Formal `batch` now supports OD-level `max_workers` parallelism plus `shard_count / shard_index` split execution, while keeping the child-run algorithm unchanged.
+- Formal `batch` child runs now disable `after_train` evaluation by default because the maintained public metric only depends on `after_load`.
+- Maintained top-level presets remain split into `SiouxFalls` and `Anaheim`.
 
 ## Goal
 
-- Keep `SEGAC_R` as the maintained reinforcement-learning sample for the shared `SiouxFalls` benchmark.
-- Keep the project runtime strict about shared root data and strict about standardized benchmark outputs.
-- Keep comparison integration read-only and project-report driven.
+- Keep `SEGAC_R` scientifically aligned with the original repo before chasing more benchmark tuning.
+- Keep the maintained runtime small:
+  - `single` for one OD
+  - `batch` for per-OD aggregation
+  - `matrix` for config-level summary
+- Keep benchmark outputs auditable through child-run materialization under `rows/`.
 
 ## Next Steps
 
-- Continue removing obsolete local compatibility assets when they no longer serve the maintained path.
-- Keep only the small set of integration tests that cover formal entrypoints and result contracts.
-- Keep documentation focused on the shared dataset, the maintained execution flow, and the tuned shared-benchmark preset.
+- Re-run the maintained `SiouxFalls` and `Anaheim` batch configs on the new formal path.
+- Re-audit the refreshed results against upstream expectations and paper notes.
+- Delete or downgrade any remaining doc statements that still describe `SEGAC_R` as a shared multi-OD learner.

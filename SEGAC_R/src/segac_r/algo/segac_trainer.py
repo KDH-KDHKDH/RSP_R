@@ -86,6 +86,9 @@ class GeneralizedAC:
         device: str = "cpu",
         loss_type: str = "mse",
         clear_buffer_end: bool = True,
+        use_episode_budget: bool = True,
+        with_wis: bool | None = None,
+        with_varcon: bool | None = None,
         logger=None,
     ) -> None:
         self.env = env
@@ -98,6 +101,9 @@ class GeneralizedAC:
         self.device = str(device)
         self.loss_type = str(loss_type).lower()
         self.clear_buffer_end = bool(clear_buffer_end)
+        self.use_episode_budget = bool(use_episode_budget)
+        self.with_wis = with_wis
+        self.with_varcon = with_varcon
         self.logger = logger
 
         n_node = int(self.env.map_info.n_node)
@@ -112,6 +118,8 @@ class GeneralizedAC:
                 time_budget=self.time_budget,
                 learning_rate=lr,
                 device=self.device,
+                use_episode_budget=self.use_episode_budget,
+                with_wis=self.with_wis if self.with_wis is not None else True,
             )
         if self.mode in {"on-policy", "let-ac"}:
             return GeneralizedPG(
@@ -119,6 +127,7 @@ class GeneralizedAC:
                 time_budget=self.time_budget,
                 learning_rate=lr,
                 device=self.device,
+                use_episode_budget=self.use_episode_budget,
             )
         raise ValueError(f"Unknown mode={self.mode}. Expect 'on-policy'|'off-policy'|'let-ac'.")
 
@@ -133,19 +142,21 @@ class GeneralizedAC:
                 n_node=n_node,
                 time_budget=self.time_budget,
                 learning_rate=lr,
-                tau=0.01,
+                tau=0.1,
                 device=self.device,
                 loss_type=self.loss_type,
+                use_episode_budget=self.use_episode_budget,
             )
         if self.mode == "off-policy":
             return OffExtendedVFA(
                 n_node=n_node,
                 time_budget=self.time_budget,
                 learning_rate=lr,
-                tau=0.01,
+                tau=0.1,
                 device=self.device,
                 loss_type=self.loss_type,
-                with_varcon=True,
+                with_varcon=self.with_varcon if self.with_varcon is not None else True,
+                use_episode_budget=self.use_episode_budget,
             )
         raise ValueError(f"Unknown mode={self.mode}.")
 
@@ -218,6 +229,8 @@ class GeneralizedAC:
                 "buffer_size": self.buffer_size,
                 "with_critic": self.with_critic,
                 "loss_type": self.loss_type,
+                "with_wis": self.with_wis,
+                "with_varcon": self.with_varcon,
             },
             "policy": self.policy.state_dict(),
         }
@@ -338,29 +351,41 @@ class GeneralizedAC:
                     scores.append(1.0 if self._episode_success() else 0.0)
                     break
 
-            self.buffer.push(episode, float(self.env.cost_time))
+            self.buffer.push(
+                episode,
+                float(self.env.cost_time),
+                float(self.time_budget),
+                int(self.env.origin),
+                int(self.env.destination),
+            )
         return scores
 
-    def update(self, batch_size: int = 100):
+    def update(self, batch_size: int = 100, *, destination: int | None = None):
         if self.mode == "off-policy":
-            return self._update_off_policy(int(batch_size))
+            return self._update_off_policy(int(batch_size), destination=destination)
         if self.mode == "on-policy":
             return self._update_on_policy(int(batch_size))
         if self.mode == "let-ac":
             return self._update_let_ac(int(batch_size))
         raise ValueError(f"Unknown mode={self.mode}.")
 
-    def _update_off_policy(self, batch_size: int) -> tuple[float, float]:
-        samples, indices, weights = self.buffer.sample(int(batch_size))
+    def _update_off_policy(
+        self,
+        batch_size: int,
+        *,
+        destination: int | None = None,
+    ) -> tuple[float, float]:
+        del destination
+        samples, indices = self.buffer.sample(int(batch_size))
         cur_log_probs = self.policy.get_cur_log_probs(samples)
 
         critic_loss = 0.0
         if self.critic is not None:
-            stats, priorities = self.critic.learn(samples, cur_log_probs=cur_log_probs, sample_weights=weights)
+            stats, priorities = self.critic.learn(samples, cur_log_probs=cur_log_probs)
             critic_loss = float(stats.loss)
             self.buffer.update_priorities(indices, priorities)
 
-        policy_loss = self.policy.learn(samples, critic=self.critic, cur_log_probs=cur_log_probs, sample_weights=weights)
+        policy_loss = self.policy.learn(samples, critic=self.critic, cur_log_probs=cur_log_probs)
         return float(policy_loss), critic_loss
 
     def _update_on_policy(self, batch_size: int) -> tuple[float, float]:
@@ -379,12 +404,20 @@ class GeneralizedAC:
         policy_loss = self.policy.learn(samples, critic=None, now_prob=True)
         return float(policy_loss), 0.0
 
-    def warm_start(self, num_train: int = 100, batch_size: int = 100, epsilon: float = 0.0) -> None:
+    def warm_start(
+        self,
+        num_train: int = 100,
+        batch_size: int = 100,
+        epsilon: float = 0.0,
+        collect_episodes: int | None = None,
+    ) -> None:
+        warm_collect_episodes = int(self.buffer_size if collect_episodes is None else collect_episodes)
         self._log(
             "warm_start",
             phase="start",
             od=f"{int(self.env.origin)}->{int(self.env.destination)}",
             buffer_size=int(self.buffer_size),
+            collect_episodes=warm_collect_episodes,
             updates=int(num_train),
             batch_size=int(batch_size),
             epsilon=float(epsilon),
@@ -392,7 +425,7 @@ class GeneralizedAC:
 
         self.buffer.clear()
         teacher_scores = self.collect(
-            batch_size=int(self.buffer_size),
+            batch_size=warm_collect_episodes,
             use_teacher=True,
             epsilon=float(epsilon),
         )
@@ -422,6 +455,7 @@ class GeneralizedAC:
 
         optimizer = optim.Adam(self.policy.policy.parameters(), lr=0.01)
         old_position = int(self.env.position)
+        old_cost_time = float(self.env.cost_time)
         data_list = []
         label_list = []
 
@@ -434,30 +468,25 @@ class GeneralizedAC:
             if path is None or len(path) < 2:
                 continue
 
-            cur_t = torch.as_tensor(index, dtype=torch.long, device=self.device)
-            dst_t = torch.as_tensor(int(self.env.destination) - 1, dtype=torch.long, device=self.device)
-            t_t = torch.as_tensor(
-                float(self.env.LET_cost[index]) * random.random(),
-                dtype=torch.float32,
-                device=self.device,
-            )
+            self.env.cost_time = 0.0
+            budget = float(self.env.LET_cost[index]) * random.random()
+            state_vector = build_state_ids_with_time(self.env, budget)
             label = torch.as_tensor(int(path[1]) - 1, dtype=torch.long, device=self.device)
 
-            data_list.append((cur_t, dst_t, t_t))
+            data_list.append(state_vector)
             label_list.append(label)
 
         self.env.position = old_position
+        self.env.cost_time = old_cost_time
         if not data_list:
             self._log("supervised_warm_start", phase="skip", reason="no_training_data")
             return
 
-        cur_ids = torch.stack([item[0] for item in data_list], dim=0)
-        dst_ids = torch.stack([item[1] for item in data_list], dim=0)
-        t_rems = torch.stack([item[2] for item in data_list], dim=0).view(-1, 1)
+        state_tensor = torch.as_tensor(np.asarray(data_list), dtype=torch.float32, device=self.device)
         labels = torch.stack(label_list, dim=0).view(-1)
 
         for _ in range(int(num_train)):
-            logits = self.policy.policy(cur_ids, dst_ids, t_rems)
+            logits = self.policy.policy(state_tensor)
             loss = F.cross_entropy(logits, labels)
             optimizer.zero_grad()
             loss.backward()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import json
 import os
 from pathlib import Path
@@ -117,6 +118,33 @@ def _summarize_score_records(records: list[dict[str, object]]) -> tuple[float, f
     return mean_score(scores), float(np.std(scores))
 
 
+def _group_ods_by_destination(od_pairs: list[list[int]]) -> dict[int, list[list[int]]]:
+    grouped: dict[int, list[list[int]]] = {}
+    for origin, destination in od_pairs:
+        grouped.setdefault(int(destination), []).append([int(origin), int(destination)])
+    return grouped
+
+
+def _interleave_ods_by_destination(od_pairs: list[list[int]]) -> list[list[int]]:
+    grouped = _group_ods_by_destination(od_pairs)
+    ordered_destinations = sorted(grouped)
+    positions = {destination: 0 for destination in ordered_destinations}
+    interleaved: list[list[int]] = []
+    while True:
+        progressed = False
+        for destination in ordered_destinations:
+            index = positions[destination]
+            bucket = grouped[destination]
+            if index >= len(bucket):
+                continue
+            interleaved.append(bucket[index])
+            positions[destination] = index + 1
+            progressed = True
+        if not progressed:
+            break
+    return interleaved
+
+
 def _need_warm_start(epoch: int, enabled: bool, warm_epochs: int) -> bool:
     return bool(enabled) and int(epoch) < max(0, int(warm_epochs))
 
@@ -137,6 +165,135 @@ def _write_csv(path: Path, rows: list[dict[str, object]]) -> None:
         writer.writerows(rows)
 
 
+def _optional_batch_dict(config: dict, key: str) -> dict:
+    value = config.get(key)
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected `{key}` to be a dict when provided.")
+    return dict(value)
+
+
+def _resolve_batch_runtime_config(config: dict) -> dict[str, int]:
+    runtime_cfg = _optional_batch_dict(config, "batch_runtime")
+    max_workers = int(runtime_cfg.get("max_workers", 1))
+    shard_count = int(runtime_cfg.get("shard_count", 1))
+    shard_index = int(runtime_cfg.get("shard_index", 0))
+    if max_workers <= 0:
+        raise ValueError("batch_runtime.max_workers must be >= 1.")
+    if shard_count <= 0:
+        raise ValueError("batch_runtime.shard_count must be >= 1.")
+    if shard_index < 0 or shard_index >= shard_count:
+        raise ValueError("batch_runtime.shard_index must satisfy 0 <= shard_index < shard_count.")
+    return {
+        "max_workers": max_workers,
+        "shard_count": shard_count,
+        "shard_index": shard_index,
+    }
+
+
+def _ordered_unique_ods(*groups: list[list[int]]) -> list[list[int]]:
+    seen: set[tuple[int, int]] = set()
+    ordered: list[list[int]] = []
+    for group in groups:
+        for origin, destination in group:
+            key = (int(origin), int(destination))
+            if key in seen:
+                continue
+            seen.add(key)
+            ordered.append([int(origin), int(destination)])
+    return ordered
+
+
+def _child_output_paths(batch_result_path: Path, origin: int, destination: int) -> dict[str, str]:
+    row_dir = batch_result_path.parent / "rows" / f"{int(origin)}_{int(destination)}"
+    return {
+        "result_path": (row_dir / "result.json").as_posix(),
+        "log_dir": (row_dir / "logs").as_posix(),
+        "ckpt_dir": (row_dir / "checkpoints").as_posix(),
+    }
+
+
+def _materialize_single_child_config(
+    *,
+    batch_config: dict,
+    batch_result_path: Path,
+    origin: int,
+    destination: int,
+) -> dict:
+    single_config = json.loads(json.dumps(batch_config))
+    single_config["execution_mode"] = "single"
+    single_config["run_name"] = f"{batch_config['run_name']}_od_{int(origin)}_{int(destination)}"
+    single_config["od_mode"] = "single"
+    single_config["train_ods_ref"] = f"materialized_batch_train_od_{int(origin)}_{int(destination)}"
+    single_config["eval_ods_ref"] = f"materialized_batch_eval_od_{int(origin)}_{int(destination)}"
+    single_config["supplementary_unseen_eval_ods_ref"] = None
+    single_config["dataset"]["origin"] = int(origin)
+    single_config["dataset"]["destination"] = int(destination)
+    single_config["ods"] = {
+        "train": [[int(origin), int(destination)]],
+        "eval": [[int(origin), int(destination)]],
+        "supplementary_unseen_eval": [],
+    }
+    single_config["eval_after_train"] = {
+        **dict(single_config.get("eval_after_train") or {}),
+        "enable": False,
+    }
+    single_config["output"] = {
+        **dict(single_config.get("output") or {}),
+        **_child_output_paths(batch_result_path, int(origin), int(destination)),
+    }
+    return single_config
+
+
+def _record_from_single_result(single_result: dict, *, split: str) -> dict[str, object]:
+    train_mean_score = single_result.get("train_mean_score")
+    return {
+        "split": str(split),
+        "od": format_od((int(single_result["origin"]), int(single_result["destination"]))),
+        "mean_score": float(single_result["mean_score"]),
+        "train_mean_score": None if train_mean_score is None else float(train_mean_score),
+        "best_metric": float(single_result.get("best_metric", 0.0)),
+        "episodes_ran": int(single_result.get("episodes_ran", 0)),
+        "budget_alpha": float(single_result.get("budget_alpha", 0.0)),
+        "budget": float(single_result.get("budget", 0.0)),
+        "t_let": float(single_result.get("t_let", 0.0)),
+        "stopped_early": bool(single_result.get("stopped_early", False)),
+        "checkpoint_source": single_result.get("checkpoint_source"),
+        "checkpoint_path": single_result.get("checkpoint_path"),
+        "result_path": single_result.get("result_path"),
+        "log_path": single_result.get("log_path"),
+        "timing": dict(single_result.get("timing") or {}),
+    }
+
+
+def _sum_timing(records: list[dict[str, object]], key: str) -> float:
+    total = 0.0
+    for record in records:
+        timing = dict(record.get("timing") or {})
+        value = timing.get(key)
+        if value is not None:
+            total += float(value)
+    return total
+
+
+def _filter_ods_for_shard(od_pairs: list[list[int]], *, shard_count: int, shard_index: int) -> list[list[int]]:
+    if shard_count <= 1:
+        return list(od_pairs)
+    return [pair for index, pair in enumerate(od_pairs) if index % int(shard_count) == int(shard_index)]
+
+
+def _run_single_child_task(task: dict) -> dict:
+    result = run_single(task["single_config"])
+    return {
+        "pair_index": int(task["pair_index"]),
+        "origin": int(task["origin"]),
+        "destination": int(task["destination"]),
+        "split": str(task["split"]),
+        "single_result": result,
+    }
+
+
 def run_batch(config_path: str | dict) -> dict:
     config = dict(config_path) if isinstance(config_path, dict) else load_run_config(config_path)
     if config["execution_mode"] != "batch":
@@ -150,20 +307,48 @@ def run_batch(config_path: str | dict) -> dict:
     online_eval_device_requested = str(config.get("online_eval_device", "cpu"))
     online_eval_device = resolve_device(online_eval_device_requested)
     set_seed(seed, deterministic=False)
-
     dataset_cfg = config["dataset"]
     benchmark_cfg = dict(config.get("benchmark") or {})
     csv_name = str(dataset_cfg.get("csv_name", "sioux_network"))
-    max_steps = int(dataset_cfg.get("max_steps", 0))
     csv_path = _resolve_dataset_csv(config)
     dataset_mode = _resolve_dataset_mode(csv_path=csv_path)
+    output_cfg = dict(config["output"])
+    result_path = Path(str(output_cfg["result_path"]))
+    os.makedirs(str(output_cfg["log_dir"]), exist_ok=True)
+    os.makedirs(str(output_cfg["ckpt_dir"]), exist_ok=True)
 
-    output_cfg = config["output"]
-    log_dir = output_cfg["log_dir"]
-    ckpt_dir = output_cfg["ckpt_dir"]
-    result_path = output_cfg["result_path"]
-    os.makedirs(log_dir, exist_ok=True)
-    os.makedirs(ckpt_dir, exist_ok=True)
+    train_ods, eval_ods = parse_ods_config(config)
+    if not train_ods and not eval_ods:
+        raise ValueError("SEGAC_R batch runner requires at least one OD in train or eval split.")
+    all_ods = _ordered_unique_ods(train_ods, eval_ods)
+    runtime_cfg = _resolve_batch_runtime_config(config)
+    selected_ods = _filter_ods_for_shard(
+        all_ods,
+        shard_count=int(runtime_cfg["shard_count"]),
+        shard_index=int(runtime_cfg["shard_index"]),
+    )
+    selected_keys = {(int(origin), int(destination)) for origin, destination in selected_ods}
+    train_ods_selected = [
+        [int(origin), int(destination)]
+        for origin, destination in train_ods
+        if (int(origin), int(destination)) in selected_keys
+    ]
+    eval_ods_selected = [
+        [int(origin), int(destination)]
+        for origin, destination in eval_ods
+        if (int(origin), int(destination)) in selected_keys
+    ]
+    if not selected_ods:
+        raise ValueError("No OD pairs selected for this SEGAC_R batch shard.")
+    split_by_od: dict[tuple[int, int], str] = {}
+    for origin, destination in train_ods:
+        split_by_od.setdefault((int(origin), int(destination)), "train")
+    for origin, destination in eval_ods:
+        key = (int(origin), int(destination))
+        if key in split_by_od and split_by_od[key] != "eval":
+            split_by_od[key] = "shared"
+        else:
+            split_by_od.setdefault(key, "eval")
 
     with create_run_logger(
         mode="batch",
@@ -190,298 +375,148 @@ def run_batch(config_path: str | dict) -> dict:
             device=device,
             online_eval_device=online_eval_device,
             loss_type=loss_type,
-            log_path=logger.log_path,
-        )
-
-        train_ods, eval_ods = parse_ods_config(config)
-        supplementary_unseen_eval_ods = list((config.get("ods") or {}).get("supplementary_unseen_eval") or [])
-        if not train_ods:
-            raise ValueError("No training ODs found in config. Please set ods.train.")
-
-        map_info = MapInfo(csv_path, is_multi=True)
-        if max_steps <= 0:
-            max_steps = int(2 * map_info.n_node)
-
-        first_origin, first_destination = train_ods[0]
-        env = Env(map_info=map_info, origin=first_origin, destination=first_destination, max_steps=max_steps)
-
-        budget_cfg = config.get("budget", {})
-        alpha_train = float(budget_cfg.get("alpha", 1.0))
-        trainer_cfg = config.get("trainer", {})
-        initial_t_let = _get_t_let(env, origin=first_origin)
-        initial_time_budget = alpha_train * initial_t_let
-
-        logger.log(
-            "budget",
-            train_od=format_od((first_origin, first_destination)),
-            t_let=initial_t_let,
-            alpha=alpha_train,
-            time_budget=initial_time_budget,
-        )
-
-        trainer = GeneralizedAC(
-            env=env,
-            time_budget=initial_time_budget,
-            buffer_size=int(trainer_cfg.get("buffer_size", 80)),
-            lr=float(trainer_cfg.get("lr", 1e-2)),
-            mode=policy_mode,
-            with_critic=bool(trainer_cfg.get("with_critic", True)),
-            device=device,
-            loss_type=loss_type,
-            clear_buffer_end=False,
-            logger=logger,
-        )
-
-        logger.log(
-            "run",
             dataset=csv_name,
             train_ods=len(train_ods),
             eval_ods=len(eval_ods),
-            init_od=format_od((first_origin, first_destination)),
+            unique_ods=len(all_ods),
+            processed_unique_ods=len(selected_ods),
+            shard_index=int(runtime_cfg["shard_index"]),
+            shard_count=int(runtime_cfg["shard_count"]),
+            max_workers=int(runtime_cfg["max_workers"]),
+            train_head=format_ods(train_ods, limit=4),
             eval_head=format_ods(eval_ods, limit=4),
-            max_steps=max_steps,
-            buffer_size=trainer.buffer_size,
-            lr=float(trainer_cfg.get("lr", 1e-2)),
-            time_budget=trainer.time_budget,
+            log_path=logger.log_path,
         )
 
-        warm_cfg = config.get("warm_start", {})
-        warm_enabled = bool(warm_cfg.get("enable", True))
-        warm_epochs = int(warm_cfg.get("epochs", 1))
-        warm_updates = int(warm_cfg.get("num_train", 1))
-        warm_batch_size = int(warm_cfg.get("batch_size", 10))
-        warm_epsilon = float(warm_cfg.get("epsilon", 0.0))
+        batch_started = perf_counter()
+        child_results: dict[tuple[int, int], dict] = {}
+        child_records: list[dict[str, object]] = []
+        tasks: list[dict[str, object]] = []
 
-        train_cfg = config.get("train", {})
-        epochs = int(train_cfg.get("epochs", 50))
-        collect_batch_size = int(train_cfg.get("collect_batch_size", 64))
-        update_batch_size = int(train_cfg.get("update_batch_size", 64))
-        offpolicy_updates_per_od = int(train_cfg.get("offpolicy_updates_per_od", 1))
-        onpolicy_updates_per_epoch = int(train_cfg.get("onpolicy_updates_per_epoch", 8))
-
-        eval_cfg = config.get("eval", {})
-        eval_test_per_epoch = int(eval_cfg.get("eval_test_per_epoch", 4))
-        num_eval = int(eval_cfg.get("num_eval", 5))
-        epi_size = int(eval_cfg.get("epi_size", 50))
-        early_stop_cfg = parse_early_stop_config(config)
-        if early_stop_cfg["enable"] and not eval_ods:
-            raise ValueError("Early stop requires non-empty `ods.eval` in the batch runner.")
-        if early_stop_cfg["enable"] and eval_test_per_epoch <= 0:
-            raise ValueError("Early stop requires `eval.eval_test_per_epoch > 0` in the batch runner.")
-
-        monitor = EarlyStopController(
-            enabled=bool(early_stop_cfg["enable"]),
-            patience=int(early_stop_cfg["patience"]),
-            min_delta=float(early_stop_cfg["min_delta"]),
-            warmup_steps=int(early_stop_cfg["warmup_steps"]),
-        )
-
-        ckpt_name_pattern = str(output_cfg.get("ckpt_name_pattern", "{run_name}_{mode}.pt"))
-        ckpt_path = os.path.join(
-            ckpt_dir,
-            ckpt_name_pattern.format(run_name=config["run_name"], csv=csv_name, mode=policy_mode),
-        )
-        last_ckpt_path, best_ckpt_path = checkpoint_paths(ckpt_path)
-
-        eval_pointer = 0
-        epochs_ran = 0
-
-        train_started = perf_counter()
-        for epoch in range(epochs):
-            did_warm_start = False
-            collect_scores: list[float] = []
-            p_losses: list[float] = []
-            c_losses: list[float] = []
-            epochs_ran = epoch + 1
-
-            if trainer.mode in ["on-policy", "let-ac"]:
-                trainer.buffer.clear()
-
-            for origin, destination in train_ods:
-                env = _ensure_env_for_od(env, int(origin), int(destination), max_steps)
-                trainer.env = env
-
-                t_let = _get_t_let(env, origin=origin)
-                trainer.modify_time_budget(alpha_train * t_let)
-
-                if (not did_warm_start) and _need_warm_start(epoch, warm_enabled, warm_epochs):
-                    trainer.warm_start(
-                        num_train=warm_updates,
-                        batch_size=warm_batch_size,
-                        epsilon=warm_epsilon,
-                    )
-                    did_warm_start = True
-
-                collect_scores.extend(trainer.collect(batch_size=collect_batch_size, use_teacher=False))
-
-                if trainer.mode == "off-policy":
-                    for _ in range(max(1, offpolicy_updates_per_od)):
-                        p_loss, c_loss = trainer.update(batch_size=update_batch_size)
-                        p_losses.append(float(p_loss))
-                        c_losses.append(float(c_loss))
-
-            if trainer.mode in ["on-policy", "let-ac"]:
-                for _ in range(max(1, onpolicy_updates_per_epoch)):
-                    p_loss, c_loss = trainer.update(batch_size=update_batch_size)
-                    p_losses.append(float(p_loss))
-                    c_losses.append(float(c_loss))
-
+        for pair_index, (origin, destination) in enumerate(selected_ods, start=1):
+            pair_key = (int(origin), int(destination))
+            pair_run_name = f"{config['run_name']}_od_{int(origin)}_{int(destination)}"
             logger.log(
-                "epoch",
-                step=f"{epoch + 1}/{epochs}",
-                collect_success=(sum(collect_scores) / len(collect_scores)) if collect_scores else 0.0,
-                p_loss=(sum(p_losses) / len(p_losses)) if p_losses else 0.0,
-                c_loss=(sum(c_losses) / len(c_losses)) if c_losses else 0.0,
-                collected=len(collect_scores),
-                updates=len(p_losses),
+                "pair_start",
+                pair_index=pair_index,
+                total_pairs=len(selected_ods),
+                split=split_by_od.get(pair_key, "unknown"),
+                origin=int(origin),
+                destination=int(destination),
+                pair_run_name=pair_run_name,
+            )
+            tasks.append(
+                {
+                    "pair_index": int(pair_index),
+                    "origin": int(origin),
+                    "destination": int(destination),
+                    "split": split_by_od.get(pair_key, "unknown"),
+                    "single_config": _materialize_single_child_config(
+                        batch_config=config,
+                        batch_result_path=result_path,
+                        origin=int(origin),
+                        destination=int(destination),
+                    ),
+                }
             )
 
-            if eval_ods and eval_test_per_epoch > 0:
-                sample_count = min(eval_test_per_epoch, len(eval_ods))
-                sampled_scores = []
-                for _ in range(sample_count):
-                    origin, destination = eval_ods[eval_pointer]
-                    eval_pointer = (eval_pointer + 1) % len(eval_ods)
-                    score, env = _eval_one_od(
-                        trainer,
-                        env,
-                        int(origin),
-                        int(destination),
-                        max_steps,
-                        alpha_train,
-                        num_eval,
-                        epi_size,
-                        logger=logger,
-                    )
-                    sampled_scores.append(score)
-
-                epoch_eval_mean = mean_score(sampled_scores)
-                improved, should_stop = monitor.update(epoch + 1, epoch_eval_mean)
-                if improved:
-                    trainer.save(best_ckpt_path)
-                    logger.log("checkpoint", kind="best", step=epoch + 1, metric=epoch_eval_mean, path=best_ckpt_path)
+        max_workers = min(int(runtime_cfg["max_workers"]), len(tasks))
+        if max_workers > 1:
+            if str(device).startswith("cuda"):
                 logger.log(
-                    "epoch_eval",
-                    step=f"{epoch + 1}/{epochs}",
-                    sampled=f"{sample_count}/{len(eval_ods)}",
-                    mean=epoch_eval_mean,
-                    best_metric=monitor.status()["best_metric"],
-                    best_step=monitor.status()["best_step"],
-                    patience_used=monitor.status()["patience_used"],
-                    patience=monitor.status()["patience"],
+                    "warn",
+                    reason="parallel_child_runs_on_cuda_may_compete_for_same_gpu",
+                    max_workers=max_workers,
                 )
-                if should_stop:
+            with ProcessPoolExecutor(max_workers=max_workers) as executor:
+                future_to_task = {
+                    executor.submit(_run_single_child_task, task): task
+                    for task in tasks
+                }
+                for future in as_completed(future_to_task):
+                    task = future_to_task[future]
+                    payload = future.result()
+                    pair_key = (int(payload["origin"]), int(payload["destination"]))
+                    single_result = dict(payload["single_result"])
+                    pair_time_s = float(dict(single_result.get("timing") or {}).get("total_time_s") or 0.0)
+                    child_results[pair_key] = single_result
+                    child_record = _record_from_single_result(single_result, split=str(payload["split"]))
+                    child_records.append(child_record)
                     logger.log(
-                        "early_stop",
-                        step=f"{epoch + 1}/{epochs}",
-                        metric=epoch_eval_mean,
-                        best_metric=monitor.best_metric,
-                        best_step=monitor.best_step,
-                        patience_used=monitor.stale_steps,
-                        patience=monitor.patience,
+                        "pair_done",
+                        pair_index=int(payload["pair_index"]),
+                        origin=int(payload["origin"]),
+                        destination=int(payload["destination"]),
+                        split=child_record["split"],
+                        metric_value=float(child_record["mean_score"]),
+                        total_time_s=float(pair_time_s),
+                        child_result_path=single_result["result_path"],
                     )
-                    break
-            else:
-                logger.log("epoch_eval", step=f"{epoch + 1}/{epochs}", sampled=f"0/{len(eval_ods)}")
+        else:
+            for task in tasks:
+                pair_started = perf_counter()
+                payload = _run_single_child_task(task)
+                pair_time_s = perf_counter() - pair_started
+                pair_key = (int(payload["origin"]), int(payload["destination"]))
+                single_result = dict(payload["single_result"])
+                child_results[pair_key] = single_result
+                child_record = _record_from_single_result(single_result, split=str(payload["split"]))
+                child_records.append(child_record)
+                logger.log(
+                    "pair_done",
+                    pair_index=int(payload["pair_index"]),
+                    origin=int(payload["origin"]),
+                    destination=int(payload["destination"]),
+                    split=child_record["split"],
+                    metric_value=float(child_record["mean_score"]),
+                    total_time_s=float(pair_time_s),
+                    child_result_path=single_result["result_path"],
+                )
 
-        train_time_s = perf_counter() - train_started
-        trainer.save(last_ckpt_path)
-        logger.log("checkpoint", kind="last", path=last_ckpt_path)
+        total_time_s = perf_counter() - batch_started
 
-        load_path = best_ckpt_path if monitor.best_step > 0 and os.path.exists(best_ckpt_path) else last_ckpt_path
-        load_source = "best" if load_path == best_ckpt_path else "last"
-        decision_started = perf_counter()
-        train_eval_records: list[dict[str, object]] = []
-        eval_records: list[dict[str, object]] = []
-        supplementary_unseen_records: list[dict[str, object]] = []
-        train_eval_time_s = 0.0
-        eval_time_s = 0.0
-        eval_trainer = GeneralizedAC(
-            env=env,
-            time_budget=trainer.time_budget,
-            buffer_size=int(trainer_cfg.get("buffer_size", 80)),
-            lr=float(trainer_cfg.get("lr", 1e-2)),
-            mode=policy_mode,
-            with_critic=bool(trainer_cfg.get("with_critic", True)),
-            device=online_eval_device,
-            loss_type=loss_type,
-            clear_buffer_end=False,
-            logger=logger,
+        train_eval_records = [
+            _record_from_single_result(child_results[(int(origin), int(destination))], split="train")
+            for origin, destination in train_ods_selected
+        ]
+        eval_records = [
+            _record_from_single_result(child_results[(int(origin), int(destination))], split="eval")
+            for origin, destination in eval_ods_selected
+        ]
+        all_records = [
+            _record_from_single_result(child_results[(int(origin), int(destination))], split=split_by_od.get((int(origin), int(destination)), "unknown"))
+            for origin, destination in selected_ods
+        ]
+
+        train_eval_mean, train_eval_std = _summarize_score_records(train_eval_records)
+        eval_mean, eval_std = _summarize_score_records(eval_records)
+        overall_mean, overall_std = _summarize_score_records(all_records)
+        child_best_metric_mean = mean_score([float(record.get("best_metric", 0.0)) for record in all_records]) if all_records else 0.0
+        episodes_ran_total = sum(int(record.get("episodes_ran", 0)) for record in all_records)
+        stopped_early_count = sum(1 for record in all_records if bool(record.get("stopped_early", False)))
+
+        logger.log(
+            "train_eval",
+            od_count=len(train_eval_records),
+            ods="[" + ", ".join(f"{record['od']}:{float(record['mean_score']):.3f}" for record in train_eval_records) + "]",
+            mean=train_eval_mean,
+            std=train_eval_std,
         )
-        eval_trainer.load(load_path, load_opt=False)
-        if train_ods:
-            train_eval_started = perf_counter()
-            train_eval_records, env = _eval_od_records(
-                trainer=eval_trainer,
-                env=env,
-                od_pairs=train_ods,
-                max_steps=max_steps,
-                alpha=alpha_train,
-                num_eval=num_eval,
-                epi_size=epi_size,
-                logger=logger,
-            )
-            train_eval_time_s = perf_counter() - train_eval_started
-            train_eval_mean, train_eval_std = _summarize_score_records(train_eval_records)
-            logger.log(
-                "train_eval",
-                od_count=len(train_eval_records),
-                ods="[" + ", ".join(f"{record['od']}:{record['mean_score']:.3f}" for record in train_eval_records) + "]",
-                mean=train_eval_mean,
-            )
-        else:
-            train_eval_mean, train_eval_std = 0.0, 0.0
-        if eval_ods:
-            eval_started = perf_counter()
-            eval_records, env = _eval_od_records(
-                trainer=eval_trainer,
-                env=env,
-                od_pairs=eval_ods,
-                max_steps=max_steps,
-                alpha=alpha_train,
-                num_eval=num_eval,
-                epi_size=epi_size,
-                logger=logger,
-            )
-            eval_time_s = perf_counter() - eval_started
-
-            final_mean, final_std = _summarize_score_records(eval_records)
-            logger.log(
-                "final",
-                epochs=epochs,
-                epochs_ran=epochs_ran,
-                train_eval_ods=len(train_eval_records),
-                eval_ods=len(eval_ods),
-                alpha=alpha_train,
-                source=load_source,
-                best_metric=monitor.status()["best_metric"],
-                best_step=monitor.status()["best_step"],
-                train_mean=train_eval_mean,
-                mean=final_mean,
-            )
-        else:
-            final_mean, final_std = 0.0, 0.0
-        supplementary_unseen_eval_time_s = 0.0
-        if supplementary_unseen_eval_ods:
-            supplementary_started = perf_counter()
-            supplementary_unseen_records, env = _eval_od_records(
-                trainer=eval_trainer,
-                env=env,
-                od_pairs=supplementary_unseen_eval_ods,
-                max_steps=max_steps,
-                alpha=alpha_train,
-                num_eval=num_eval,
-                epi_size=epi_size,
-                logger=logger,
-            )
-            supplementary_unseen_eval_time_s = perf_counter() - supplementary_started
-            logger.log(
-                "supplementary_unseen_eval",
-                od_count=len(supplementary_unseen_records),
-                ods="[" + ", ".join(f"{record['od']}:{record['mean_score']:.3f}" for record in supplementary_unseen_records) + "]",
-                mean=mean_score([record["mean_score"] for record in supplementary_unseen_records]),
-            )
-        decision_time_s = perf_counter() - decision_started
+        logger.log(
+            "eval",
+            od_count=len(eval_records),
+            ods="[" + ", ".join(f"{record['od']}:{float(record['mean_score']):.3f}" for record in eval_records) + "]",
+            mean=eval_mean,
+            std=eval_std,
+        )
+        logger.log(
+            "overall",
+            od_count=len(all_records),
+            mean=overall_mean,
+            std=overall_std,
+            stopped_early_runs=stopped_early_count,
+            episodes_ran=episodes_ran_total,
+        )
 
         result = {
             "schema_version": "segac_r.v1",
@@ -505,69 +540,83 @@ def run_batch(config_path: str | dict) -> dict:
             "preset_path": config["preset_path"],
             "network": csv_path,
             "dataset_mode": dataset_mode,
-            "evaluation_contract": "loaded_policy_mean_score_eval",
-            "time_contract": "offline_train_online_eval",
-            "device_note": "after_load_eval_uses_online_eval_device",
+            "evaluation_contract": "per_od_single_train_then_loaded_policy_eval_same_od",
+            "time_contract": "sum_of_single_offline_train_online_eval",
+            "device_note": "child_single_runs_use_online_eval_device_after_load",
+            "training_semantics": "batch_is_outer_aggregation_of_upstream_style_single_od_runs",
+            "batch_execution_contract": "materialized_single_runs_over_train_and_eval_splits",
             "train_od_count": len(train_ods),
             "eval_od_count": len(eval_ods),
+            "unique_od_count": len(all_ods),
+            "processed_train_od_count": len(train_ods_selected),
+            "processed_eval_od_count": len(eval_ods_selected),
+            "processed_unique_od_count": len(selected_ods),
+            "batch_shard_count": int(runtime_cfg["shard_count"]),
+            "batch_shard_index": int(runtime_cfg["shard_index"]),
+            "batch_max_workers": int(max_workers),
             "train_eval_od_count": len(train_eval_records),
-            "supplementary_unseen_eval_ods_ref": config.get("supplementary_unseen_eval_ods_ref"),
-            "supplementary_unseen_od_count": len(supplementary_unseen_records),
+            "overall_od_count": len(all_records),
+            "supplementary_unseen_eval_ods_ref": None,
+            "supplementary_unseen_od_count": 0,
             "train_eval_metric_name": "empirical_sota_at_T_train_ods" if train_eval_records else None,
             "train_eval_metric_value": train_eval_mean if train_eval_records else None,
             "train_eval_metric_std": train_eval_std if train_eval_records else None,
             "train_eval_evaluation_contract": (
-                "loaded_policy_mean_score_eval_on_train_ods" if train_eval_records else None
+                "per_od_single_train_then_loaded_policy_eval_same_od_on_train_split" if train_eval_records else None
             ),
             "eval_metric_name": "empirical_sota_at_T_eval_ods" if eval_records else None,
-            "eval_metric_value": final_mean if eval_records else None,
-            "eval_metric_std": final_std if eval_records else None,
-            "eval_evaluation_contract": "loaded_policy_mean_score_eval_on_eval_ods" if eval_records else None,
-            "supplementary_unseen_metric_name": (
-                "empirical_sota_at_T_unseen_ods" if supplementary_unseen_records else None
+            "eval_metric_value": eval_mean if eval_records else None,
+            "eval_metric_std": eval_std if eval_records else None,
+            "eval_evaluation_contract": (
+                "per_od_single_train_then_loaded_policy_eval_same_od_on_eval_split" if eval_records else None
             ),
-            "supplementary_unseen_metric_value": (
-                mean_score([record["mean_score"] for record in supplementary_unseen_records])
-                if supplementary_unseen_records
-                else None
-            ),
-            "supplementary_unseen_metric_std": (
-                float(np.std([record["mean_score"] for record in supplementary_unseen_records]))
-                if supplementary_unseen_records
-                else None
-            ),
-            "supplementary_unseen_evaluation_contract": (
-                "loaded_policy_mean_score_eval_on_unseen_ods" if supplementary_unseen_records else None
-            ),
-            "budget_alpha": alpha_train,
-            "mean_score": final_mean,
-            "std_score": final_std,
+            "overall_metric_name": "empirical_sota_at_T_all_ods" if all_records else None,
+            "overall_metric_value": overall_mean if all_records else None,
+            "overall_metric_std": overall_std if all_records else None,
+            "budget_alpha": float((config.get("budget") or {}).get("alpha", 1.0)),
+            "mean_score": eval_mean if eval_records else overall_mean,
+            "std_score": eval_std if eval_records else overall_std,
             "train_mean_score": train_eval_mean if train_eval_records else None,
-            "episodes_ran": int(epochs_ran),
-            "stopped_early": bool(monitor.best_step > 0 and monitor.stale_steps >= monitor.patience > 0),
-            "best_metric": float(monitor.status()["best_metric"]),
-            "best_step": int(monitor.status()["best_step"]),
-            "checkpoint_source": load_source,
-            "checkpoint_path": load_path,
-            "last_checkpoint_path": last_ckpt_path,
-            "best_checkpoint_path": best_ckpt_path,
+            "overall_mean_score": overall_mean if all_records else None,
+            "episodes_ran": int(episodes_ran_total),
+            "stopped_early": bool(stopped_early_count > 0),
+            "stopped_early_run_count": int(stopped_early_count),
+            "best_metric": float(child_best_metric_mean),
+            "best_step": None,
+            "checkpoint_source": "per_od_single_runs",
+            "checkpoint_path": None,
+            "last_checkpoint_path": None,
+            "best_checkpoint_path": None,
             "log_path": str(logger.log_path),
             "timing": {
-                "train_time_s": train_time_s,
-                "decision_time_s": decision_time_s,
-                "train_eval_time_s": train_eval_time_s if train_eval_records else None,
-                "eval_time_s": eval_time_s if eval_records else None,
-                "supplementary_unseen_eval_time_s": supplementary_unseen_eval_time_s if supplementary_unseen_records else None,
-                "cpu_after_load_eval_time_s": decision_time_s if online_eval_device == "cpu" else None,
-                "total_time_s": train_time_s + decision_time_s,
+                "setup_time_s": None,
+                "train_time_s": _sum_timing(all_records, "offline_time_s"),
+                "decision_time_s": _sum_timing(all_records, "online_time_s"),
+                "train_eval_time_s": _sum_timing(train_eval_records, "after_train_eval_time_s"),
+                "eval_time_s": _sum_timing(all_records, "after_load_eval_time_s"),
+                "cpu_after_load_eval_time_s": (
+                    _sum_timing(all_records, "after_load_eval_time_s") if online_eval_device == "cpu" else None
+                ),
+                "total_time_s": float(total_time_s),
             },
             "records": eval_records,
             "eval_records": eval_records,
             "train_eval_records": train_eval_records,
-            "supplementary_unseen_records": supplementary_unseen_records,
+            "all_records": all_records,
+            "child_runs": [
+                {
+                    "od": record["od"],
+                    "split": record["split"],
+                    "result_path": record["result_path"],
+                    "log_path": record["log_path"],
+                    "checkpoint_path": record["checkpoint_path"],
+                }
+                for record in child_records
+            ],
+            "supplementary_unseen_records": [],
         }
         result["timing"] = _standardize_timing(dict(result.get("timing") or {}))
-        result_file = Path(result_path)
+        result_file = Path(str(output_cfg["result_path"]))
         result_file.parent.mkdir(parents=True, exist_ok=True)
         result["result_path"] = result_file.as_posix()
         result_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -578,7 +627,7 @@ def run_batch(config_path: str | dict) -> dict:
             "run_done",
             mean_score=float(result["mean_score"]),
             stopped_early=bool(result["stopped_early"]),
-            checkpoint_path=result["checkpoint_path"],
+            child_run_count=len(all_records),
             log_path=logger.log_path,
         )
         return result

@@ -1,26 +1,27 @@
 # SEGAC_R
 
-`SEGAC_R` is the maintained `SE-GAC` sample project. The formal path now keeps only layered YAML entrypoints plus the repository-root shared dataset contract.
+`SEGAC_R` is the maintained SE-GAC replication workspace. The formal path is now explicitly aligned to the upstream `SEGAC/` repository: single-OD training is the core algorithm contract, and batch mode is only an outer aggregation over repeated single-OD runs.
 
 ## Core Idea
 
-`SEGAC_R` trains and evaluates a stochastic policy on a shared routing benchmark. The maintained code keeps the paper's training logic and score semantics, but formal runtime, output, and comparison surfaces are reduced to one shared dataset source and one benchmark report schema.
+- Formal `single` follows upstream SE-GAC semantics:
+  - one-hot `current + destination + remaining_time` state
+  - plain MLP actor / probability critic
+  - upstream-style off-policy importance-ratio update
+- Formal `batch` is not a shared multi-OD learner anymore.
+- Formal `batch` now materializes one `single` run per OD, then reports:
+  - train-split aggregate
+  - eval-split aggregate
+  - unified overall aggregate
 
 ## Dataset
 
-- Formal runs require [`data/datasets/siouxfalls/edges.csv`](../data/datasets/siouxfalls/edges.csv).
-- Shared OD lists come from [`data/datasets/siouxfalls/odlists.yaml`](../data/datasets/siouxfalls/odlists.yaml).
-- Project-local `maps/` fallback has been removed from the maintained runtime path.
-- The maintained shared path reads canonical non-zero variance from the root edge table through the `Var` adapter column and does not keep a deterministic-zero formal fallback.
-- The maintained default single sample is `1 -> 24`, with `max_steps = 24` and `alpha = 1.05`.
-
-## Data Flow
-
-1. [`scripts/run_single.py`](scripts/run_single.py), [`scripts/run_batch.py`](scripts/run_batch.py), and [`scripts/run_matrix.py`](scripts/run_matrix.py) load layered YAML from `configs/runs/`.
-2. [`src/segac_r/app/config.py`](src/segac_r/app/config.py) resolves scenarios, presets, shared ODs, and artifact paths.
-3. [`src/segac_r/app/runner.py`](src/segac_r/app/runner.py) executes the single-run training/eval path and standardizes metrics and timing.
-4. [`src/segac_r/app/experiment.py`](src/segac_r/app/experiment.py) aggregates batch and matrix runs.
-5. [`src/segac_r/algo/`](src/segac_r/algo/__init__.py) now holds the maintained trainer, policy-gradient learner, and value-function implementation. Root [`algo/`](algo/segac_trainer.py) is kept only as a thin compatibility wrapper.
+- Formal runs require repository-root datasets under `data/datasets/`.
+- Maintained top-level runs use:
+  - `data/datasets/siouxfalls/edges.csv`
+  - `data/datasets/anaheim/edges.csv`
+- Shared OD lists come from root `odlists.yaml`.
+- Project-local `maps/` fallback is not part of the maintained formal path.
 
 ## Formal Entrypoints
 
@@ -29,36 +30,59 @@ uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/sioux_shared_ben
 uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/anaheim_shared_50x50_batch.yaml
 ```
 
-Legacy entrypoints:
+Top-level maintained presets:
 
-```bash
-uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/legacy/runs/sioux_single_smoke.yaml
-uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/legacy/runs/anaheim_single_smoke.yaml
-uv run python SEGAC_R/scripts/run_single.py SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_single_slot_official.yaml
-uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/legacy/runs/sioux_batch_smoke.yaml
-uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/legacy/runs/chengdu_weekday_peak_tuned5_official.yaml
-uv run python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/legacy/runs/sioux_shared_benchmark_matrix.yaml
-uv run python SEGAC_R/scripts/run_matrix.py SEGAC_R/configs/legacy/runs/template_matrix_smoke.yaml
+- [`segac_sioux_shared_benchmark_batch_gpu.yaml`](configs/presets/segac_sioux_shared_benchmark_batch_gpu.yaml)
+- [`segac_anaheim_shared_50x50_batch_gpu.yaml`](configs/presets/segac_anaheim_shared_50x50_batch_gpu.yaml)
+
+Legacy / smoke entrypoints stay under `configs/legacy/`.
+
+## Runtime Semantics
+
+1. [`scripts/run_single.py`](scripts/run_single.py) runs one upstream-style single-OD training job and evaluates the loaded policy on that same OD.
+2. [`scripts/run_batch.py`](scripts/run_batch.py) expands `train_ods_ref` and `eval_ods_ref`, runs one child `single` job per unique OD, and aggregates the child results.
+3. Each child run writes its own artifact set under `rows/<origin>_<destination>/`.
+4. The batch root `result.json` keeps split metrics separate:
+   - `train_eval_records`
+   - `eval_records`
+   - `all_records`
+5. The public batch primary metric remains the eval-split aggregate `mean_score`.
+6. `single` now correctly reads evaluation budget from layered YAML:
+   - `train.int_eval` overrides the train-time eval interval
+   - otherwise it falls back to `eval.eval_test_per_epoch`
+   - `eval_after_train.enable` controls whether the extra `after_train` report is executed
+7. Formal `batch` now defaults child `single` runs to `eval_after_train.enable = false` to avoid paying one extra post-train eval pass per OD when the public metric only uses `after_load`.
+
+## Batch Acceleration Knobs
+
+Optional non-semantic batch execution controls:
+
+```yaml
+batch_runtime:
+  max_workers: 1
+  shard_count: 1
+  shard_index: 0
 ```
 
-The formal shared comparison entry is `sioux_shared_benchmark_batch`, which trains on `shared_train_10`, evaluates the loaded policy on both `shared_train_10` and `shared_eval_10`, and keeps the eval-side metric as the public primary row for repository-level comparison.
-The maintained Chengdu public path is `chengdu_weekday_peak_single_slot_official`, which now reads the scenario-flat `data/datasets/chengdu/weekday_peak/edges.csv` plus sibling `odlists.yaml`.
-This batch path is the maintained multi-OD learning benchmark for the current repository comparison surface.
-The maintained shared-benchmark preset now uses one warm-start epoch, stronger off-policy updates, and enabled early stop after the tuning pass that improved the project-side shared batch metric.
+- `max_workers > 1` enables OD-level local parallel child execution.
+- `shard_count / shard_index` enables deterministic OD sharding across multiple commands or machines.
+- When `device = cuda`, parallel child runs may compete for the same GPU; sharding is the safer default.
 
 ## Outputs
 
-- Formal benchmark outputs go to `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
-- Each formal run writes `result.json`, `benchmark_report.json`, checkpoints, and `logs/`.
-- Tuning outputs go to `artifacts/tuning/`.
-- Public benchmark rows keep `setup_time_s`, `offline_time_s`, `online_time_s`, `train_time_s`, `decision_time_s`, and `total_time_s`.
-- Maintained batch results now also write split loaded-model evaluation outputs for `train` and `eval` ODs separately, including record lists, mean/std metrics, and per-split eval timings.
-- The paper claims destination generalization, but the current shared public reproduction does not validate unseen-destination evaluation on the maintained `SiouxFalls` surface; public rows therefore keep that paper-versus-reproduction gap explicit instead of claiming parity.
-- Native SEGAC metrics remain in `native_metrics`.
+- Formal outputs live under `artifacts/official/benchmarks/<benchmark>/<run_name>/`.
+- Batch runs now contain:
+  - root `result.json`
+  - root `benchmark_report.json`
+  - root batch log
+  - `rows/<origin>_<destination>/result.json`
+  - `rows/<origin>_<destination>/logs/`
+  - `rows/<origin>_<destination>/checkpoints/`
+- The batch root no longer claims one shared aggregate checkpoint.
 
 ## Validation
 
 ```bash
-uv run python -m pytest -q SEGAC_R/tests/test_template_entrypoints.py
-uv run python -m pytest -q test_replication_layout.py
+UV_CACHE_DIR=/tmp/uv-cache uv run python -m pytest -q SEGAC_R/tests/test_template_entrypoints.py SEGAC_R/tests/test_offpolicy_stability.py SEGAC_R/tests/test_trainer_early_stop.py
+UV_CACHE_DIR=/tmp/uv-cache uv run python -m pytest -q test_replication_layout.py
 ```

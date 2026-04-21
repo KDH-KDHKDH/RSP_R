@@ -1,7 +1,7 @@
 run_name: anaheim_shared_50x50_batch
 execution_mode: batch
 scenario: anaheim_shared_50x50_batch.yaml
-preset: segac_shared_benchmark_batch_gpu.yaml
+preset: segac_anaheim_shared_50x50_batch_gpu.yaml
 seed: 0
 output:
   result_path: SEGAC_R/artifacts/official/benchmarks/anaheim_shared_50x50_v1/anaheim_shared_50x50_batch/result.json
