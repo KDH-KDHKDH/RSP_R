@@ -2,13 +2,35 @@
 
 `comparison/` stores the repository-level read-only aggregation layer.
 
+当前维护中的人读查看入口：
+
+- `comparison/notebooks/comparison_dashboard.ipynb`
+
+该 notebook 现在是主要查看面。它直接读取项目侧 `benchmark_report.json` 与 `result.json`，并只保留两个正式 benchmark 面：
+
+- `siouxfalls_shared_v1 / sioux_shared_benchmark_batch`
+- `anaheim_shared_50x50_v1 / anaheim_shared_50x50_batch`
+
+当前 notebook 会提供这些中文视图：
+
+- 指标清单
+- 最新正式结果
+- 同类算法比较
+- 综合能力画像
+- 单算法跨数据集概览
+- 单条结果下钻
+
+并将当前视图导出到 `comparison/outputs/view/` 的分层目录中。
+
 ## Current Contract
 
 - `comparison` never executes project runners.
 - Each child project runs itself from `scripts/` plus `configs/runs/`.
 - Each child project writes its own logs and formal benchmark outputs under its own `artifacts/official/benchmarks/<benchmark_name>/<run_name>/`.
-- `comparison` only scans project-side `benchmark_report.json` files, validates core fields, and writes repository-level tables.
-- `comparison/catalog.py` and `comparison/notebooks/comparison_dashboard.ipynb` may inspect project-side reports and generated comparison outputs, but they stay read-only and never trigger project execution.
+- `comparison` 只扫描项目侧结果产物；它不执行子项目 runner。
+- 根级 `frontend/` 可以复用这些官方结果做用户查看面，但 `frontend/` 也必须保持只读，不得把 `comparison` 或子项目 runner 重新包成执行器。
+- `comparison/catalog.py` 提供只读扫描和表构造逻辑。
+- `comparison/notebooks/comparison_dashboard.ipynb` 是当前主要人读查看面。
 
 ## Shared Row Fields
 
@@ -47,23 +69,23 @@ Default read-only entrypoint:
 uv run python comparison/scripts/run_all_tracks.py
 ```
 
-Notebook debug entrypoint:
+Notebook 启动命令：
 
 ```bash
 uv run python -m jupyter lab comparison/notebooks/comparison_dashboard.ipynb
 ```
 
-## Notebook Debug Surface
+## Notebook 视图
 
-- [`catalog.py`](catalog.py) scans top-level `*_R/artifacts/official/benchmarks/*/*/benchmark_report.json` files and existing `comparison/outputs/*.json` track files.
-- [`notebooks/comparison_dashboard.ipynb`](notebooks/comparison_dashboard.ipynb) provides one notebook page for:
-  - latest project x benchmark rows
-  - latest row per project
-  - benchmark status matrix with timestamps
-  - cross-project benchmark comparison for a selected benchmark
-  - generated comparison track snapshots
-  - per-project benchmark history
-- Project reports still do not carry one unified `generated_at` field, so the notebook uses filesystem modification times as the maintained "latest artifact time" proxy for project-side outputs.
+- [`catalog.py`](catalog.py) 直接扫描 `*_R/artifacts/official/benchmarks/*/*/benchmark_report.json` 与 `result.json`。
+- [`notebooks/comparison_dashboard.ipynb`](notebooks/comparison_dashboard.ipynb) 是当前单一维护中的查看 notebook。
+- notebook 现在只保留两个正式结果面，不再混入 smoke、matrix、single compare、probe 和历史调参 run。
+- 该 notebook 的重点是“看结果”，不是“生成复杂 track 产物”：
+  - 先看指标清单，保留不同原生指标的真实差异
+  - 再看正式结果总览与同类算法比较
+  - 再看综合能力画像与单算法跨数据集概览
+  - 最后按需下钻到项目自己的 `result.json`
+- 项目产物仍没有统一 `generated_at` 字段，因此当前视图继续用文件修改时间作为“最新结果时间”的代理。
 
 Additional explicit Chengdu single-slot track:
 
@@ -107,7 +129,7 @@ Current shared batch snapshot:
 - `CTD_R`: `task_family = Mean-Std`; split-contract aggregate benchmark over repeated per-OD CTD runs
 - `DDP_R`: `task_family = CTP`; merged split-contract batch benchmark over DDP policy fit plus Monte Carlo evaluation
 - `GP3_R`: `task_family = Mean-Std`; planning-style merged split-contract batch benchmark over GP3 exact solve plus Gaussian path rollout evaluation
-- `SEGAC_R`: `task_family = SOTA`; multi-OD training and evaluation benchmark
+- `SEGAC_R`: `task_family = SOTA`; upstream-style single-OD training aggregated at batch level
 - `FMA_R`: `task_family = Bound/Approximation`; non-learning batch summary benchmark
 - `GP4_R`: `task_family = SOTA`; Gaussian GP4 online-rollout batch benchmark
 - `GE_DDRL_R`: `task_family = Universal`; training-core split train/eval benchmark and also a supplementary source for other paper tables
@@ -117,7 +139,7 @@ Interpret those rows with their contracts:
 - `DDP_R` batch is a `Mean-Std CTP` row. Its public primary metric is `empirical_mean_std_objective` over successful trajectories only, while `competitive_ratio` remains the single DDP-specific companion metric and `failure_rate` plus penalized-failure summaries stay as audit fields. Do not read it as if it were the same task contract as plain `Mean-Std` RSP rows.
 - `CTD_R` batch records `shared_train_10 -> shared_eval_10` and aggregates repeated single-OD child runs over that split contract. Its formal primary metric is the equal-weight mean of child `empirical_mean + zeta * empirical_std`, while `empirical_sota_at_T` stays supplementary.
 - `GP3_R` batch is a planning-style `Mean-Std` row. Its public primary metric is `empirical_mean_std_objective`, but its output stays `a_priori_path` and its public companion metric is `max_relative_gap` rather than a learning-progress field.
-- `SEGAC_R` batch is a true multi-OD training and evaluation run. The paper claims destination generalization, but the current shared reproduction does not validate unseen-destination support on the public row, so comparison keeps that mismatch explicit.
+- `SEGAC_R` batch is now an outer aggregate over repeated upstream-style single-OD runs. The paper claims destination generalization, but the current maintained public reproduction does not validate unseen-destination support on the batch row, so comparison keeps that mismatch explicit.
 - `FMA_R` batch records the split contract but currently publishes an eval-side summary only; it keeps `sota_lower_bound` as its public primary metric and also exposes `empirical_sota_at_T` plus one public bound-gap field.
 - `GP4_R` batch records the split contract but currently publishes an eval-side summary only; it keeps `empirical_sota_at_T` as its public primary metric and also exposes `empirical_mean`, `empirical_std`, and `backbone_sample_count`.
 - `GE_DDRL_R` batch keeps `task_family = Universal` while exposing `empirical_sota_at_T`, `empirical_mean`, `empirical_std`, `empirical_t_alpha`, and one public distribution-training-loss field. It participates in the shared on-time view without changing its primary task-family label.
@@ -125,22 +147,15 @@ Interpret those rows with their contracts:
 
 ## Outputs
 
-Generated outputs are written under [`outputs/`](./outputs/README.md):
+当前 notebook 导出的查看结果统一写到 [`outputs/view/`](./outputs/README.md)：
 
-- track-level JSON and CSV
-- track-level manifest JSON
-- optional track summary JSON and CSV
-- `comparison_index.json`
-- `comparison_total_table.json`
-- `comparison_total_table.csv`
-- `comparison_total_table_strict_mean_std_rsp.json`
-- `comparison_total_table_strict_mean_std_rsp.csv`
-- `comparison_total_table_shared_on_time_view.json`
-- `comparison_total_table_shared_on_time_view.csv`
-- `comparison_total_table_observation_only.json`
-- `comparison_total_table_observation_only.csv`
-- `comparison_total_table_capability_portrait.json`
-- `comparison_total_table_capability_portrait.csv`
+- `00_元数据/`
+- `01_总体视图/`
+- `02_同类算法比较/`
+- `03_单算法跨数据集/`
+- `04_结果总览/`
+
+旧的 track 风格输出已经清理，不再作为当前主要查看面。
 
 ## Validation
 

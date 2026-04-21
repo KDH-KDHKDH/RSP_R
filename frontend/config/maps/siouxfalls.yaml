@@ -1,0 +1,25 @@
+enabled: true
+sort_order: 10
+map_id: siouxfalls
+label: SiouxFalls Shared Eval
+benchmark_name: siouxfalls_shared_v1
+benchmark_family: siouxfalls_shared
+run_name: sioux_shared_benchmark_batch
+network_path: data/datasets/siouxfalls/edges.csv
+odlists_path: data/datasets/siouxfalls/odlists.yaml
+meta_path: data/datasets/siouxfalls/meta.yaml
+exposed_ods_refs:
+  - shared_train_10
+  - shared_eval_10
+projects:
+  - DDP_R
+  - CTD_R
+  - GP3_R
+  - SEGAC_R
+  - FMA_R
+  - GP4_R
+  - GE_DDRL_R
+layout:
+  type: auto_seeded
+  seed: 17
+  iterations: 250

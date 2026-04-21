@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RSP Result Explorer</title>
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <aside class="control-panel">
+        <div class="eyebrow">官方结果查看面</div>
+        <h1>路径与性能查看面</h1>
+        <p class="intro">
+          选择地图、目标 OD 和算法，页面会读取当前官方结果并展示每个算法的最终路径与关键性能指标。
+        </p>
+
+        <label class="field">
+          <span>地图配置</span>
+          <select id="map-select"></select>
+        </label>
+
+        <label class="field">
+          <span>目标 OD</span>
+          <select id="od-select"></select>
+        </label>
+
+        <div class="field">
+          <span>算法</span>
+          <div id="algorithm-list" class="algorithm-list"></div>
+        </div>
+
+        <div id="map-meta" class="meta-card"></div>
+      </aside>
+
+      <main class="main-panel">
+        <section class="graph-panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">路径视图</div>
+              <div id="graph-caption" class="panel-subtitle"></div>
+            </div>
+            <div id="legend" class="legend"></div>
+          </div>
+          <div class="graph-stage">
+            <svg id="graph-svg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+        </section>
+
+        <section class="results-panel">
+          <div class="panel-head">
+            <div class="panel-title">算法结果</div>
+            <div class="panel-subtitle">路径与公共性能指标会按当前 OD 同步刷新。</div>
+          </div>
+          <div id="results-grid" class="results-grid"></div>
+        </section>
+      </main>
+    </div>
+
+    <template id="algorithm-item-template">
+      <label class="algorithm-item">
+        <input type="checkbox" />
+        <span class="swatch"></span>
+        <span class="algorithm-name"></span>
+      </label>
+    </template>
+
+    <template id="result-card-template">
+      <article class="result-card">
+        <div class="card-head">
+          <div>
+            <div class="card-title"></div>
+            <div class="card-subtitle"></div>
+          </div>
+          <span class="card-metric"></span>
+        </div>
+        <div class="path-block">
+          <div class="path-label">路径</div>
+          <div class="path-value"></div>
+        </div>
+        <div class="stats-grid"></div>
+      </article>
+    </template>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+  </html>

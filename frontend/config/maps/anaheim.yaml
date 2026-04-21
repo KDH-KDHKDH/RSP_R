@@ -1,0 +1,25 @@
+enabled: true
+sort_order: 20
+map_id: anaheim
+label: Anaheim Shared Eval
+benchmark_name: anaheim_shared_50x50_v1
+benchmark_family: anaheim_shared
+run_name: anaheim_shared_50x50_batch
+network_path: data/datasets/anaheim/edges.csv
+odlists_path: data/datasets/anaheim/odlists.yaml
+meta_path: data/datasets/anaheim/meta.yaml
+exposed_ods_refs:
+  - ge_ddrl_anaheim_dest30_train_19
+  - ge_ddrl_anaheim_dest30_eval_18
+projects:
+  - DDP_R
+  - CTD_R
+  - GP3_R
+  - SEGAC_R
+  - FMA_R
+  - GP4_R
+  - GE_DDRL_R
+layout:
+  type: auto_seeded
+  seed: 29
+  iterations: 180
