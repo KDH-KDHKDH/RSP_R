@@ -13,6 +13,7 @@ def test_replication_directories_exist() -> None:
         "comparison",
         "data",
         "docs",
+        "frontend",
         "GE_DDRL",
         "GE_DDRL_R",
         "GP4",
@@ -145,6 +146,19 @@ def test_root_baseline_docs_exist() -> None:
         "comparison/scripts/run_all_tracks.py",
         "comparison/tests/test_catalog.py",
         "comparison/tests/test_runner.py",
+        "frontend/README.md",
+        "frontend/config/maps/siouxfalls.yaml",
+        "frontend/config/maps/anaheim.yaml",
+        "frontend/config/layouts/README.md",
+        "frontend/scripts/build_frontend_bundle.py",
+        "frontend/scripts/serve.py",
+        "frontend/src/rsp_frontend/__init__.py",
+        "frontend/src/rsp_frontend/bundle.py",
+        "frontend/tests/test_bundle.py",
+        "frontend/web/index.html",
+        "frontend/web/app.css",
+        "frontend/web/app.js",
+        "frontend/web/data/result_explorer_bundle.json",
         "docs/IMPLEMENTATION_BASELINE.md",
         "docs/DOC_CLEANUP_PLAN.md",
         "docs/DOC_REVIEW_STANDARD.md",
@@ -479,22 +493,22 @@ def test_ddp_python_scaffold_exists() -> None:
         "DDP_R/artifacts/tuning/README.md",
         "DDP_R/outputs/README.md",
         "DDP_R/configs/README.md",
-        "DDP_R/configs/scenarios/chengdu_weekday_offpeak.yaml",
-        "DDP_R/configs/scenarios/chengdu_weekday_peak.yaml",
-        "DDP_R/configs/scenarios/chengdu_weekend_offpeak.yaml",
-        "DDP_R/configs/scenarios/chengdu_weekend_peak.yaml",
+        "DDP_R/configs/legacy/scenarios/chengdu_weekday_offpeak.yaml",
+        "DDP_R/configs/legacy/scenarios/chengdu_weekday_peak.yaml",
+        "DDP_R/configs/legacy/scenarios/chengdu_weekend_offpeak.yaml",
+        "DDP_R/configs/legacy/scenarios/chengdu_weekend_peak.yaml",
         "DDP_R/configs/scenarios/siouxfalls_shared_v1.yaml",
-        "DDP_R/configs/presets/ddp_default.yaml",
-        "DDP_R/configs/presets/ddp_tuned.yaml",
-        "DDP_R/configs/runs/chengdu_smoke.yaml",
-        "DDP_R/configs/runs/chengdu_batch.yaml",
-        "DDP_R/configs/runs/chengdu_matrix.yaml",
-        "DDP_R/configs/runs/siouxfalls_shared_smoke.yaml",
+        "DDP_R/configs/legacy/presets/ddp_default.yaml",
+        "DDP_R/configs/legacy/presets/ddp_tuned.yaml",
+        "DDP_R/configs/legacy/runs/chengdu_smoke.yaml",
+        "DDP_R/configs/legacy/runs/chengdu_batch.yaml",
+        "DDP_R/configs/legacy/runs/chengdu_matrix.yaml",
+        "DDP_R/configs/legacy/runs/siouxfalls_shared_smoke.yaml",
         "DDP_R/configs/runs/siouxfalls_shared_batch.yaml",
-        "DDP_R/configs/runs/siouxfalls_shared_matrix.yaml",
-        "DDP_R/configs/runs/chengdu_compare_zeta_1.yaml",
-        "DDP_R/configs/runs/chengdu_compare_zeta_5.yaml",
-        "DDP_R/configs/runs/chengdu_compare_zeta_10.yaml",
+        "DDP_R/configs/legacy/runs/siouxfalls_shared_matrix.yaml",
+        "DDP_R/configs/legacy/runs/chengdu_compare_zeta_1.yaml",
+        "DDP_R/configs/legacy/runs/chengdu_compare_zeta_5.yaml",
+        "DDP_R/configs/legacy/runs/chengdu_compare_zeta_10.yaml",
         "DDP_R/src/ddp_r/__init__.py",
         "DDP_R/src/ddp_r/algo/__init__.py",
         "DDP_R/src/ddp_r/algo/ddp.py",
@@ -648,7 +662,7 @@ def test_chengdu_multi_od_official_configs_use_shared_eval_100() -> None:
         (REPO_ROOT / "CTD_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.json").read_text(encoding="utf-8")
     )
     ddp_run = yaml.safe_load(
-        (REPO_ROOT / "DDP_R/configs/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "DDP_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     gp3_run = yaml.safe_load(
         (REPO_ROOT / "GP3_R/configs/legacy/runs/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
@@ -669,7 +683,7 @@ def test_chengdu_multi_od_official_configs_use_shared_eval_100() -> None:
         (REPO_ROOT / "CTD_R/configs/legacy/scenarios/chengdu_weekday_peak_multi_od_official.json").read_text(encoding="utf-8")
     )
     ddp_scenario = yaml.safe_load(
-        (REPO_ROOT / "DDP_R/configs/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
+        (REPO_ROOT / "DDP_R/configs/legacy/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
     )
     gp3_scenario = yaml.safe_load(
         (REPO_ROOT / "GP3_R/configs/legacy/scenarios/chengdu_weekday_peak_multi_od_official.yaml").read_text(encoding="utf-8")
@@ -704,7 +718,7 @@ def test_chengdu_multi_od_official_configs_use_shared_eval_100() -> None:
     assert ctd_scenario["benchmark"]["name"] == "chengdu_weekday_peak_multi_od_v1"
     assert ctd_scenario["train_ods_ref"] == "shared_eval_100"
     assert ctd_scenario["eval_ods_ref"] == "shared_eval_100"
-    assert ctd_scenario["trips_path"] == "../../../data/datasets/chengdu/weekday_peak/demand.csv"
+    assert ctd_scenario["trips_path"] == "../../../../data/datasets/chengdu/weekday_peak/demand.csv"
 
     assert ddp_scenario["name"] == "chengdu_weekday_peak_multi_od_official"
     assert ddp_scenario["train_ods_ref"] == "shared_eval_100"
@@ -761,8 +775,8 @@ def test_ctd_and_segac_sample_defaults_share_same_sioux_contract() -> None:
         (REPO_ROOT / "SEGAC_R/configs/legacy/presets/segac_single_smoke.yaml").read_text(encoding="utf-8")
     )
 
-    assert ctd_scenario["network_path"] == "../../../data/datasets/siouxfalls/edges.csv"
-    assert ctd_scenario["trips_path"] == "../../../data/datasets/siouxfalls/demand.csv"
+    assert ctd_scenario["network_path"] == "../../../../data/datasets/siouxfalls/edges.csv"
+    assert ctd_scenario["trips_path"] == "../../../../data/datasets/siouxfalls/demand.csv"
     assert ctd_scenario["od_mode"] == "single"
     assert ctd_scenario["train_ods_ref"] == "shared_smoke"
     assert ctd_scenario["eval_ods_ref"] == "shared_smoke"
@@ -879,15 +893,15 @@ def test_segac_replication_docs_exist() -> None:
         "SEGAC_R/PLAN.md",
         "SEGAC_R/pyproject.toml",
         "SEGAC_R/configs/legacy/scenarios/sioux_single_smoke.yaml",
-        "SEGAC_R/configs/scenarios/sioux_batch_smoke.yaml",
+        "SEGAC_R/configs/legacy/scenarios/sioux_batch_smoke.yaml",
         "SEGAC_R/configs/scenarios/sioux_shared_benchmark_batch.yaml",
         "SEGAC_R/configs/legacy/presets/segac_single_smoke.yaml",
         "SEGAC_R/configs/presets/segac_shared_benchmark_batch_cpu.yaml",
-        "SEGAC_R/configs/runs/sioux_single_smoke.yaml",
-        "SEGAC_R/configs/presets/segac_batch_smoke.yaml",
-        "SEGAC_R/configs/runs/sioux_batch_smoke.yaml",
+        "SEGAC_R/configs/legacy/runs/sioux_single_smoke.yaml",
+        "SEGAC_R/configs/legacy/presets/segac_batch_smoke.yaml",
+        "SEGAC_R/configs/legacy/runs/sioux_batch_smoke.yaml",
         "SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml",
-        "SEGAC_R/configs/runs/template_matrix_smoke.yaml",
+        "SEGAC_R/configs/legacy/runs/template_matrix_smoke.yaml",
         "SEGAC_R/scripts/run_single.py",
         "SEGAC_R/scripts/run_batch.py",
         "SEGAC_R/scripts/run_matrix.py",

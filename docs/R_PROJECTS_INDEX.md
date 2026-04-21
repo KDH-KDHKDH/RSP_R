@@ -26,7 +26,7 @@ Read first:
 - The formal `SiouxFalls` contract is now `shared_train_10 -> shared_eval_10` across all seven top-level batch scenarios.
 - The formal `Anaheim` contract is now `shared_train_50 -> shared_eval_50` across all seven top-level batch scenarios.
 - `DDP_R` and `GP3_R` materialize those split contracts as merged `20`-OD / `100`-OD public batch surfaces.
-- `CTD_R` aggregates the same split contracts through repeated single-OD child runs, `SEGAC_R` uses split train/eval directly, `FMA_R` plus `GP4_R` now materialize merged train+eval batch surfaces directly, and `GE_DDRL_R` now uses a GE-specific grouped single-destination split contract on Anaheim.
+- `CTD_R` aggregates the same split contracts through repeated single-OD child runs, `SEGAC_R` now aggregates them through repeated upstream-style single-OD runs grouped by split, `FMA_R` plus `GP4_R` now materialize merged train+eval batch surfaces directly, and `GE_DDRL_R` now uses a GE-specific grouped single-destination split contract on Anaheim.
 - `GE_DDRL_R` public batch rows now also keep train-side and eval-side after-load evaluation summaries separately before the unified aggregate metric is emitted.
 - `Chengdu weekday_peak single_slot` and `multi_od` remain supplementary legacy surfaces rather than top-level maintained formal configs.
 - The maintained shared comparison surface remains explicitly layered as `strict_mean_std_rsp`, `shared_on_time_view`, `observation_only`, plus one all-project capability portrait.
@@ -38,7 +38,7 @@ Read first:
 
 - `CTD_R`: paper / original repo / reproduction all support keeping it on the strict Mean-Std RSP leaderboard.
 - `GP3_R`: paper and original code use a relative gap from upper/lower bounds; the public reproduction row now exposes `relative_gap / max_relative_gap` instead of the previous ambiguous `final_gap / max_final_gap`.
-- `SEGAC_R`: paper and upstream code remain aligned as a SOTA actor-critic style policy-learning row.
+- `SEGAC_R`: paper and upstream code remain aligned as a SOTA actor-critic style policy-learning row, while the maintained batch surface is now explicitly documented as per-OD single-run aggregation rather than a shared multi-OD learner.
 - `GP4_R`: paper and upstream code remain aligned as a Gaussian-process SOTA dynamic-policy row.
 - `GE_DDRL_R`: paper and upstream code remain aligned as a universal distribution-model row; strict comparison stays on SOTA while capability portrait separately marks unseen-destination support.
 - `FMA_R`: paper and upstream code stay aligned on lower-bound semantics; keep it visible only in the observation group.

@@ -4,7 +4,7 @@
 
 - 当前论文题目为“机器人可靠导航算法实现与测试”。
 - 论文定位已经固定为“七种可靠导航算法的统一实现与横向评测”，不是新算法论文，也不是纯仓库设计说明书。
-- `MyPaper/draft.md` 是当前唯一维护中的总草稿入口。
+- `MyPaper/张晏瑜本科毕设_正文未修改.md` 是当前唯一维护中的正文主文件入口。
 - 正文结构已经收拢为五章：
   1. 绪论
   2. 可靠导航方法介绍与分类分析
@@ -16,7 +16,7 @@
 ## 当前目标
 
 - 冻结五章版论文主线与章节职责。
-- 保持 `README.md`、`PLAN.md`、`draft.md`、`docs/thesis_detailed_plan.md`、`docs/experiment_plan.md`、`docs/metric.md` 的一致口径。
+- 保持 `README.md`、`PLAN.md`、`张晏瑜本科毕设_正文未修改.md`、`docs/thesis_detailed_plan.md`、`docs/experiment_plan.md`、`docs/metric.md` 的一致口径。
 - 继续把第 4 章写成 benchmark-first 的核心章节，而不是把协议章和结果章拆散。
 - 为后续正式结果回填保留清晰的表图位置、字段口径和审计边界。
 - 在不编造结果的前提下，逐步把草稿推进到可直接收口的论文版本。
@@ -88,7 +88,7 @@
 - 指标协议与结果字段：
   - `MyPaper/docs/metric.md`
 - 当前总草稿：
-  - `MyPaper/draft.md`
+  - `MyPaper/张晏瑜本科毕设_正文未修改.md`
 - 仓库实现基础：
   - 根 `README.md`
   - 根 `PLAN.md`
@@ -116,7 +116,7 @@
 - 若论文主线、章节结构或数据集范围再次调整，必须同步更新：
   - `MyPaper/README.md`
   - `MyPaper/PLAN.md`
-  - `MyPaper/draft.md`
+  - `MyPaper/张晏瑜本科毕设_正文未修改.md`
   - `MyPaper/docs/thesis_detailed_plan.md`
   - `MyPaper/docs/experiment_plan.md`
   - `MyPaper/docs/metric.md`

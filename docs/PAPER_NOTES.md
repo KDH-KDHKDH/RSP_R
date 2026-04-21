@@ -44,6 +44,14 @@ Source quality note:
 - The extracted `CTD` Markdown note currently only contains an error placeholder and is not usable as a reliable secondary source.
 - For `CTD`, this cache therefore relies mainly on the original PDF plus repository-side implementation evidence.
 
+Thesis-side extracted full text:
+
+- `MyPaper/机器人可靠导航算法实现与测试_正文提取.md`
+- Role:
+  - thesis-side merged narrative over the seven maintained papers and the current repository implementation
+  - useful as a high-level synthesis source after the original paper PDFs and project-side result contracts have already been checked
+  - not a replacement for the original papers, but a strong secondary source for keeping the repository's paper-facing story internally consistent
+
 ## Thesis Writing Guidance From SEVAC
 
 The `SEVAC` paper is useful here not because it is one of the seven maintained replication targets, but because its experiment chapter provides a clear benchmark-first writing pattern that fits the thesis better than an execution-log pattern.
@@ -77,6 +85,86 @@ Thesis-use interpretation:
 - The thesis should keep `SiouxFalls` and `Anaheim` as the two main benchmark surfaces in the正文 main results chapter.
 - `Chengdu` should be written after those two main benchmark surfaces as a supplementary benchmark surface for the subset of algorithms whose public paths are sufficiently credible.
 - `supplementary audit` in this repository plays a role analogous to ablation or capability discussion in benchmark papers: it is important, but it does not replace the main benchmark chapter.
+
+## Thesis-Side Unified Synthesis
+
+The extracted full text `MyPaper/机器人可靠导航算法实现与测试_正文提取.md` is useful because it already compresses the repository's intended thesis narrative into one internally consistent structure. It should be treated as a secondary synthesis source for later paper-writing alignment, benchmark explanation, and public-facing summary text.
+
+Key synthesis points:
+
+- The thesis should be framed as a unified organization, implementation analysis, and benchmark design study over seven representative reliable-navigation methods, rather than as one new algorithm paper.
+- The seven methods should be grouped into five task families:
+  - `Mean-Std (CTP)`
+  - `Mean-Std`
+  - `SOTA`
+  - `SOTA (Bound)`
+  - `Universal`
+- The thesis should not force a single mixed winner table across those families.
+- The benchmark story should remain:
+  - `SiouxFalls` = stable baseline surface
+  - `Anaheim` = scale-expansion main surface
+  - `Chengdu` = supplementary evidence only
+
+Thesis chapter logic extracted from the full text:
+
+- Chapter 2 should explain method semantics first:
+  - optimization target
+  - input prior
+  - output form
+  - task-family placement
+- Chapter 3 should explain why the seven methods can enter one shared implementation framework without pretending they are the same algorithm.
+- Chapter 4 should explain benchmark design and result interpretation in this order:
+  - benchmark goals and comparison principles
+  - grouping and dataset roles
+  - unified protocol and metric definitions
+  - overview tables
+  - task-family analysis
+  - cross-dataset comparison
+- Chapter 5 should conclude with:
+  - overall findings
+  - algorithm-level judgments
+  - explicit scope limits
+  - future work
+
+Implementation-side synthesis extracted from the full text:
+
+- The repository should be read as a five-layer system:
+  - data and scenario layer
+  - algorithm implementation layer
+  - unified run and config layer
+  - evaluation and comparison layer
+  - output and thesis-support layer
+- Uniformity belongs mainly to:
+  - shared data semantics
+  - run entry contracts
+  - result contracts
+  - benchmark organization
+- Method differences must remain explicit in:
+  - uncertainty modeling
+  - decision form
+  - output type
+  - primary metric semantics
+
+Benchmark interpretation rules reinforced by the extracted full text:
+
+- `SiouxFalls` should prove that the seven methods can coexist under one stable formal comparison surface.
+- `Anaheim` should reveal how scale expansion changes time structure, stability, and method behavior.
+- Cross-dataset discussion should focus on structural changes in cost and stability, not on naive absolute-score carryover.
+- Public-facing result views should emphasize:
+  - the primary metric
+  - the task family
+  - timing structure
+  rather than surfacing every project-native diagnostic field at once.
+
+Per-method thesis-side phrasing strengthened by the extracted full text:
+
+- `GP3_R`: planning-style `Mean-Std` method; strongest when statistical prior is good and one high-quality static path is needed.
+- `CTD_R`: learning-style `Mean-Std` method; should be read together with training cost and stability, especially on larger graphs.
+- `DDP_R`: dynamic `CTP` method; must keep edge-revealed topology uncertainty explicit in interpretation.
+- `FMA_R`: bound-oriented `SOTA` row; lower-bound semantics must not be flattened into empirical success-rate semantics.
+- `GP4_R`: proactive `SOTA` dynamic-policy method; online adaptation and decision-time cost are part of the story.
+- `SEGAC_R`: learning-style `SOTA` policy method; training budget and generalization evidence remain part of the interpretation boundary.
+- `GE_DDRL_R`: `Universal` distribution-model row; should be interpreted as a multi-objective readout framework rather than a single-metric SOTA replacement.
 
 ## Shared Interpretation Rules
 

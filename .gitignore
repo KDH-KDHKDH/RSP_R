@@ -62,6 +62,7 @@ comparison/outputs/**
 # User-side paper materials stay outside the repository baseline
 /MyPaper/docs/*.docx
 /MyPaper/docs/*.pdf
+/MyPaper/.mplconfig/
 
 # Project-local raw data assets stay opt-in; root data/ is the tracked canonical layer
 /CTD_R/data/

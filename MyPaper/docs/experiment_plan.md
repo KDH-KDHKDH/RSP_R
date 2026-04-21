@@ -146,18 +146,20 @@
 
 ## 5. 第 4 章表图清单
 
-- 表 4-1：Benchmark 比较原则与数据集角色对照表
-- 表 4-2：总览表与分任务族分表字段对照表
-- 表 4-3：系统正确性与执行边界验证表
-- 表 4-4：`SiouxFalls` 总览表
-- 表 4-5：`Anaheim` 总览表
-- 表 4-6：跨数据集对照摘要表
-- 图 4-1：Benchmark 协议在全文中的位置图
-- 图 4-2：Benchmark 协议与结果流转图
-- 图 4-3：`SiouxFalls` 分任务族结果图
-- 图 4-4：`Anaheim` 分任务族结果图
-- 图 4-5：跨数据集时间与代价变化图
-- 图 4-6：主结果层与 supplementary audit 层关系图
+| 编号 | 类型 | 对应正文位置 | 核心说明问题 | 主要数据来源 | 建议生成方式 | 当前状态 |
+|---|---|---|---|---|---|---|
+| 表 4-1 | 协议表 | `4.2` 后 | 哪些任务族和测试面构成正文主比较面 | 第4章协议文字、`docs/metric.md` | 直接写 Markdown 表格 | 应直接写入正文 |
+| 表 4-2 | 协议表 | `4.3` 后 | 总览表和分任务族分表到底读哪些字段 | `docs/metric.md`、`comparison/README.md`、正式结果字段 | 直接写 Markdown 表格 | 应直接写入正文 |
+| 表 4-3 | 验证表 | `4.4.1` | 统一环境和 comparison 聚合是否已经成立 | `pytest` 结果、`comparison/outputs/view/00_元数据/` | 直接写 Markdown 表格 | 已回填 |
+| 表 4-4 | 主结果表 | `4.4.2` | `SiouxFalls` 上七个项目的总览结果 | `comparison/outputs/view/01_总体视图/`、`02_同类算法比较/siouxfalls_shared_v1/` | 直接写 Markdown 表格 | 已回填 |
+| 表 4-5 | 主结果表 | `4.4.3` | `Anaheim` 上七个项目的总览结果与边界说明 | `comparison/outputs/view/01_总体视图/`、`04_结果总览/` | 直接写 Markdown 表格 | 已回填 |
+| 表 4-6 | 摘要表 | `4.6.1` | 两个主测试面之间的结构性变化 | `comparison/outputs/view/03_单算法跨数据集/` | 直接写 Markdown 表格 | 已回填 |
+| 图 4-1 | 协议图 | `4.1` 末尾 | 第4章在全文中的位置，以及“先协议后结果”的结构 | 全文结构 | `draw.io` | 需补，但不是结果闭环阻塞项 |
+| 图 4-2 | 流程图 | `4.3` 末尾 | 主结果如何从正式运行产物流到 comparison 与正文表图 | 项目正式入口、`benchmark_report.json`、`comparison` 只读聚合链路 | `draw.io` | 需补，但不是结果闭环阻塞项 |
+| 图 4-3 | 结果图 | `4.5.1` | `SiouxFalls` 的分任务族能力画像 | `02_同类算法比较/siouxfalls_shared_v1/` | `plot_figures.ipynb` | 可直接补 |
+| 图 4-4 | 结果图 | `4.5.2` | `Anaheim` 的分任务族差异与时间放大 | `02_同类算法比较/anaheim_shared_50x50_v1/` | `plot_figures.ipynb` | 可直接补 |
+| 图 4-5 | 对照图 | `4.6.1` | 双主 benchmark 间的时间/代价变化 | `03_单算法跨数据集/*/项目正式概览.json` | `plot_figures.ipynb` | 可直接补 |
+| 图 4-6 | 解释图 | `4.6.2` | 主结果层与 supplementary audit 层如何分工 | 第4章已回填结果 + capability 字段 | `draw.io` | 需补，但不是结果闭环阻塞项 |
 
 ## 6. 落文规则
 

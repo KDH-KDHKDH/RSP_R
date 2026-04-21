@@ -15,6 +15,7 @@
 
 - The repository-level doc spine is already reduced to a small formal surface.
 - `comparison/` is now a read-only aggregator over project-side benchmark reports.
+- A repository-root `frontend/` result explorer is now added as a separate read-only presentation layer over official benchmark outputs, with map-driven config and currently enabled `SiouxFalls` plus one GE-aligned `Anaheim` subset delivery.
 - `comparison/catalog.py` plus `comparison/notebooks/comparison_dashboard.ipynb` now provide a maintained read-only debug surface for checking latest project artifacts, timestamps, missing outputs, and existing track snapshots without changing the runner contract.
 - `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` are now the current shared-benchmark sample projects for shared dataset usage and formal result contracts.
 - The default `siouxfalls_shared_v1` comparison surface is now the maintained Sioux `10 + 10` shared surface, scoped to one explicit shared batch benchmark report per main sample project and aligned to the same formal OD contract where applicable.
@@ -34,7 +35,7 @@
 - `GE_DDRL_R` is now admitted on the shared formal path through the maintained `training_core` backend, keeps `task_family = Universal`, and exposes `empirical_sota_at_T` plus supplementary distribution and generalization fields on the shared public row.
 - `data/datasets/chengdu/` is now a canonical-ready four-scenario family with one shared topology file, maintained scenario edge tables, and preferred scenario-flat runtime directories that mirror the `SiouxFalls` surface as `edges.csv + demand.csv + odlists.yaml + meta.yaml`.
 - `data/datasets/anaheim/` is now a canonical-ready expansion family with one flat runtime surface `edges.csv + demand.csv + odlists.yaml + meta.yaml`, built from TNTP topology and demand plus public DDP/FMA/GE_DDRL cost alignment and DDP stochastic edge fields.
-- `data/datasets/anaheim/odlists.yaml` now keeps the maintained `50 + 50` contract; all seven top-level maintained batch scenarios still point at that source pool, while runners materialize it in different ways (`DDP_R / GP3_R / FMA_R / GP4_R` merged `100` ODs, `CTD_R` repeated child runs, `SEGAC_R` true split train/eval, `GE_DDRL_R` GE-specific grouped single-destination split training).
+- `data/datasets/anaheim/odlists.yaml` now keeps the maintained `50 + 50` contract; all seven top-level maintained batch scenarios still point at that source pool, while runners materialize it in different ways (`DDP_R / GP3_R / FMA_R / GP4_R` merged `100` ODs, `CTD_R` repeated child runs, `SEGAC_R` repeated upstream-style single-OD child runs grouped by split, `GE_DDRL_R` GE-specific grouped single-destination split training).
 - `GE_DDRL_R` maintained batch rows now also keep separate train-side and eval-side after-load evaluation summaries before the unified aggregate metric is emitted.
 - Root-canonical `Anaheim` smoke paths are now retained only under each project's `configs/legacy/` surface for loader and runtime validation.
 - Those seven projects now also have maintained Anaheim `50 + 50` batch run configs, and cross-project execution is now documented only through per-project maintained configs instead of repository-root one-click launchers.
@@ -58,6 +59,7 @@
 - Keep `Anaheim` as the medium-scale thesis main benchmark beside `SiouxFalls`, not as an appendix-only layer.
 - Keep environment setup, validation, and execution instructions consolidated on the root `uv` workflow instead of the retired machine-local `wangdao` conda path.
 - Keep the new notebook debug surface read-only and derived from project-side reports plus existing `comparison/outputs/` files rather than introducing a second execution path.
+- Keep the root `frontend/` explorer read-only and config-driven; `SiouxFalls` now exposes the full public `20` OD surface and `Anaheim` currently exposes the largest GE-aligned destination cluster rather than the full `50 + 50` union.
 - Continue removing redundant project-local compatibility layers, docs, tests, outputs, and obsolete comparison configs from formal paths.
 - Keep project-side result contracts clear so `comparison/` stays a read-only aggregator.
 
@@ -94,7 +96,7 @@
 1. The thesis-side main benchmark package is frozen as `SiouxFalls + Anaheim`.
 2. Chengdu supplementary benchmark evidence is organized only for the subset of algorithms with credible public paths and explicit boundary notes.
 3. `CTD_R`, `SEGAC_R`, and `GE_DDRL_R` request `cuda` on maintained `SiouxFalls / Anaheim / Chengdu` active presets, record training-device and CPU after-load evaluation metadata, and fall back honestly when `cuda` is unavailable.
-4. `SEGAC_R` and `GE_DDRL_R` expose supplementary unseen-OD evaluation metrics on the maintained `SiouxFalls shared v1` surface.
+4. `GE_DDRL_R` exposes supplementary unseen-OD evaluation metrics on the maintained `SiouxFalls shared v1` surface, while `SEGAC_R` keeps only the paper-versus-reproduction capability gap explicit on the maintained public row.
 5. Repository-level Chengdu tuned5 comparison output is rebuilt only when enough project-side supplementary evidence exists.
 6. Tuned5 parameters are promoted to larger `50 / 100 OD` surfaces only after their supplementary-evidence role is explicit.
 
@@ -104,7 +106,7 @@
 - `DDP_R`, `GP3_R`, and `FMA_R` now consume that surface as a merged `shared_train_10 + shared_eval_10` `20`-OD maintained batch contract.
 - `CTD_R` now aggregates that same merged `shared_train_10 + shared_eval_10` `20`-OD surface through repeated single-OD child runs.
 - All seven top-level maintained `SiouxFalls` batch scenarios now record `shared_train_10 -> shared_eval_10`.
-- `DDP_R`, `GP3_R`, `FMA_R`, and `GP4_R` materialize that split contract as a merged `20`-OD surface, `CTD_R` aggregates it through repeated child runs, and `SEGAC_R / GE_DDRL_R` use split train/eval semantics directly.
+- `DDP_R`, `GP3_R`, `FMA_R`, and `GP4_R` materialize that split contract as a merged `20`-OD surface, `CTD_R` aggregates it through repeated child runs, `SEGAC_R` aggregates it through repeated upstream-style single-OD runs grouped by split, and `GE_DDRL_R` keeps a learned split train/eval path.
 
 ## Current Chengdu Adapter Audit
 

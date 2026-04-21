@@ -1,3 +1,564 @@
+## 2026-04-21 - 清理发布前工作区并同步论文主文件入口
+
+- 按当前用户要求，为发布到 `KDH-KDHKDH/RSP_R` 先整理当前工作区，准备按主题分批提交。
+- 本轮不新增实验，不修改 benchmark 数值，重点是清理失效文档入口、补齐当前执行记录并收紧本地缓存边界。
+- 主要调整：
+  - 将 `guide.md` 中仍指向 `MyPaper/draft.md` 的当前任务说明，统一切换到当前实际维护的 [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)
+  - 在 `guide.md` 中补入当前“分批提交 + 配置发布身份与远端”的执行任务，避免当前执行面与实际目标脱节
+  - 将 `MyPaper/README.md`、`MyPaper/PLAN.md` 与 `MyPaper/docs/thesis_detailed_plan.md` 中的正文主入口统一到 [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)
+  - 将 `MyPaper/.mplconfig/` 明确收为本地 matplotlib 缓存目录，不再作为待提交文件暴露在工作区中
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/README.md`](MyPaper/README.md)
+  - [`MyPaper/PLAN.md`](MyPaper/PLAN.md)
+  - [`MyPaper/docs/thesis_detailed_plan.md`](MyPaper/docs/thesis_detailed_plan.md)
+  - [`.gitignore`](.gitignore)
+
+## 2026-04-19 - 按当前整篇论文结构重写 1.3 研究目标段
+
+- 按当前用户要求，结合最新毕设正文整体结构，更新 [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md) 中 `1.3 本文研究目标与主要工作` 的总述段。
+- 本轮不新增实验，不修改 benchmark 数值，只调整引言中的目标表述，使其与当前章序和正文主线一致。
+- 主要调整：
+  - 将原先“问题建模、方法梳理、实现映射与测试协议”四条线索，改写为更符合现状的“问题建模、方法梳理、系统设计、实现落地与测试分析”五条线索
+  - 将原先“四个方面”的目标，改写为与当前论文整体结构一致的“五个方面”：
+    - 方法分类框架
+    - 系统总体设计
+    - 后端算法实现
+    - 前端设计实现
+    - 双主 benchmark 测试分析
+- 同步更新：
+  - [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)
+
+## 2026-04-18 - 基于两份原稿与当前正文完成毕设整稿重构
+
+- 按当前用户要求，综合参考 [`MyPaper/resource/原稿1.md`](MyPaper/resource/原稿1.md)、[`MyPaper/resource/原稿2.md`](MyPaper/resource/原稿2.md) 与 [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)，直接重构当前毕设正文主文件。
+- 本轮不新增实验，不修改 `SiouxFalls` 与 `Anaheim` 两个主 benchmark 的结果数值，重点是重排章节结构、搬迁内容层级并统一润色行文。
+- 主要调整：
+  - 将正文第 `3` 章改为“系统总体设计”，吸收原稿中关于系统目标、五层架构、数据流和职责边界的内容
+  - 将正文第 `4` 章改为“后端算法实现”，重组共享数据层、分层配置、七类算法执行层和官方结果合同等内容
+  - 将正文第 `5` 章改为“前端设计与实现”，集中组织界面目标、配置驱动、bundle 构建、路径适配、交互与工程价值
+  - 将原 benchmark 分析整体顺延为第 `6` 章，并将原总结章顺延为第 `7` 章
+  - 全文形成“系统总体设计 -> 后端算法实现 -> 前端设计与实现 -> benchmark 设计与结果分析 -> 总结与展望”的总分结构
+  - 对第 `3` 至第 `7` 章承接语句、章内小结和总结章表述进行统一润色，使其更符合本科毕设论文的实践型、软件工程型写法
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)
+
+## 2026-04-18 - 审计论文总分结构并更新当前重构方向
+
+- 按当前用户要求，审计 [`MyPaper/resource/原稿1.md`](MyPaper/resource/原稿1.md)、[`MyPaper/resource/原稿2.md`](MyPaper/resource/原稿2.md) 与 [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md) 三份正文来源，重点检查章节层级是否适合“系统总体设计 -> 后端算法实现 -> 前端设计实现 -> benchmark 分析”的总分结构。
+- 当前审计结论：
+  - `原稿1` 更适合作为“逐算法实现分析”内容来源
+  - `原稿2` 更适合作为“系统总体设计与系统分层”内容来源
+  - 当前正文的 benchmark 与总结部分已经较稳定，更适合保留并整体后移
+- 当前推荐的新章序为：
+  - 第 `3` 章：系统总体设计
+  - 第 `4` 章：后端算法实现
+  - 第 `5` 章：前端设计与实现
+  - 第 `6` 章：Benchmark 设计与结果分析
+  - 第 `7` 章：总结与展望
+- 本轮不新增实验，不修改 benchmark 数值，只更新当前执行规划。
+- 同步更新：
+  - [`guide.md`](guide.md)
+
+## 2026-04-18 - 将第4章改为整体系统设计章并保留前端重点
+
+- 按当前用户要求，继续修改 [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)，将第 `4` 章从“纯前端（界面）设计与实现”调整为“整体系统设计”章节，但仍保留前端子系统作为本章重点。
+- 本轮不新增实验，不修改主 benchmark 数值，重点是调整章节定位、系统叙事重心和章间承接。
+- 主要调整：
+  - 将第 `4` 章标题改为整体系统设计取向，并在章首补入系统层目标、总体架构和数据流说明
+  - 在第 `4.2` 节补入算法执行层、官方结果层、comparison 与前端之间的职责边界，避免第 `4` 章被写成单纯前端说明
+  - 保留前端为第 `4` 章重点子系统，继续展开其设计目标、配置驱动、结果适配、交互实现与工程价值
+  - 同步修正第 `3` 章小结和第 `5` 章开头的承接语句，使全文结构变为“算法实现 -> 系统设计 -> benchmark 分析”
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)
+
+## 2026-04-18 - 调整毕设正文第4章与第5章顺序
+
+- 按当前用户要求，继续修改 [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)，将“前端（界面）设计与实现”与“Benchmark 设计与结果分析”两章交换顺序。
+- 本轮不新增实验，不修改主 benchmark 数值，只调整章节顺序、编号和相关承接语句。
+- 主要调整：
+  - 将前端章节前移为第 `4` 章，并将内部标题统一改为 `4.x`
+  - 将 benchmark 章节后移为第 `5` 章，并将内部标题统一改为 `5.x`
+  - 同步修正第 `3` 章小结、第 `4` 章小结以及第 `5` 章开头中的章节承接关系
+  - 同步将表 `5-1`、图 `5-1` 等前端章节内部编号改为第 `4` 章编号
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)
+
+## 2026-04-18 - 重构毕设正文章节边界并拆分前端独立章节
+
+- 按当前用户要求，直接修改 [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)，将“算法实现”和“前端（界面）设计与实现”拆分为独立章节，并同步润色相关正文表述。
+- 本轮不新增实验，不修改 `SiouxFalls` 与 `Anaheim` 两个主 benchmark 的结果数值，重点是重构章节结构、增强软件工程表达并提升正文正式性。
+- 主要调整：
+  - 将原第 `3` 章重写为“可靠导航算法实现”，突出共享数据层、分层配置、正式入口、七算法工程实现和官方结果合同
+  - 保持第 `4` 章为独立的 benchmark 设计与结果分析章节，并收紧其开头承接语句
+  - 新增独立第 `5` 章“前端（界面）设计与实现”，系统说明界面目标、总体架构、配置驱动、结果适配、交互实现和实现边界
+  - 将原总结章整体顺延为第 `6` 章，并同步润色工作总结、主要结论、不足与展望的章节表达
+  - 全文强化“重实践、重实现、重软件工程组织”的写法，减少原先算法实现章与前端章的混写
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md)
+
+## 2026-04-18 - 审计毕设正文拆章任务并更新当前执行计划
+
+- 按当前用户要求，审计 [`MyPaper/张晏瑜本科毕设_正文未修改.md`](MyPaper/张晏瑜本科毕设_正文未修改.md) 的当前章节结构，重点检查“算法实现”“benchmark 结果分析”“前端（界面）设计与实现”三部分的边界。
+- 当前审计结论：
+  - 第 `3` 章当前将算法实现与前端实现混写在同一章中，章节职责不够清晰
+  - 第 `4` 章的 benchmark 结果分析主线本身成立，应继续保留为独立结果章
+  - 下一轮正文修改应将“算法实现”和“前端（界面）设计与实现”拆成两个独立章节
+- 本轮不新增实验，不修改 benchmark 数值，只更新当前执行文档。
+- 同步更新：
+  - [`guide.md`](guide.md)
+
+## 2026-04-17 - 基于前端完成后的项目形态变化修改第 5 章
+
+- 按当前用户要求，基于“前端结果查看系统已经完成、项目已从纯算法复现扩展为包含结果读取层的软件系统”这一事实，修改 [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md) 的第 5 章。
+- 本轮不新增实验，不改变 benchmark 数值，只更新总结、结论、不足和展望的项目整体表述。
+- 主要调整：
+  - 在 `5.1 工作总结` 中，将本文工作从“三方面”扩展为“四方面”，补入统一结果读取与前端查看系统
+  - 在 `5.2.1 三条总体结论` 中加入“结果能够被稳定写出、聚合并进入统一查看界面”这一系统层结论
+  - 在 `5.3 当前不足` 中新增一项软件侧不足，说明前端查看面仍受项目侧官方路径字段完备程度影响
+  - 在 `5.4 后续工作展望` 中新增一条方向，强调继续完善项目侧官方结果合同，以减少查看层适配依赖
+  - 在结尾处将“统一实现—统一比较—分层解释”扩展为“统一实现—统一比较—分层解释—统一查看”
+- 同步更新：
+  - [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md)
+
+## 2026-04-17 - 收紧第 3 章后半段的软件表述语气
+
+- 按当前用户要求，继续修改 [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md) 的第 3 章后半段及第 4 章承接语句，重点清理带有“为了毕业设计交付/答辩展示/体现成果”倾向的功利性表述。
+- 本轮不新增实验，不改变 benchmark 数值，只调整正文语气和系统动机表达。
+- 主要调整：
+  - 将“前端是为了补足毕业设计交付环节”“服务答辩展示”等表述改为更中性的“官方结果查看入口”“结果读取与呈现层”
+  - 将“展示与交付层”“交付价值”改为“前端查看层”“系统价值”
+  - 收紧 `3.3.1`、`3.3.3`、`3.3.4` 中过强的包装性表达，使其更像真实的软件系统说明
+  - 同步收紧 `3.1`、`3.2`、`3.4` 以及 `4.1` 中残留的类似语气，使第 3 章整体表述更自然
+- 同步更新：
+  - [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md)
+
+## 2026-04-17 - 继续压缩第 4 章前半段与第 3 章的重复说明
+
+- 按当前用户要求，在第 3 章系统结构已经稳定后，继续收紧 [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md) 的第 4 章前半段。
+- 本轮不新增实验，不改变 benchmark 数值和结论，只优化章节分工。
+- 主要调整：
+  - 收紧 `4.2.2` 与 `4.2.3` 的表述，使其更聚焦基础测试面与规模扩展测试面的实验角色
+  - 收紧 `4.3.1`、`4.3.2`、`4.3.3` 的写法，使其更专注于 benchmark 协议和结果解释，而不再重复第 3 章已经展开的系统设计说明
+  - 进一步强化“第 3 章讲系统，第 4 章讲 benchmark”的章节边界
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md)
+
+## 2026-04-17 - 继续按分步实现方式补强第 3 章的软件系统表达
+
+- 按当前用户要求，继续推进第 3 章，但本轮不再整体重写，而是按既定提纲分步骤补强正文。
+- 本轮不新增实验，不改变 benchmark 数值，只增强第 3 章的软件系统表达密度，并压缩第 4 章前半段的重复说明。
+- 主要调整到 [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md)：
+  - 在 `3.1.2` 中补入图 `3-1` 的建议内容，明确系统总体架构图应如何组织
+  - 在 `3.2.3` 中补入统一适配层作为“接口稳定器”的软件工程解释
+  - 在 `3.2.4` 中补入图 `3-2` 的建议内容，明确运行闭环流程图应如何组织
+  - 在 `3.3.2` 中补入图 `3-3` 的建议内容，明确前端结果查看架构图应如何组织
+  - 在 `3.3.3` 中新增表 `3-3`，总结地图配置、bundle 构建、路径适配、页面渲染与交付运行模块的职责
+  - 收紧 `3.4 本章小结`，使其更明确地回扣“系统设计章”的章内逻辑
+  - 在 `4.1` 中进一步强调第 4 章不再重复系统结构与交付细节，只讨论 benchmark 设计与结果解释
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md)
+
+## 2026-04-17 - 按系统设计提纲重写正文提取稿第 3 章
+
+- 按当前用户要求，依据“可靠导航系统设计与实现”的详细提纲，直接重写 [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md) 的第 3 章。
+- 本轮不新增实验，不改变 benchmark 数值，只重组章节结构并改写正文表达。
+- 主要调整：
+  - 将原来的 `3 七种可靠导航方法的统一实现分析` 改写为 `3 可靠导航系统设计与实现`
+  - 将第 3 章重组为：
+    - `3.1 系统需求与整体架构`
+    - `3.2 算法执行与结果构建实现`
+    - `3.3 前端可视化与交付实现`
+    - `3.4 本章小结`
+  - 删除原来逐算法平铺展开的实现分析写法，改为系统分层、统一接入、结果合同和前端交付导向的叙事
+  - 将根级 `frontend/` 的设计目标、配置驱动机制、公共指标展示原则和交付价值纳入正文
+  - 微调第 4 章开头承接语句，使其与新的第 3 章“系统设计与实现”定位一致
+- 同步更新：
+  - [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md)
+
+## 2026-04-17 - 收紧论文第 3 章为“可靠导航系统设计与实现”
+
+- 按当前用户要求，继续收束论文第 3 章的软件工程表达方式。
+- 本轮不新增实验，不修改 benchmark 数值，只更新当前论文章节理解与执行文档。
+- 主要调整到 [`guide.md`](guide.md)：
+  - 将第 3 章的建议方向明确为“可靠导航系统设计与实现”
+  - 固定当前推荐结构为：
+    - `3.1 系统需求与整体架构`
+    - `3.2 算法执行与结果构建实现`
+    - `3.3 前端可视化与交付实现`
+    - `3.4 本章小结`
+  - 明确第 3 章重点应从“逐文件工程说明”转向“系统闭环、模块职责、结果交付与可复核性”
+
+## 2026-04-17 - 读取毕设正文提取稿并更新论文理解缓存
+
+- 按当前用户要求，阅读 [`MyPaper/机器人可靠导航算法实现与测试_正文提取.md`](MyPaper/机器人可靠导航算法实现与测试_正文提取.md)，将其并入仓库级论文理解与文档缓存。
+- 本轮没有新增实验，也没有修改项目正式结果，只更新论文理解和文档表述。
+- 主要更新到 [`docs/PAPER_NOTES.md`](docs/PAPER_NOTES.md)：
+  - 将该提取稿纳入 thesis-side secondary source inventory
+  - 新增 “Thesis-Side Unified Synthesis” 总结段，明确：
+    - 七算法统一比较应保持五类任务族分层
+    - 第 2 章到第 5 章的论文叙事顺序
+    - 统一实现应被理解为五层系统
+    - `SiouxFalls + Anaheim` 为双主 benchmark，`Chengdu` 仅为 supplementary surface
+    - 公共结果展示应优先强调主指标、任务族与时间结构
+  - 强化每个方法在 thesis-side 写法中的定位和解释边界
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`docs/PAPER_NOTES.md`](docs/PAPER_NOTES.md)
+
+## 2026-04-17 - 新增根级 frontend 结果查看面并先启用 SiouxFalls
+
+- 按当前用户要求，在仓库根级新增独立 [`frontend/`](frontend/README.md) 目录，用于构建一个简单的官方结果前端：
+  - 用户可选择地图配置
+  - 用户可选择目标 OD
+  - 用户可选择算法
+  - 页面展示最终路径与 performance
+- 本轮前端边界明确为：
+  - 只读官方结果
+  - 不直接触发任何子项目训练或 batch 运行
+  - 地图通过 `frontend/config/maps/*.yaml` 配置驱动，而不是写死在页面中
+- 当前第一阶段只启用 `SiouxFalls` 地图配置；[`frontend/config/maps/anaheim.yaml`](frontend/config/maps/anaheim.yaml) 先保留为后续扩展骨架并默认禁用。
+- 为保证当前前端展示面上的每个算法都能输出路径，本轮新增了前端结果适配层：
+  - `CTD_R / GP3_R / FMA_R / GP4_R / GE_DDRL_R` 优先读取官方结果中的路径字段
+  - `DDP_R` 通过官方参数重建 deterministic nominal decision-list path
+  - `SEGAC_R` 优先读取 child checkpoint；若当前官方 artifact 缺少兼容 checkpoint，则诚实回退为带说明的 LET surrogate path，仅用于前端显示
+- 随后按用户反馈继续收紧前端卡片展示：
+  - 不再在页面中额外显示 `SEGAC_R` surrogate path 的说明文字
+  - 算法结果卡片不再平铺项目私有诊断字段
+  - 当前卡片重点只保留公共可比的性能项：
+    - 主指标
+    - 统一时间字段（`offline_time_s / decision_time_s / total_time_s`）
+- 随后按用户反馈继续扩展前端公开面：
+  - `SiouxFalls` 从原先的 `shared_eval_10` 扩到 `shared_train_10 + shared_eval_10` 共 `20` 个 OD
+  - `Anaheim` 不再直接公开 `50 + 50` 全量，而是改成与 `GE_DDRL_R` 当前最大 OD 簇对齐的 `dest30` 共 `37` 个 OD
+  - 页面中的公共性能展示继续收紧，只保留主指标和统一时间字段，不再展示 `经验均值 / 经验标准差 / 经验 tα` 这类细项
+- 本轮新增文件与目录：
+  - [`frontend/README.md`](frontend/README.md)
+  - [`frontend/config/maps/siouxfalls.yaml`](frontend/config/maps/siouxfalls.yaml)
+  - [`frontend/config/maps/anaheim.yaml`](frontend/config/maps/anaheim.yaml)
+  - [`frontend/config/layouts/README.md`](frontend/config/layouts/README.md)
+  - [`frontend/src/rsp_frontend/bundle.py`](frontend/src/rsp_frontend/bundle.py)
+  - [`frontend/scripts/build_frontend_bundle.py`](frontend/scripts/build_frontend_bundle.py)
+  - [`frontend/scripts/serve.py`](frontend/scripts/serve.py)
+  - [`frontend/web/index.html`](frontend/web/index.html)
+  - [`frontend/web/app.css`](frontend/web/app.css)
+  - [`frontend/web/app.js`](frontend/web/app.js)
+  - [`frontend/web/data/result_explorer_bundle.json`](frontend/web/data/result_explorer_bundle.json)
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`README.md`](README.md)
+  - [`PLAN.md`](PLAN.md)
+  - [`comparison/README.md`](comparison/README.md)
+  - [`test_replication_layout.py`](test_replication_layout.py)
+
+## 2026-04-17 - 按问题清单重写毕设整理稿第3至第5章
+
+- 按当前用户提供的详细章节问题清单，继续修改 [`MyPaper/毕设第1-5章整理稿_v2.md`](MyPaper/毕设第1-5章整理稿_v2.md) 的第 `3`、`4`、`5` 章。
+- 本轮不新增实验，不改变 `SiouxFalls` 与 `Anaheim` 两个主 benchmark 的结果口径，只重写正文结构、章节分工和结论表达。
+- 主要调整：
+  - 将第 `3` 章收紧为“实现对象、实现架构、实现边界”的工程事实分析，减少与第 `4` 章实验解释的重复
+  - 将第 `3.1` 改为更快落到具体实现对象的总述，并把“输出形式与主指标接口”从独立展开改为服务各算法小节的写法
+  - 重写七个算法小节，使“原论文方法 - 当前实现 - 当前边界”的对应关系更直接，弱化方法简介式表述
+  - 将第 `4` 章收紧为“benchmark 设计如何支撑结果发现”，压缩 `4.1` 到 `4.3` 的协议说明，强化主指标与补充审计指标的分层关系
+  - 重写 `4.4` 的总览结果表后结论，并将 `4.5.3` 固定为三条跨数据集发现，突出 `Anaheim` 中代价结构放大的主线
+  - 将第 `5` 章改成更明确的“工作总结 - 总体结论 - 算法级判断 - 研究不足 - 展望”收口结构，增强终稿化结束感
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/毕设第1-5章整理稿_v2.md`](MyPaper/毕设第1-5章整理稿_v2.md)
+
+## 2026-04-17 - 收紧第3至第5章的分工与结论层级
+
+- 按当前用户要求，继续修改 [`MyPaper/论文正文_从摘要到结束.md`](MyPaper/论文正文_从摘要到结束.md) 的第 `3`、`4`、`5` 章。
+- 本轮不新增实验，不改变结果数据，只重构章节分工与结论表达。
+- 主要调整：
+  - 将第 `3` 章进一步收束为“统一实现的工程事实”，减少与第 `4` 章实验解释层面的重复
+  - 将 `4.4.1` 与 `4.4.2` 的表后文字改为更结论化的结果说明
+  - 将 `4.5.3 跨数据集对照` 固定为三条发现：
+    - 哪类方法在规模扩展后耗时增长最明显
+    - 哪类方法主指标相对更稳
+    - 哪类方法在统一口径下最依赖补充解释
+  - 重写 `5.1 本文工作总结`，按“理论统一 / 工程映射 / 实验结果面”三层收束，减少与摘要和前文章节的重复
+  - 重写 `5.2 主要结论`，改成“3 条总体结论 + 5 点分方法判断”的总分结构，避免呈现为松散的方法推荐清单
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/论文正文_从摘要到结束.md`](MyPaper/论文正文_从摘要到结束.md)
+
+## 2026-04-17 - 重写论文 1.1-2.2 的问题背景与研究脉络
+
+- 按当前用户要求，继续修改 [`MyPaper/论文正文_从摘要到结束.md`](MyPaper/论文正文_从摘要到结束.md) 的 `1.1` 到 `2.2`。
+- 本轮改动基于用户整理的 `SOTA / CTP / 不确定拓扑网络` 引言与文献综述材料，但不改变本文“七种算法统一复现与比较”的题目和主线。
+- 主要调整：
+  - 重写 `研究背景与问题提出`，将问题背景明确为“旅行时间随机性 + 拓扑不确定性”共同作用下的可靠导航
+  - 重写 `可靠导航问题分类与研究难点`，强化目标差异、先验差异、输出差异与统一比较难点
+  - 收紧 `本文研究目标与主要工作` 和 `论文结构安排` 的表述，使前两章前半段更像正式论文引言
+  - 重写 `2.1` 的形式化描述，显式区分旅行时间不确定性与拓扑不确定性
+  - 将 `2.2` 扩展为“三类典型可靠性目标与相关研究脉络”，补入 `SOTA / Mean-Std / α-reliable / CTP` 的研究线索，作为 `2.3` 七算法分类的上位铺垫
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/论文正文_从摘要到结束.md`](MyPaper/论文正文_从摘要到结束.md)
+
+## 2026-04-17 - 收紧第5章主要结论并细化到算法适用场景
+
+- 按当前用户要求，继续修改 [`MyPaper/论文正文_从摘要到结束.md`](MyPaper/论文正文_从摘要到结束.md) 第 `5.2` 节。
+- 本轮不新增实验，不改变前文数据口径，只收紧结论表达。
+- 主要调整：
+  - 将原先按任务族概括的 4 点结论，改写为更明确的 8 点结论
+  - 逐项补充 `GP4`、`SEGAC`、`GP3`、`CTD`、`FMA`、`DDP`、`GE-DDRL` 各自更适合的场景、主要优势与不宜优先使用的条件
+  - 在结论末尾增加一段“按任务语义和应用条件选方法”的总括，避免读者把全文误读为单一总榜
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/论文正文_从摘要到结束.md`](MyPaper/论文正文_从摘要到结束.md)
+
+## 2026-04-16 - 将 MyPaper 全文稿收口为可提交的本科毕业论文正文
+
+- 按当前用户要求，直接重写 [`MyPaper/论文正文_从摘要到结束.md`](MyPaper/论文正文_从摘要到结束.md)，处理范围覆盖：
+  - 中文摘要与英文摘要
+  - 第 1 章到第 5 章正文
+  - 文末声明、授权书与 AI 工具使用声明
+- 本轮改写目标不是增补新实验，而是把现有正文从“高质量草稿 / 项目说明稿”收口为“可提交的本科毕业论文正文”。
+- 主要调整：
+  - 删除草稿口吻、回填式表述和仓库管理语言
+  - 第 2 章按统一比较视角重写七种方法介绍，明确目标类型、输入先验、输出形式、核心机制与适用边界
+  - 第 3 章突出作者在统一复现、统一数据语义、统一结果合同与统一评价流程上的工作，弱化目录、脚本和产物命名等工程噪声
+  - 第 4 章改写为“比较原则 -> 数据集与协议 -> 指标体系 -> 总览结果 -> 分任务族分析 -> 跨数据集归纳”的完整实验链条
+  - 第 5 章改写为正式结论章，并将“当前不足”收束为研究局限
+  - 清理文末声明页中的占位模板和提示性文字，保留可直接继续整理的正式表述
+- 同步更新：
+  - [`guide.md`](guide.md)
+  - [`MyPaper/论文正文_从摘要到结束.md`](MyPaper/论文正文_从摘要到结束.md)
+- 已通过：
+  - `UV_CACHE_DIR=/tmp/uv-cache uv run python -m pytest -q test_replication_layout.py`
+
+## 2026-04-16 - SEGAC_R 在不改算法原理的前提下收紧 batch / eval 开销
+
+- 按当前用户要求，对 `SEGAC_R` 继续做一轮“只改工程、不改算法原理”的加速收敛。
+- `SEGAC_R/src/segac_r/app/runner.py` 现修正 `single` 对评估配置的绑定：
+  - `train.int_eval` 若显式提供则优先使用
+  - 否则训练期评估间隔回退到 `eval.eval_test_per_epoch`
+  - `eval.num_eval / epi_size` 现在会真正透传到 single formal path，而不再回落到旧的硬编码默认值
+- `SEGAC_R/src/segac_r/app/runner.py` 现新增 `eval_after_train.enable`：
+  - 可显式关闭 child single 的 `after_train` 评估
+  - formal batch 物化 child single 时默认写入 `eval_after_train.enable = false`
+  - 这样不会改变正式主指标，因为 maintained public metric 只依赖 `after_load`
+- `SEGAC_R/src/segac_r/app/experiment.py` 现新增 `batch_runtime`：
+  - `max_workers`
+  - `shard_count`
+  - `shard_index`
+- formal batch 现在支持：
+  - 单机 OD 级并行 child runs
+  - 多命令 / 多机确定性 OD 分片
+  - 默认仍保持 `max_workers = 1`、`shard_count = 1` 的串行安全路径
+- `SEGAC_R/utils/buffer.py` 与 `SEGAC_R/src/segac_r/algo/segac_trainer.py` 现移除 off-policy 正式路径中未被 actor / critic 实际使用的 replay `weights` 计算与传递，只保留：
+  - `samples`
+  - `indices`
+  - `priorities`
+- 同步更新：
+  - `guide.md`
+  - `SEGAC_R/README.md`
+  - `SEGAC_R/PLAN.md`
+  - `SEGAC_R/tests/test_template_entrypoints.py`
+- 同步新增回归覆盖：
+  - `single` 在未提供 `eval_after_train` 时会正确回退到 `eval.*`
+  - `batch` 物化 child `single` 时默认关闭 `after_train` 评估
+- 已通过：
+  - `UV_CACHE_DIR=/tmp/uv-cache uv run python -m pytest -q SEGAC_R/tests/test_template_entrypoints.py SEGAC_R/tests/test_offpolicy_stability.py SEGAC_R/tests/test_trainer_early_stop.py`
+
+## 2026-04-16 - 将 SEGAC_R 正式路径重构为 upstream 对齐的 single-OD 内核 + batch 外层聚合
+
+- 按当前用户要求，不再继续在 `SEGAC_R` 旧 shared multi-OD trainer 上打补丁，而是把 formal path 改回与原仓库 `SEGAC/` 一致的训练语义。
+- `guide.md` 已先同步当前执行边界与正式命令：
+  - `uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/sioux_shared_benchmark_batch.yaml`
+  - `uv run python SEGAC_R/scripts/run_batch.py SEGAC_R/configs/runs/anaheim_shared_50x50_batch.yaml`
+- `SEGAC_R` formal `single` 现对齐 upstream：
+  - 状态恢复为 `one-hot(current) + one-hot(destination) + remaining_time`
+  - 网络恢复为 plain MLP actor / probability critic
+  - off-policy actor / critic 更新恢复为 upstream 风格的重要性比率语义
+  - `run_single` 默认 after-load 评估 OD 改为同一训练 OD，不再隐式补一个反向 OD
+  - `warm_start.enable` 现真正生效
+- `SEGAC_R` formal `batch` 现彻底改语义：
+  - 不再训练一个 shared multi-OD learner
+  - 改为对 `train_ods_ref` 与 `eval_ods_ref` 中的每个唯一 OD 物化一个 child `single` run
+  - batch 根结果只负责聚合 child 结果
+  - `train_eval_records`、`eval_records`、`all_records` 分开保留
+  - 公共主指标仍保持 eval-side `mean_score`
+  - 每个 child run 现在写到 `rows/<origin>_<destination>/`
+- `SEGAC_R` formal batch 根结果不再伪造一个 aggregate checkpoint：
+  - `checkpoint_source = per_od_single_runs`
+  - child checkpoints 保留在各自 `rows/*/checkpoints/`
+- 同步重写 / 更新：
+  - `SEGAC_R/README.md`
+  - `SEGAC_R/PLAN.md`
+  - 根 `README.md`
+  - 根 `PLAN.md`
+  - `comparison/README.md`
+  - `docs/R_PROJECTS_INDEX.md`
+  - `comparison/docs/siouxfalls_shared_scientific_audit.md`
+- 同步更新 `test_replication_layout.py` 中已过时的 `DDP_R / CTD_R / SEGAC_R` 路径断言，使其对齐当前“smoke / matrix / Chengdu 统一放入 configs/legacy/”的仓库合同。
+- 已通过：
+  - `UV_CACHE_DIR=/tmp/uv-cache uv run python -m pytest -q SEGAC_R/tests/test_template_entrypoints.py SEGAC_R/tests/test_offpolicy_stability.py SEGAC_R/tests/test_trainer_early_stop.py`
+  - `UV_CACHE_DIR=/tmp/uv-cache uv run python -m pytest -q test_replication_layout.py`
+
+## 2026-04-16 - 清理第4-5章草稿语气并收束第3章算法图占位
+
+- 按当前用户要求，继续修改 [`MyPaper/draft.md`](MyPaper/draft.md)：
+  - 将第 3 章七个算法小节后的 `算法占位` 统一改为更简洁的“图3-x 架构示意图”说明
+  - 删除或改写第 4 章中仍然带有“回填中、后续补齐”语气的表述
+  - 重写第 5 章 `5.1`、`5.2`、`5.3`、`5.4`，使其更符合正式论文结论章的写法
+- 本轮第 5 章的主要调整：
+  - 明确总结本文已经完成的理论、实现和双主测试面工作
+  - 将主要结论写成更清晰的结果级判断，而不是笼统概括
+  - 将“不足”改写为研究范围、跨任务族可比性、实验预算与泛化证据等实质性不足
+  - 删除结论章中偏草稿管理性质的图表占位
+
+## 2026-04-16 - 重写 MyPaper 第3章为“架构原理 + 指标接口”导向
+
+- 按当前用户要求，重写 [`MyPaper/draft.md`](MyPaper/draft.md) 第 3 章，使其更偏向论文中的实现架构分析，而不是仓库工程说明。
+- 主要调整：
+  - 将 `3.1` 从“统一实验环境与实现基础”改写为“统一场景抽象与实现架构”
+  - 弱化脚本入口、目录分层、结果文件与聚合机制等工程细节
+  - 新增并直接落地：
+    - 表 `3-1` 统一实现架构的共性层
+    - 表 `3-2` 输出形式与主指标接口对照表
+    - 表 `3-3` 七种算法架构原理与指标接口总览表
+  - 将七个算法小节统一改写为：
+    - 方法定位与实现映射
+    - 核心架构与信息流
+    - 输出形式与主指标
+    - 当前实现边界
+  - 将第 3 章收束到“统一比较框架为何成立”这一论文问题，而不再强调仓库文件组织本身
+
+## 2026-04-16 - 收缩 MyPaper 第4章的工程化表述
+
+- 按当前用户要求，对 [`MyPaper/draft.md`](MyPaper/draft.md) 第 4 章做文风收缩，减少过强的工程实现痕迹。
+- 主要调整：
+  - 将章节标题中的 `Benchmark` 改写为更论文化的“基准测试”
+  - 收缩 `4.1` 到 `4.3` 中关于脚本、结果文件、聚合层的细节描述
+  - 简化 `4.4.1` 的验证说明与表 `4-3`，减少命令、路径与字段级展开
+  - 重写 `4.6.2` 的 supplementary audit 段，使其更像实验讨论而不是结果字段说明
+  - 将第 4 章图占位改写为更简洁的论文式占位语句
+- 本轮没有改动第 4 章的数值口径与结果结论，只调整写法与表达密度。
+
+## 2026-04-16 - 明确 MyPaper 第4章需要的图表并补协议类 Markdown 表格
+
+- 按当前用户要求，对 [`MyPaper/draft.md`](MyPaper/draft.md) 第 4 章继续做“图表需求收口”：
+  - 把 `表4-1` 与 `表4-2` 从占位改为可直接使用的 Markdown 正文表
+  - 将 `图4-1`、`图4-2`、`图4-3`、`图4-4`、`图4-5`、`图4-6` 的占位改成更明确的执行说明
+  - 在正文中显式写清“哪些图表承担协议说明，哪些图表承担结果说明”
+- 同步将 [`MyPaper/docs/experiment_plan.md`](MyPaper/docs/experiment_plan.md) 中原本的第 4 章图表项目符号清单改为表格，明确：
+  - 对应正文位置
+  - 核心说明问题
+  - 主要数据来源
+  - 建议生成方式
+  - 当前状态
+
+## 2026-04-16 - 用 comparison 正式输出回填 MyPaper 第4章主结果
+
+- 按当前用户要求，直接调用 `comparison/outputs/view/` 的正式聚合结果，回填 [`MyPaper/draft.md`](MyPaper/draft.md) 第 4 章 `4.4` 到 `4.7`。
+- 本轮回填只使用两个正文主 benchmark：
+  - `siouxfalls_shared_v1`
+  - `anaheim_shared_50x50_v1`
+- 已补齐：
+  - `4.4.1` 统一环境正确性与执行边界验证
+  - `4.4.2` `SiouxFalls` 总览结果与表 `4-4`
+  - `4.4.3` `Anaheim` 总览结果与表 `4-5`
+  - `4.5.1` `SiouxFalls` 分任务族分析
+  - `4.5.2` `Anaheim` 分任务族分析
+  - `4.6.1` 跨数据集对照分析与表 `4-6`
+  - `4.6.2` supplementary audit 与能力边界分析
+  - `4.7` 本章小结中的结果级结论段
+- 回填口径保持克制：
+  - 不跨任务族制造单一总冠军
+  - 只在 comparison 已导出的字段范围内下结论
+  - 对当前没有非空数值补报的 unseen-destination 项，只写 capability fact 和 mismatch note，不编造 quantitative 结论
+
+## 2026-04-16 - 按用户要求重调图2-2为十字坐标轴紧凑版
+
+- 仅重画 [`MyPaper/plot_figures.ipynb`](MyPaper/plot_figures.ipynb) 的第一张图，不动后续几张。
+- 按当前用户明确要求调整：
+  - 标注文字统一落在点的下方
+  - 画布收紧，减少外围留白
+  - 用十字坐标轴而不是大面积背景分区来划分方法空间
+  - 将 `FMA_R` 在该图中归入 `SOTA`
+
+## 2026-04-16 - 改善 MyPaper 图2-2 的概念图版式
+
+- 按当前用户要求，先只重做 [`MyPaper/plot_figures.ipynb`](MyPaper/plot_figures.ipynb) 中的第一张图 `图2-2 七种算法任务族与技术路线对照图`，暂不改后续几张。
+- 将原先“散点 + 紧贴文本”的草图式布局，改为更适合论文的概念地图版式：
+  - 增加左右学习范式背景分区与中轴虚线
+  - 改为双层节点（光晕 + 实心点）增强层次
+  - 每个项目使用独立标注卡片与引导线，减少文本挤压
+  - 使用单独的图例圆点样式，并把图例移到图上方
+  - 增加简短说明副标题，明确横轴 / 纵轴语义
+- 同步修复 notebook 从干净内核执行时 `find_repo_root(...)` 未定义的问题，避免前端“Restart Kernel and Run All”直接报错。
+
+## 2026-04-16 - 修复 MyPaper 出图中文字体被 seaborn 样式重置的问题
+
+- 修复 [`MyPaper/plot_figures.ipynb`](MyPaper/plot_figures.ipynb) 导出 PNG 时中文标题、坐标轴与注释被 `Arial` 接管而缺字的问题。
+- 根因是 notebook 先设置中文字体候选，随后再调用 `plt.style.use("seaborn-v0_8-whitegrid")`，导致 `font.sans-serif` 被样式重置为 `Arial / Liberation Sans / DejaVu Sans`。
+- 现已调整为先应用样式、再设置中文字体，并显式固定：
+  - `font.family = sans-serif`
+  - `font.sans-serif = [选中的中文字体, ...候选字体, DejaVu Sans]`
+- 同时支持从 `MyPaper/fonts/` 自动注册本地 `ttf / otf / ttc` 字体，便于后续在无系统中文字体的环境下复现实验出图。
+- 进一步修复 `.venv` 下 `matplotlib.font_manager.ttflist` 可能看不到系统中文字体的问题：
+  - 不再把 `ttflist` 当作唯一字体发现入口
+  - 新增 `fc-match` + `findSystemFonts()` 双路径定位字体文件
+  - 导出前会遍历整张 figure 的所有 `Text` 对象，强制应用选中的中文 `FontProperties`
+  - 字体优先级改为先选独立中文字体文件，再回退到 `Noto CJK` 这类 TTC 集合字体，避免落到 `JP` 字形面
+- 进一步收紧默认行为：
+  - 若仍找不到可用中文字体，notebook 直接报错而不是静默回退到 `sans-serif`
+  - `font.family` 直接指向选中的中文字体，而不是继续走通用 `sans-serif` 族
+  - `save_figure(...)` 会先对标题、坐标轴、刻度、图例、suptitle 显式套字，再补一遍全图 `Text` 扫描
+
+## 2026-04-16 - 将 SEGAC_R 的 Sioux maintained preset 回调到上轮有效训练强度
+
+- 审查 `SEGAC_R` 在 `SiouxFalls` 上从约 `0.4767` 退化到 `0.2625` 的原因后，确认主因不是本轮 replay budget 语义修复，而是 `segac_sioux_shared_benchmark_batch_gpu.yaml` 被改得过轻。
+- 现已仅对 `Sioux` maintained preset 做定向回调，不影响 `Anaheim`：
+  - `buffer_size: 256`
+  - `warm_start.num_train: 10`
+  - `warm_start.collect_episodes: 256`
+  - `train.epochs: 120`
+  - `train.collect_batch_size: 64`
+  - `train.update_batch_size: 64`
+  - `train.offpolicy_updates_per_od: 3`
+  - `train.onpolicy_updates_per_epoch: 8`
+  - `eval.eval_test_per_epoch: 5`
+  - `eval.num_eval: 5`
+  - `eval.epi_size: 30`
+  - `early_stop.warmup_steps: 12`
+- `Anaheim` maintained preset 继续保留当前更稳的较轻训练配置，不与 `Sioux` 共用同一套参数。
+
+## 2026-04-16 - 继续修正 SEGAC_R off-policy 多 OD replay 的跨 destination 干扰
+
+- `SEGAC_R` replay 现在为每条 episode 额外记录：
+  - `origin`
+  - `destination`
+- `SEGAC_R/utils/buffer.py` 现新增 destination-group 采样接口，允许：
+  - 同一 destination 的不同 origin 共享 replay
+  - 不同 destination 的轨迹不在同一次 off-policy update 中直接混抽
+- `SEGAC_R/src/segac_r/algo/segac_trainer.py` 的 off-policy update 现优先按当前 destination 从 replay 中采样；若该 destination 样本不足才回退到全局采样。
+- `SEGAC_R/src/segac_r/app/experiment.py` 现将 `train_ods` 回调为按 destination 交错轮转，不再对少数 destination 做重复扩增；真正的 destination 侧平衡现在由 replay 采样层承担。
+- 该修复不改变 `SiouxFalls` / `Anaheim` formal config surface，只修正多 OD off-policy 更新时的样本选择语义。
+
+## 2026-04-16 - 将 SEGAC_R 的 budget-aware replay 语义限制到多 destination 训练面
+
+- 审查 `SiouxFalls` 从 `0.4767` 回落到 `0.2625 / 0.1920` 后，确认单 destination surface 也被 episode-budget replay 语义拖低。
+- `SEGAC_R` 现在改为：
+  - `single` 与单 destination surface：继续沿用 current-budget 训练语义
+  - 多 destination batch surface：继续使用 episode-budget replay 语义
+- 具体实现：
+  - `SEGAC_R/src/segac_r/algo/GPG.py`
+  - `SEGAC_R/src/segac_r/algo/EVFA.py`
+  - `SEGAC_R/src/segac_r/algo/segac_trainer.py`
+  - `SEGAC_R/src/segac_r/app/runner.py`
+  - `SEGAC_R/src/segac_r/app/experiment.py`
+- 这样 `SiouxFalls` 更贴近原始单 OD GE-GAC 的 budget 解释，而 `Anaheim` 仍保留针对多 destination replay 污染的修复。
+
 ## 2026-04-15 - CTD_R Anaheim 大图系统性失稳修复
 
 - 按当前用户要求，继续处理 `CTD_R` 在 `Anaheim destination 18 / 30 / 38` 上的系统性失稳：
@@ -156,6 +717,69 @@
   - `SEGAC_R/README.md`
   - `SEGAC_R/tests/test_template_entrypoints.py`
 - 按用户最新要求，本轮未执行测试。
+
+## 2026-04-16 - 拆分 SEGAC_R 的 SiouxFalls / Anaheim maintained GPU preset
+
+- `SEGAC_R` 顶层正式 batch 运行入口不再共用同一份 GPU preset。
+- 新增 maintained GPU presets：
+  - `SEGAC_R/configs/presets/segac_sioux_shared_benchmark_batch_gpu.yaml`
+  - `SEGAC_R/configs/presets/segac_anaheim_shared_50x50_batch_gpu.yaml`
+- 顶层正式运行入口现改为：
+  - `configs/runs/sioux_shared_benchmark_batch.yaml -> segac_sioux_shared_benchmark_batch_gpu.yaml`
+  - `configs/runs/anaheim_shared_50x50_batch.yaml -> segac_anaheim_shared_50x50_batch_gpu.yaml`
+- 当前拆分原则：
+  - `SiouxFalls` 保留略长训练期与更积极的 eval 监控
+  - `Anaheim` 保留更大的 replay buffer 与更轻的 eval 节奏
+- 原 `segac_shared_benchmark_batch_gpu.yaml` 与 `segac_shared_benchmark_batch_cpu.yaml` 保留为兼容/调试 preset，不再作为顶层 maintained formal batch preset。
+
+## 2026-04-16 - 继续修正 SEGAC_R Anaheim 多 destination 训练的分布偏置
+
+- `SEGAC_R/src/segac_r/app/experiment.py` 现新增 destination-balanced 训练调度：
+  - `train_ods` 不再仅按去重轮转，而是按 destination 桶做等权重循环
+  - 少数 destination 的 OD 会在一个 epoch 内按轮转方式重复出现，避免 `37:13` 这类分布长期压制少数 destination
+- epoch 内 eval 采样现在至少覆盖每个 destination 两次（若 ODs 足够），降低单个 easy/hard OD 对 checkpoint 选择的偶然主导。
+- maintained `segac_shared_benchmark_batch_{gpu,cpu}.yaml` 现恢复：
+  - `trainer.with_critic: true`
+  因为 replay budget 语义已经修正，`c_loss` 不应再长期为 `0`。
+- 同步更新 `SEGAC_R/README.md` 与 `SEGAC_R/PLAN.md`，把 maintained Anaheim 训练路径的工程定位改为“大 replay + budget-consistent replay + destination-balanced schedule + critic restored”。
+
+## 2026-04-16 - 修正 SEGAC_R 多 destination 批训练的顺序偏置与早停采样偏置
+
+- `SEGAC_R/src/segac_r/app/experiment.py` 现新增 OD 按 destination 轮转交错的调度逻辑：
+  - `train_ods` 不再按同一个 destination 整块跑完
+  - `eval_ods` 也不再把某一个 destination 长时间连续排在前面
+- 这修复了当前 Anaheim `50 + 50` 合同在实现层面的两个偏置：
+  - 训练序列对前半段 destination 过度偏置
+  - epoch 内 eval / early-stop 常常长期只看到单一 destination
+- epoch 内 eval 现在至少覆盖每个 destination 一次，再决定当轮 `epoch_eval` 和 `best checkpoint`，避免一个 easy OD 长期主导 checkpoint 选择。
+
+## 2026-04-15 - 修复 SEGAC_R Anaheim 多 OD 训练中的 replay budget 语义污染
+
+- `SEGAC_R` replay 现在为每条 episode 显式保存采样时的 `time_budget`，不再在 off-policy 更新时用“当前 OD 的 budget”重解释旧轨迹。
+- 同步更新：
+  - `SEGAC_R/utils/buffer.py`
+  - `SEGAC_R/src/segac_r/algo/GPG.py`
+  - `SEGAC_R/src/segac_r/algo/EVFA.py`
+- 现在 policy advantage 与 critic bootstrap 都按 episode 自己的 budget 计算 success / terminal target，避免 Anaheim `50` 个 train ODs 在同一 replay buffer 中互相污染。
+
+## 2026-04-15 - 调整 SEGAC_R maintained off-policy 训练配置以降低 Anaheim 失稳
+
+- `SEGAC_R/src/segac_r/algo/segac_trainer.py` 新增 `warm_start.collect_episodes`，将 warm-start 采样量与 replay `buffer_size` 解耦。
+- `SEGAC_R/src/segac_r/app/runner.py` 与 `SEGAC_R/src/segac_r/app/experiment.py` 现都支持把 `warm_start.collect_episodes` 传给 trainer。
+- maintained `segac_shared_benchmark_batch_{gpu,cpu}.yaml` 现同步调整为更接近 upstream 单 OD GE-GAC recipe 的稳定版本：
+  - `buffer_size: 8192`
+  - `with_critic: false`
+  - `warm_start.num_train: 20`
+  - `warm_start.collect_episodes: 512`
+  - `train.collect_batch_size: 32`
+  - `train.update_batch_size: 96`
+  - `train.epochs: 80`
+  - `eval.eval_test_per_epoch: 1`
+  - `eval.num_eval: 2`
+  - `eval.epi_size: 20`
+  - `early_stop.patience: 10`
+  - `early_stop.warmup_steps: 8`
+- 同步更新 `SEGAC_R/README.md` 与 `SEGAC_R/PLAN.md`，把 maintained preset 的工程定位从“更强 off-policy 更新”改为“更大 replay + 更轻 schedule + 去掉 critic”的稳定优先路线。
 
 ## 2026-04-15 - 为 SEGAC_R Anaheim 失效审查新增隔离 probe 配置
 
@@ -1618,3 +2242,114 @@
 - 同步更新 `MyPaper/README.md`、`MyPaper/PLAN.md`、`MyPaper/docs/thesis_detailed_plan.md`、`MyPaper/docs/experiment_plan.md` 与 `MyPaper/docs/metric.md`，统一为“五章正文 + 双主 benchmark + 正文不写 Chengdu”的口径。
 - 更新 `guide.md` 中与论文主线直接相关的执行说明，明确 `Chengdu` 当前只保留为仓库侧补充 benchmark，不再为论文正文预留独立章节。
 - 在此基础上继续对 `MyPaper/draft.md` 做整篇学术化润色，按章节压缩重复表达、清理模板腔与过程性提示语，统一论文语气、逻辑推进和占位表达方式，同时保留正文信息密度与图表结构位置。
+- 进一步按审查意见重写 `MyPaper/draft.md` 的中英文摘要、压缩第 1 章与第 5 章的重复表述、下沉第 3 章过密的文件路径信息到附录语境，并将结果占位从零散句内提示收拢为统一的 `[结果占位：位置=...；需补内容=...；建议来源=...；状态=待补]` 格式。
+- 同步更新 `MyPaper/README.md` 与 `MyPaper/docs/thesis_detailed_plan.md` 的占位符约定，统一图、表、算法、结果和引用占位的字段顺序，方便后续按来源逐项回填。
+- 在 `MyPaper/` 下新增 `plot_figures.ipynb`，作为论文中文图表绘制 notebook，优先承接适合代码生成的图2-2、图4-3、图4-4、图4-5，并默认从项目侧 `benchmark_report.json` 读取 `SiouxFalls / Anaheim` 主 benchmark 结果。
+- 在 `MyPaper/README.md` 中补充绘图 notebook 入口，明确其作为论文图表生成工作文档的一部分。
+- 随后根据 `comparison/outputs` 的新分层视图结构，重写 `plot_figures.ipynb` 的数据读取层，改为优先读取 `comparison/outputs/view/02_同类算法比较`、`03_单算法跨数据集` 与 `01_总体视图/综合能力画像.json`，不再默认直接依赖 project-side `benchmark_report.json`。
+- 继续收紧 `plot_figures.ipynb` 的中文字体适配逻辑：不再按字体名做不稳定猜测，而是改为“字体文件路径优先”模式，优先搜索 `MyPaper/fonts/`，其次读取 `MY_PAPER_FONT_PATH` 指定字体，再尝试少量系统常见路径；若仍找不到可用中文字体，则直接报错，避免 silently fallback 后导出乱码或方块字。
+- 在用户已完成系统级中文字体安装后，将 `plot_figures.ipynb` 的中文字体适配回退为简化方案：直接依赖系统字体名，只保留 `WenQuanYi Micro Hei`、`WenQuanYi Zen Hei`、`Noto Sans CJK SC`、`Noto Serif CJK SC`、`SimHei`、`Microsoft YaHei` 这组常见候选，不再使用仓库内字体目录和环境变量路径优先逻辑。
+- 同时删除 `MyPaper/fonts/README.md` 和 `MyPaper/README.md` 中对应入口，使绘图工作流回到“系统已装字体即可直接出图”的简单状态。
+- 根据学校摘要要求，重写 `MyPaper/draft.md` 中的英文摘要，使其内容、结构与已修订的中文摘要保持对应翻译关系，并同步调整英文关键词。
+
+## 2026-04-15 - comparison 收敛为单 notebook 多维结果 view
+
+- 按当前用户要求，将 `comparison/notebooks/comparison_dashboard.ipynb` 收敛为一个专门的只读查看入口，不再把日常查看建立在复杂脚本链或生成 track 输出之上。
+- `comparison/catalog.py` 现新增直接扫描项目侧 `result.json` 的 catalog，并扩展项目侧 `benchmark_report.json` 视图字段：
+  - 原生主指标与任务族
+  - 经验统计字段
+  - 项目特有指标
+  - 训练、决策与总耗时字段
+  - 设备字段
+  - capability / supplementary audit 相关字段
+- notebook 现在围绕六个视角组织：
+  - 指标清单
+  - 最新正式结果
+  - 同 benchmark / 同任务族比较
+  - 综合 capability portrait
+  - 单项目跨数据集概览
+  - 单条 `result.json` drilldown
+- 明确保留不同算法指标差异，不把 `SOTA`、`Mean-Std`、`CTP`、`Bound/Approximation` 与 `Universal` 强行压成一个统一总分或总排名。
+- 同步更新 `comparison/README.md` 与 `comparison/notebooks/README.md`，将 notebook 说明改为当前主要人读查看入口。
+- 新增并通过 `comparison/tests/test_catalog.py` 回归，覆盖 result 产物读取、指标边界保留、同类算法比较和单项目跨数据集视图。
+
+## 2026-04-16 - comparison notebook 中文化并改为 view 目录导出
+
+- 按当前用户要求，将 `comparison/notebooks/comparison_dashboard.ipynb` 的主要标题、区块名和说明文字收口为中文：
+  - 指标清单
+  - 最新正式结果
+  - 同类算法比较
+  - 综合能力画像
+  - 单算法跨数据集概览
+  - 单条结果下钻
+- notebook 现在只读取两个正式结果面：
+  - `siouxfalls_shared_v1 / sioux_shared_benchmark_batch`
+  - `anaheim_shared_50x50_v1 / anaheim_shared_50x50_batch`
+- 新增 `comparison/notebooks/view_exports.py`，将当前 notebook view 导出为清晰分层目录：
+  - `comparison/outputs/view/00_元数据/`
+  - `comparison/outputs/view/01_总体视图/`
+  - `comparison/outputs/view/02_同类算法比较/`
+  - `comparison/outputs/view/03_单算法跨数据集/`
+  - `comparison/outputs/view/04_结果总览/`
+- 按当前用户许可，清理旧的 `comparison/outputs/` 历史产物，不再保留旧的 track 风格输出作为当前主要查看面。
+- 同步更新 `comparison/README.md` 与 `comparison/notebooks/README.md`，将 comparison 的主要定位改为“正式结果 view + notebook 导出”，而不是旧的复杂 track 产物集合。
+
+## 2026-04-16 - 重写 MyPaper 第3章为论文式实现分析
+
+- 按当前用户要求，结合当前仓库结构与 `MyPaper` 现有约束，重写 [`MyPaper/draft.md`](MyPaper/draft.md) 第 3 章“七种可靠导航方法的统一实现分析”。
+- 本轮调整重点不是改章节结构，而是压缩原有 README 式、工程说明式口吻，改为更适合正文的实现分析写法。
+- 具体收口方向：
+  - 强化“统一实验环境为何成立”的论证链，而不是罗列仓库文件
+  - 将双主 benchmark、共享数据层、结果合同与只读聚合机制的关系写得更清楚
+  - 逐个项目保留方法定位、正式入口、运行链路和实现边界，但减少说明书式重复句法
+  - 明确保留 `CTP / Mean-Std / SOTA / Bound/Approximation / Universal` 的任务语义差异，不把七个项目写成同构系统
+  - 将文件路径细节下沉到“附录A索引”语境，正文以模块职责和运行逻辑为主
+- 本轮未改第 4 章结果结构，也未编造任何实验数值，只调整第 3 章的叙述方式与章节气质。
+
+## 2026-04-16 - 继续压缩 MyPaper 第3章的工程说明口吻
+
+- 按当前用户要求，继续收紧 [`MyPaper/draft.md`](MyPaper/draft.md) 第 3 章中过重的工程说明色彩。
+- 本轮重点不再扩大章节内容，而是继续减少正文中的代码路径、模块层次和实现清单感，同时保留必要的实验平台环境说明。
+- 具体调整包括：
+  - 补入根级 `uv + Python 3.12` 作为平台环境约束的说明
+  - 将第 3 章算法顺序调整为 `GP3 → CTD → DDP → FMA → GP4 → SEGAC → GE-DDRL`
+  - 将各算法小节统一收口为“方法定位—运行组织与关键实现—核心实现链路—结果合同与实现边界”
+  - 将“配置模块 / runner 模块 / 算法模块”之类的表述收口为更概括的职责划分
+  - 将多处表格占位中的“runner 文件 / 核心模块”改为更适合论文正文的“正式运行组织 / 正式运行边界”
+  - 继续压缩各算法小节中的文件级口吻，使正文更偏向方法如何落地、实验如何组织、边界如何保留
+- 本轮仍未修改第 4 章结果位，也未新增或删除实验结论。
+
+## 2026-04-16 - 为 MyPaper 出图 notebook 增加单预算算法对比柱状图
+
+- 按当前用户要求，在 [`MyPaper/plot_figures.ipynb`](MyPaper/plot_figures.ipynb) 中新增一组可复用的 IEEE 风格柱状图函数，用于在固定 `Time Budget = 1.05 × t_LET` 下比较多算法性能。
+- 新增图像内容：
+  - `Inference Time`
+  - `Average On-Time Arrival Probability`
+- 新增实现特点：
+  - 采用白底、浅灰横向虚线网格、黑色坐标轴与黑色描边柱体
+  - 使用低饱和度配色与衬线字体风格
+  - 支持 `(a)`、`(b)` 子图编号
+  - 支持自动判断推理时间图是否使用对数坐标
+  - 同时导出 PNG 与 PDF，适合直接插入论文
+- 当前 notebook 默认示例使用 `SiouxFalls` 正式结果面，并可通过一个变量切换到 `Anaheim`。
+- 当前推理时间统一代理为 `decision_time_s`；若个别项目缺失该字段，则回退到 `online_time_s` 或 `total_time_s`。
+- 新增输出文件：
+  - `MyPaper/generated_figures/fig4_6a_siouxfalls_single_budget_inference_time.{png,pdf}`
+  - `MyPaper/generated_figures/fig4_6b_siouxfalls_single_budget_on_time_arrival_probability.{png,pdf}`
+- 同时调整 notebook 初始化单元，将 matplotlib 缓存目录固定到 `MyPaper/.mplconfig/`，避免运行时出现默认缓存目录不可写的警告。
+
+## 2026-04-16 - 新增 SiouxFalls 与 Anaheim 路网连通图绘制脚本
+
+- 按当前用户要求，新增 [`MyPaper/network_connectivity_figures.py`](MyPaper/network_connectivity_figures.py)，用于生成 `SiouxFalls` 与 `Anaheim` 两个数据集的网络拓扑连通图。
+- 脚本特性：
+  - 优先使用当前仓库中已有的原始几何信息，而不是直接退回弹簧布局
+  - `SiouxFalls` 使用节点坐标 `geojson`
+  - `Anaheim` 同时使用节点坐标与边 `LineString` 几何，尽量保留真实网络形状
+  - 若未来缺失坐标字段，保留基于 `networkx` 的可复现布局回退能力
+  - 封装为可复用函数，支持传入节点表、边表和可选坐标/几何字段
+  - 统一采用适合论文插图的白底、黑灰边线、小节点、深灰蓝节点和衬线字体风格
+- 生成产物：
+  - `MyPaper/generated_figures/siouxfalls_connectivity.{png,pdf}`
+  - `MyPaper/generated_figures/anaheim_connectivity.{png,pdf}`
+  - `MyPaper/generated_figures/network_connectivity_comparison.{png,pdf}`
+- 同时将 matplotlib 缓存目录固定到 `MyPaper/.mplconfig/`，避免因默认用户配置目录不可写而影响绘图。

@@ -15,6 +15,7 @@ Upstream repositories such as `DDP/`, `CTD/`, `GP3/`, `SEGAC/`, `FMA/`, `GP4/`, 
 7. [docs/REPOSITORY_FINAL_STATE_PLAN.md](docs/REPOSITORY_FINAL_STATE_PLAN.md)
 8. [comparison/README.md](comparison/README.md)
 9. [docs/UV_ENVIRONMENT.md](docs/UV_ENVIRONMENT.md)
+10. [frontend/README.md](frontend/README.md)
 
 For repository doc cleanup rules, use [docs/DOC_CLEANUP_PLAN.md](docs/DOC_CLEANUP_PLAN.md), [docs/DOC_REVIEW_STANDARD.md](docs/DOC_REVIEW_STANDARD.md), and [docs/DOC_DELETE_CANDIDATES.md](docs/DOC_DELETE_CANDIDATES.md). For retained legacy repository notes, use [docs/legacy/README.md](docs/legacy/README.md).
 
@@ -22,6 +23,7 @@ For repository doc cleanup rules, use [docs/DOC_CLEANUP_PLAN.md](docs/DOC_CLEANU
 
 - `docs/`: repository-level implementation, project index, dataset index, and cleanup rules
 - `comparison/`: repository-level comparison configs, live result catalog, notebook debug surface, runner, and outputs
+- `frontend/`: repository-root static result explorer driven by map configs and official benchmark outputs
 - `data/`: repository-level canonical dataset registry and shared benchmark layer
 - `*_R/`: maintained replication workspaces
 - `*_backup_*`: audit-only rollback snapshots, never formal entrypoints
@@ -70,7 +72,7 @@ Repository-level script boundary:
 - All seven top-level maintained Anaheim batch configs now record `shared_train_50 -> shared_eval_50`.
 - `DDP_R`, `GP3_R`, and `FMA_R` now materialize that contract as a merged `100`-OD public batch surface.
 - `CTD_R` aggregates that same merged `100`-OD surface through repeated single-OD child runs.
-- `SEGAC_R` uses split train/eval semantics directly.
+- `SEGAC_R` now materializes `train/eval` splits as repeated single-OD child runs and aggregates them at the batch root.
 - `GE_DDRL_R` now materializes a GE-specific grouped single-destination split contract derived from the same `100`-OD source pool.
 - `GE_DDRL_R` batch reports now also keep separate train-side and eval-side after-load evaluation summaries before one unified aggregate metric is published.
 - `GP4_R` now also materializes the same split contract as a merged `100`-OD public batch surface.
@@ -120,10 +122,18 @@ Launch the maintained comparison notebook:
 uv run python -m jupyter lab comparison/notebooks/comparison_dashboard.ipynb
 ```
 
+Build and serve the maintained frontend explorer:
+
+```bash
+uv run python frontend/scripts/build_frontend_bundle.py
+uv run python frontend/scripts/serve.py
+```
+
 Current comparison behavior:
 
 - Each child project runs independently and writes its own benchmark outputs under its own `artifacts/official/benchmarks/`.
 - `comparison` is now a read-only aggregator over project-side `benchmark_report.json`.
+- `frontend/` is now a separate read-only presentation layer over official benchmark outputs; it does not execute child runners and currently enables the `SiouxFalls` explorer surface first.
 - `comparison/catalog.py` now also scans top-level project benchmark reports and existing `comparison/outputs/*.json` files for notebook-side debugging and artifact lookup.
 - `comparison/notebooks/comparison_dashboard.ipynb` now provides a one-page read-only debug surface for latest project results, per-benchmark status matrices, comparison track timestamps, and per-project history.
 - The default shared comparison surface now treats `DDP_R`, `CTD_R`, `GP3_R`, `SEGAC_R`, `FMA_R`, `GP4_R`, and `GE_DDRL_R` as the seven maintained sample projects.
@@ -142,7 +152,7 @@ Current shared batch snapshot:
 - All seven top-level maintained Sioux batch configs now record `shared_train_10 -> shared_eval_10`.
 - `DDP_R`, `GP3_R`, and `FMA_R` materialize that contract as a merged `20`-OD public batch surface.
 - `CTD_R` aggregates that same merged `20`-OD surface through repeated single-OD child runs.
-- `SEGAC_R` and `GE_DDRL_R` use split train/eval semantics directly on `SiouxFalls`, while `GE_DDRL_R` Anaheim now switches to a grouped single-destination split contract.
+- `SEGAC_R` now aggregates `SiouxFalls` split train/eval through repeated upstream-style single-OD runs, while `GE_DDRL_R` keeps a learned split-contract path and Anaheim now switches to a grouped single-destination split contract.
 - `GP4_R` now also materializes the same split contract as a merged `20`-OD public batch surface.
 - Do not treat the last checked-in `SiouxFalls` numeric snapshot as the final paper table after this contract change; rerun and rebuild comparison outputs first.
 
@@ -152,11 +162,11 @@ Interpret those rows with care:
 - `CTD_R` remains a shared-eval aggregate over repeated single-OD runs.
 - `CTD_R` now keeps its `Mean-Std` primary metric separate from the supplementary post-train success-rate field, and its public row also exposes split primary versus supplementary evaluation contracts.
 - `GP3_R` now stays on the `Mean-Std` surface as a planning-style `a_priori_path` method; it should not be interpreted as the same method family as sample-based `CTD_R`.
-- `SEGAC_R` remains a true multi-OD training and evaluation run.
+- `SEGAC_R` public batch row is now an outer aggregate over repeated upstream-style single-OD runs; it is no longer described as one shared multi-OD learner.
 - `FMA_R` remains a non-learning multi-OD summary benchmark.
 - `GP4_R` remains framework-aligned on the current formal shared path; current child traces still remain close to shortest-path behavior rather than showing a clearly different GP4 routing policy.
 - `GE_DDRL_R` remains a shared-eval aggregate over repeated single-OD `training_core` runs, keeps `task_family = Universal`, and its public timing is still dominated by offline training time rather than online rollout.
-- `SEGAC_R` and `GE_DDRL_R` now also expose supplementary unseen-OD audit fields on the maintained `SiouxFalls` surface. Those values are supplementary and must not replace the main shared-eval primary metric.
+- `GE_DDRL_R` keeps supplementary unseen-OD audit fields on the maintained `SiouxFalls` surface; `SEGAC_R` now keeps the paper-versus-reproduction capability gap explicit without claiming maintained unseen-OD validation on the public batch row.
 - `CTD_R`, `SEGAC_R`, and `GE_DDRL_R` now have maintained GPU-training paths in this repository; `DDP_R`, `GP3_R`, `FMA_R`, and `GP4_R` should continue to be interpreted as CPU paths unless their algorithms are genuinely rewritten.
 - The maintained paper-facing comparison structure is now layered rather than flat: `CTD_R` plus `GP3_R` define the strict Mean-Std RSP leaderboard, `SEGAC_R` plus `GP4_R` define the shared on-time core, `GE_DDRL_R` stays visible on that same on-time view without losing its `Universal` task-family label, `FMA_R` plus `DDP_R` remain observation-only rows, and all seven rows remain visible in the capability portrait.
 
